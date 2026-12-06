@@ -1241,6 +1241,9 @@ function viewAjustes(){
     <div class="catgrid">${c.cats.map(k=>`<div class="catrow"><input aria-label="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}">
       <select aria-label="Tipo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${["Essencial","Desejo","Futuro"].map(t=>`<option ${k.tipo===t?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>
     <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></div></section>
+  <section class="panel"><h2>Importar lançamentos${tip("Copie as linhas de uma planilha (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo, nesta ordem) e cole aqui. Os lançamentos são somados aos que já existem; os repetidos (mesma data, descrição e valor) são ignorados.")}</h2>
+    <p class="hint" style="margin-top:6px">Traga os gastos de uma planilha sem digitar um por um.</p>
+    <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="impabrir">Colar da planilha</button></div></section>
   <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas extras) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
     <p class="hint" style="margin-top:6px">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} · ${S.ent.length} ${S.ent.length===1?"entrada extra":"entradas extras"}</p>
     <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode!=="db"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
@@ -1316,7 +1319,7 @@ function openForm(l,pre){
   o.hidden=false;
   focusFirst("#f-valor");
 }
-function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null}
+function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null}
 function openFixaForm(x){
   const novo=!x,n=S.cfg.fixas.length;
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}
@@ -1486,6 +1489,69 @@ function saveBackupFile(){
   catch{openBackupForm(backupJSON())}
 }
 
+/* ============ importar lançamentos (de planilha) ============ */
+/* Aceita linhas coladas do Excel/Google Planilhas (separadas por tabulação) ou com ";".
+   Colunas: Data; Descrição; Categoria; Valor; Forma de pagamento; Motivo (as duas últimas são opcionais). */
+const semAcento=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function lerData(v){
+  v=String(v??"").trim();let y,m,d,x;
+  if((x=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))[y,m,d]=[+x[1],+x[2],+x[3]];
+  else if((x=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)))[d,m,y]=[+x[1],+x[2],x[3].length===2?2000+ +x[3]:+x[3]];
+  else return "";
+  return m>=1&&m<=12&&d>=1&&d<=dim(y,m-1)?ymd(y,m-1,d):"";
+}
+function parseImport(txt){
+  const cats={};S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
+  const achar=(lista,v,pad)=>{const n=semAcento(v);return n?lista.find(x=>semAcento(x)===n)||null:pad};
+  const chave=l=>l.data+"|"+semAcento(l.desc)+"|"+l.valor.toFixed(2);
+  const existe=new Set(S.lanc.map(chave)),itens=[],erros=[];let dup=0;
+  String(txt).split(/\r?\n/).forEach((linha,i)=>{
+    if(!linha.trim())return;
+    const c=(linha.includes("\t")?linha.split("\t"):linha.split(";")).map(x=>x.trim());
+    if(semAcento(c[0])==="data")return; /* cabeçalho */
+    const n=i+1,data=lerData(c[0]),desc=(c[1]||"").slice(0,200),cat=cats[semAcento(c[2])],valor=r2(parseMoney(c[3]||""));
+    const forma=achar(FORMAS,c[4],"Pix"),motivo=achar(MOTIVOS,c[5],"Necessidade");
+    const falta=[!data&&"data",!(valor>0)&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
+    if(falta.length){erros.push(`Linha ${n}${desc?" ("+desc+")":""}: ${falta.join(", ")}`);return}
+    const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l);
+    if(existe.has(k)){dup++;return}
+    existe.add(k);itens.push(l);
+  });
+  return{itens,erros,dup};
+}
+function openImportForm(){
+  S.iform={r:null};S.form=null;S.eform=null;S.xform=null;S.bform=null;
+  $("#overlay").innerHTML=`<form class="sheet" id="iform" role="dialog" aria-modal="true" aria-labelledby="it" novalidate>
+    <h2 id="it">Importar lançamentos</h2>
+    <p class="hint">Na planilha, selecione as linhas (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo), copie e cole abaixo.</p>
+    <div class="field" style="margin-top:12px"><label for="i-txt">Linhas da planilha</label><textarea id="i-txt" spellcheck="false" autocomplete="off" placeholder="07/12/2026;Aluguel;Moradia;2000,00;Pix;Necessidade"></textarea></div>
+    <p class="hint" id="isum" style="margin-top:10px"></p>
+    <p class="hint" id="ierr" style="color:var(--bad);margin-top:6px;white-space:pre-line" role="alert"></p>
+    <div class="actions"><button type="submit" class="btn" id="igo">Conferir</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button></div></form>`;
+  $("#overlay").hidden=false;focusFirst("#i-txt");
+}
+function impCheck(){
+  const r=parseImport($("#i-txt").value),go=$("#igo");S.iform.r=null;
+  const tot=sum(r.itens),err=r.erros.slice(0,8).join("\n")+(r.erros.length>8?`\n… e mais ${r.erros.length-8}`:"");
+  $("#ierr").textContent=r.erros.length?`${r.erros.length} ${r.erros.length===1?"linha não entra":"linhas não entram"}:\n${err}`:"";
+  if(!r.itens.length){$("#isum").textContent=r.dup?`Todos os ${r.dup} lançamentos já estão no app.`:"Nenhum lançamento encontrado. Confira as colunas.";go.textContent="Conferir";go.classList.remove("armed");return}
+  S.iform.r=r;
+  const meses=[...new Set(r.itens.map(l=>l.data.slice(0,7)))].sort().map(k=>{const[y,m]=k.split("-");return MES3[m-1]+"/"+y}).join(", ");
+  $("#isum").innerHTML=`<b>${r.itens.length} ${r.itens.length===1?"lançamento":"lançamentos"}</b> · <b class="num">${brl(tot)}</b> · ${esc(meses)}${r.dup?` · ${r.dup} já ${r.dup===1?"estava":"estavam"} no app (${r.dup===1?"ignorado":"ignorados"})`:""}`;
+  go.textContent=`Adicionar ${r.itens.length} ${r.itens.length===1?"lançamento":"lançamentos"}`;go.classList.add("armed");
+}
+document.addEventListener("input",e=>{if(e.target.id==="i-txt"&&S.iform&&S.iform.r){S.iform.r=null;$("#isum").textContent="";$("#igo").textContent="Conferir";$("#igo").classList.remove("armed")}});
+document.addEventListener("submit",async ev=>{
+  if(ev.target.id!=="iform")return;ev.preventDefault();
+  if(!S.iform.r)return impCheck();
+  const r=S.iform.r,bt=ev.target.querySelectorAll("button");bt.forEach(x=>x.disabled=true);$("#igo").textContent="Adicionando…";
+  const ids=[];
+  for(const l of r.itens){const it={id:uid(),...l,por:meuUid()};if(!await saveLanc(it))break;ids.push(it.id)}
+  if(ids.length<r.itens.length){bt.forEach(x=>x.disabled=false);toast(`Só ${ids.length} de ${r.itens.length} entraram. Tente de novo: os que já entraram serão ignorados.`);return}
+  const p=parseYMD(r.itens.map(l=>l.data).sort()[0]);S.ym={y:p.y,m:p.m};
+  closeForm();toast(`${ids.length} ${ids.length===1?"lançamento adicionado":"lançamentos adicionados"}.`,async()=>{for(const id of ids)await removeLanc(id)});render();
+});
+
 /* ============ eventos ============ */
 document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-act]");if(!t)return;
@@ -1495,6 +1561,7 @@ document.addEventListener("click",async e=>{
   if(a==="bkcopy")return copyBackup();
   if(a==="bksave")return saveBackupFile();
   if(a==="bkpaste")return openBackupForm();
+  if(a==="impabrir")return openImportForm();
   if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
