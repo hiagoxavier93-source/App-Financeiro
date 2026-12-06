@@ -362,7 +362,7 @@ function mergeCfg(saved){
 const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
-  ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"resumo",
+  ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
   q:"",catF:"",form:null,confirmDel:false,dia:null,eform:null
 };
 const TABS=[
@@ -370,7 +370,6 @@ const TABS=[
   ["lancamentos","Lançamentos",'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>','Lanç.'],
   ["fluxo","Fluxo",'<path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/>'],
   ["reserva","Reserva",'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'],
-  ["analises","Análises",'<path d="M5 20V10M12 20V4M19 20v-7"/>'],
   ["ajustes","Ajustes",'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']
 ];
 const catOf=id=>S.cfg.cats.find(c=>c.id===id);
@@ -772,8 +771,10 @@ function monthNav(yearOnly){
 }
 const AJ_ICON='<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
 const gear=()=>`<button type="button" class="gear" data-act="tab" data-tab="ajustes" aria-label="Ajustes">${ICON(AJ_ICON)}</button>`;
-const segHTML=()=>`<div class="seg" role="group" aria-label="Tipo de análise">${[["resumo","Resumo"],["padroes","Padrões"]].map(([k,n])=>`<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${S.sub===k}">${n}</button>`).join("")}</div>`;
-function head(title,yearOnly){return `<div class="pagehead"><div class="hl"><h1>${title}</h1>${gear()}</div>${monthNav(yearOnly)}</div>`+(S.tab==="analises"?segHTML():"")}
+/* Fluxo junta três visões: Caixa (saldo e períodos do mês), Resumo (do mês) e Padrões (do ano). */
+const SUBS=[["caixa","Caixa"],["resumo","Resumo"],["padroes","Padrões"]];
+const segHTML=()=>`<div class="seg" role="group" aria-label="Visão do fluxo">${SUBS.map(([k,n])=>`<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${S.sub===k}">${n}</button>`).join("")}</div>`;
+function head(title,yearOnly){return `<div class="pagehead"><div class="hl"><h1>${title}</h1>${gear()}</div>${monthNav(yearOnly)}</div>`+(S.tab==="fluxo"?segHTML():"")}
 function chipFor(ok,yes,no){return `<span class="chip ${ok?"good":"bad"}">${ok?yes:no}</span>`}
 function chartW(){return Math.max(280,Math.min(820,($("#view").clientWidth||320)-34))}
 function niceStep(range,n){const raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
@@ -843,7 +844,7 @@ function viewHome(){
   </section>
 
   <section class="panel" aria-label="Fluxo de caixa resumido">
-    <div class="pagehead"><h2>Fluxo de ${MESES[m].toLowerCase()}</h2><button type="button" class="today-btn" data-act="tab" data-tab="fluxo">Abrir fluxo</button></div>
+    <div class="pagehead"><h2>Fluxo de ${MESES[m].toLowerCase()}</h2><button type="button" class="today-btn" data-act="tab" data-tab="caixa">Abrir fluxo</button></div>
     <div class="pair" style="margin-top:12px">${f.per.map(P=>mini("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra)).join("")}</div>
     ${f.temLimite?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">
       ${chipFor(f.okLimite,`Dentro do limite de ${pct(c.limite)}`,`Acima do limite de ${pct(c.limite)} em ${brl(-f.margem)}`)}
@@ -889,7 +890,7 @@ function viewResumo(){
   const scale=Math.max(f.g1,f.limiteR,f.in1,1)*1.06;
   const ticks=[`<i class="tick" style="left:${f.limiteR/scale*100}%"></i>`,`<i class="tick dash" style="left:${f.in1/scale*100}%"></i>`].join("");
   const dLim=f.d2-1;
-  return head("Análises")+`
+  return head("Fluxo")+`
   <section class="cards" aria-label="Resumo do mês">
     <article class="card out">
       <p class="eyebrow">Gastos em ${MESES[m].toLowerCase()}${tip("Soma de tudo que foi lançado no mês, inclusive reserva e dívidas.")}</p>
@@ -1007,7 +1008,7 @@ function viewFluxo(){
   const per=(n,de,ate,ent,gas,sob,extra,exv)=>`<article class="panel"><h2>${n}</h2><p class="hint">Dias ${de} a ${ate}</p>
     <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
     <div class="sep"></div><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd>${extra||""}</dl></article>`;
-  return head("Fluxo de caixa")+`
+  return head("Fluxo")+`
   <section class="split">
     ${f.per.map(P=>per("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra,P.i===f.K-1?`<dt>Caixa no fim do mês</dt><dd class="num ${f.acum<0?"up":""}">${brl(f.acum)}</dd>`:"",P.ex)).join("")}
   </section>
@@ -1044,7 +1045,7 @@ function porPessoa(all,total){
 }
 function viewPadroes(){
   const {y}=S.ym,all=yearLanc(y).filter(l=>tipoOf(l)!=="Futuro"),total=sum(all);
-  if(!all.length)return head("Análises",true)+`<section class="panel"><div class="empty"><strong>Sem dados em ${y}</strong></div></section>`;
+  if(!all.length)return head("Fluxo",true)+`<section class="panel"><div class="empty"><strong>Sem dados em ${y}</strong></div></section>`;
   const dow=DIAS.map((n,i)=>({n,v:0,c:0})),forma=FORMAS.map(n=>({n,v:0,c:0})),mot=MOTIVOS.map(n=>({n,v:0,c:0}));
   all.forEach(l=>{
     const p=parseYMD(l.data),i=(new Date(p.y,p.m,p.d).getDay()+6)%7;dow[i].v+=l.valor;dow[i].c++;
@@ -1064,7 +1065,7 @@ function viewPadroes(){
   const cats=S.cfg.cats;let mxCell=1;
   const grid=cats.map(k=>{const row=Array(12).fill(0);yearLanc(y).forEach(l=>{if(l.cat===k.id)row[parseYMD(l.data).m]+=l.valor});mxCell=Math.max(mxCell,...row);return{k,row}});
   const colTot=Array(12).fill(0);grid.forEach(g=>g.row.forEach((v,i)=>colTot[i]+=v));
-  return head("Análises",true)+`
+  return head("Fluxo",true)+`
   <section class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
     <ul class="insights">${ins.map(t=>`<li>${t}</li>`).join("")}</ul></section>
   <section class="split">
@@ -1195,7 +1196,7 @@ function currentView(){
   if(!S.ready)return `<div class="pagehead"><h1>${TABS.find(t=>t[0]===S.tab)[1]}</h1></div>
     <div class="skeleton"></div><div class="skeleton" style="height:90px"></div>
     ${S.slow?`<div class="banner">Os dados ainda não responderam. Verifique a conexão; a página atualiza sozinha quando chegarem.</div>`:`<p class="hint">Carregando seus dados…</p>`}`;
-  return{painel:viewHome,lancamentos:viewLanc,fluxo:viewFluxo,reserva:viewReserva,analises:()=>S.sub==="padroes"?viewPadroes():viewResumo(),ajustes:viewAjustes}[S.tab]();
+  return{painel:viewHome,lancamentos:viewLanc,fluxo:()=>S.sub==="padroes"?viewPadroes():S.sub==="resumo"?viewResumo():viewFluxo(),reserva:viewReserva,ajustes:viewAjustes}[S.tab]();
 }
 function navHTML(short){return TABS.filter(t=>!short||t[0]!=="ajustes").map(([id,n,p,sh])=>`<button type="button" class="tab" data-act="tab" data-tab="${id}" aria-label="${n}" ${S.tab===id?'aria-current="page"':""}>${ICON(p)}<span>${short&&sh?sh:n}</span></button>`).join("")}
 let pending=false;
@@ -1218,8 +1219,12 @@ function doRender(){
   $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
   $("#fab").hidden=S.tab==="ajustes"||!S.ready||semNav;
 }
-function setTab(t){if(t==="resumo"||t==="padroes"){S.sub=t;t="analises"}S.tab=t;try{history.replaceState(null,"","#"+t)}catch{location.hash=t}window.scrollTo(0,0);doRender()}
-function routeHash(){let t=location.hash.slice(1);if(t==="resumo"||t==="padroes"){S.sub=t;t="analises"}if(TABS.some(x=>x[0]===t)&&t!==S.tab){S.tab=t;return true}return false}
+/* Rotas: #caixa, #resumo e #padroes abrem Fluxo na visão certa; #analises (rota antiga) abre o Resumo. */
+function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
+const hashAtual=()=>S.tab==="fluxo"&&S.sub!=="caixa"?S.sub:S.tab;
+function syncHash(){const h=hashAtual();try{history.replaceState(null,"","#"+h)}catch{location.hash=h}}
+function setTab(t){S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
+function routeHash(){const h=location.hash.slice(1);if(!h)return false;const sub0=S.sub,t=rotaDe(h==="fluxo"?"caixa":h);if(TABS.some(x=>x[0]===t)&&(t!==S.tab||S.sub!==sub0)){S.tab=t;return true}return false}
 window.addEventListener("hashchange",()=>{if(routeHash())doRender()});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0));
 let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
@@ -1429,7 +1434,7 @@ document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-act]");if(!t)return;
   const a=t.dataset.act;
   if(a==="tab")return setTab(t.dataset.tab);
-  if(a==="sub"){S.sub=t.dataset.sub;return doRender()}
+  if(a==="sub"){S.sub=t.dataset.sub;syncHash();return doRender()}
   if(a==="bkcopy")return copyBackup();
   if(a==="bksave")return saveBackupFile();
   if(a==="bkpaste")return openBackupForm();
@@ -1438,7 +1443,7 @@ document.addEventListener("click",async e=>{
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
   if(a==="prev"||a==="next"){
     const d=a==="next"?1:-1;
-    if(S.tab==="reserva"||(S.tab==="analises"&&S.sub==="padroes"))S.ym.y+=d;
+    if(S.tab==="reserva"||(S.tab==="fluxo"&&S.sub==="padroes"))S.ym.y+=d;
     else{let m=S.ym.m+d,y=S.ym.y;if(m<0){m=11;y--}if(m>11){m=0;y++}S.ym={y,m}}
     return doRender();
   }

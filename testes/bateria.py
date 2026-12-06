@@ -132,7 +132,7 @@ def reserva_nao_conta_aportes_futuros(p):
 def painel_reserva_independe_do_ano_navegado(p):
     c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG["reserva"], guardado=5000))))
     antes = c.ev("reservaInfo().custo")
-    c.tab("analises"); c.ev("S.sub='padroes'"); c.pg.click("[data-act=prev]")   # vai para 2025
+    c.tab("padroes"); c.pg.click("[data-act=prev]")   # vai para 2025
     assert c.ev("S.ym.y") == 2025
     c.tab("painel")
     m_antes = c.txt()
@@ -158,7 +158,7 @@ def xss_nome_de_entrada(p):
     cfg = {"fixas": [{"id": "a", "nome": "Sal", "valor": 5000, "dia": 1},
                      {"id": "b", "nome": "<img src=x onerror=\"window.__xss=1\">", "valor": 1000, "dia": 20}]}
     c = Ctx(p, seed(cfg=cfg, lanc=[]))
-    for t in ["painel", "fluxo", "analises", "reserva", "ajustes"]:
+    for t in ["painel", "caixa", "resumo", "reserva", "ajustes"]:
         c.tab(t)
     c.pg.wait_for_timeout(200)
     assert c.ev("window.__xss") is None, "XSS: nome da entrada executou script"
@@ -173,7 +173,7 @@ def xss_descricao_e_categoria(p):
     ls = [{"id": "x1", "data": "2026-12-06", "desc": evil, "cat": "moradia", "valor": 10, "forma": evil, "motivo": evil}]
     ent = {"e1": {"data": "2026-12-06", "desc": evil, "cat": "e13", "valor": 50, "rep": "nao", "ate": ""}}
     c = Ctx(p, seed(cfg=cfg, lanc=ls, ent=ent))
-    for t in ["painel", "lancamentos", "fluxo", "analises", "padroes", "reserva", "ajustes"]:
+    for t in ["painel", "lancamentos", "caixa", "resumo", "padroes", "reserva", "ajustes"]:
         c.tab(t)
     c.tab("painel"); c.pg.click("#fab"); c.pg.wait_for_timeout(100)
     c.pg.wait_for_timeout(200)
@@ -184,9 +184,38 @@ def xss_descricao_e_categoria(p):
 # ---------------------------------------------------------------- navegação
 @teste
 def rota_por_hash_ao_abrir(p):
-    for h, tab, sub in [("#fluxo", "fluxo", "resumo"), ("#padroes", "analises", "padroes"), ("#ajustes", "ajustes", "resumo")]:
+    for h, tab, sub in [("#fluxo", "fluxo", "caixa"), ("#resumo", "fluxo", "resumo"), ("#padroes", "fluxo", "padroes"),
+                        ("#analises", "fluxo", "resumo"), ("#ajustes", "ajustes", "caixa")]:
         c = Ctx(p, hash=h)
         assert c.ev("[S.tab,S.sub]") == [tab, sub], f"{h}: {c.ev('[S.tab,S.sub]')}"
+        c.close()
+
+
+@teste
+def fluxo_unifica_analises(p):
+    """Análises não é mais um menu: Fluxo tem as visões Caixa, Resumo e Padrões."""
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        nav = "#tabbar" if w < 900 else "#rail"
+        abas = c.ev(f"[...document.querySelectorAll('{nav} [data-act=tab]')].map(b=>b.dataset.tab)")
+        assert "analises" not in abas and "fluxo" in abas, abas
+        assert "Análises" not in c.txt(nav), c.txt(nav)
+        c.pg.click(f"{nav} [data-tab=fluxo]")
+        assert c.ev("[S.tab,S.sub]") == ["fluxo", "caixa"]
+        assert c.pg.inner_text("#view h1") == "Fluxo"
+        assert c.ev("[...document.querySelectorAll('[data-act=sub]')].map(b=>b.textContent)") == ["Caixa", "Resumo", "Padrões"]
+        assert "Saldo dia a dia" in c.txt()
+        c.pg.click("[data-act=sub][data-sub=resumo]")
+        assert "Gastos por categoria" in c.txt() and c.pg.inner_text("#view h1") == "Fluxo"
+        assert c.ev("location.hash") == "#resumo"
+        c.pg.click("[data-act=sub][data-sub=padroes]")
+        assert "Por dia da semana" in c.txt() and c.ev("location.hash") == "#padroes"
+        c.pg.click("[data-act=sub][data-sub=caixa]")
+        assert "Saldo dia a dia" in c.txt() and c.ev("location.hash") == "#fluxo"
+        # "Abrir fluxo" no Painel sempre leva à visão Caixa
+        c.ev("S.sub='padroes'"); c.tab("painel"); c.pg.click("text=Abrir fluxo")
+        assert c.ev("[S.tab,S.sub]") == ["fluxo", "caixa"]
+        assert not c.erros, c.erros
         c.close()
 
 
@@ -706,7 +735,7 @@ def layout_sem_rolagem_horizontal_e_sem_erros(p):
     ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
     for w in (390, 1200):
         c = Ctx(p, seed(ent=ent), width=w)
-        for t in ["painel", "lancamentos", "fluxo", "analises", "padroes", "reserva", "ajustes"]:
+        for t in ["painel", "lancamentos", "caixa", "resumo", "padroes", "reserva", "ajustes"]:
             c.tab(t)
             sw = c.ev("document.documentElement.scrollWidth")
             assert sw <= w, f"{t} @ {w}px: scrollWidth {sw}"
