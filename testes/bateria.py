@@ -407,6 +407,22 @@ def modo_local_persiste(p):
     c.close()
 
 
+@teste
+def app_novo_sem_renda_pre_preenchida(p):
+    c = Ctx(p, local=True)
+    assert c.ev("S.cfg.fixas") == [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
+    t = c.txt()
+    assert "Informe sua renda" in t and "Sem folga" not in t and "5.900" not in t and "2.900" not in t
+    c.pg.click("#view [data-act=editfixa]")
+    assert c.ev("$('#x-valor').value") == ""
+    c.pg.wait_for_function("document.activeElement.id==='x-valor'")
+    c.pg.keyboard.type("3000"); c.pg.click("#xform [type=submit]")
+    c.pg.wait_for_function("!document.body.innerText.includes('Informe sua renda')")
+    assert "R$ 3.000,00 livres" in c.txt().replace(NB, " "), c.txt()
+    assert not c.erros, c.erros
+    c.close()
+
+
 # ---------------------------------------------------------------- backup
 @teste
 def backup_copiar_e_restaurar(p):
@@ -600,8 +616,8 @@ def nuvem_casal_em_tempo_real(b, url):
     bb.ev("setTab('lancamentos')")
     assert "por Hiago" in bb.txt(), bb.txt()
     # Ana muda uma configuração; Hiago recebe
-    bb.ev("setTab('ajustes')"); bb.pg.fill("#lim", "55"); bb.pg.dispatch_event("#lim", "change")
-    a.esperar("S.cfg.limite===0.55", 5000)
+    bb.ev("setTab('ajustes')"); bb.pg.fill("#apo", "15"); bb.pg.dispatch_event("#apo", "change")
+    a.esperar("S.cfg.aportePct===0.15", 5000)
     # Ana muda o próprio nome
     bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.dispatch_event("#nv-meunome", "change")
     a.esperar("NV.casa.pessoas[Object.keys(NV.casa.pessoas).find(k=>k!==NV.user.uid)].nome==='Ana Paula'", 5000)

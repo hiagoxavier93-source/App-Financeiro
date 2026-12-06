@@ -101,7 +101,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 }
 ```
 
-**Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão (5.900 no dia 3 e 2.900 no dia 18).
+**Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão: uma entrada "Salário" sem valor, no dia 5 (o app não traz renda pré-preenchida; o Painel pede para informar a renda enquanto ela for zero).
 
 ### 4.3 Regras de repetição das entradas extras (`extrasDoMes`)
 
@@ -187,7 +187,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Anál
 ## 9. Testes
 
 - `testes/bateria.py` (22 testes: cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
-- `testes/smoke.py` valida: migração `e1/e2 → fixas`, Painel de 06/12/2026 ("Sem folga", faltam R$ 59,64; realizado R$ 1.575,00; disponível hoje R$ 4.325,00; a pagar R$ 6.210,64) e ausência de erros JS.
+- `testes/smoke.py` valida: migração `e1/e2 → fixas`, Painel de 06/12/2026 ("Sem folga", faltam R$ 959,64; realizado R$ 1.575,00; disponível hoje R$ 3.425,00; a pagar R$ 6.210,64; exemplo com entradas fictícias de 5.000 no dia 3 e 3.800 no dia 18) e ausência de erros JS.
 - Outros cenários já verificados manualmente em navegador simulado: criar/editar/excluir de 1 a 4 entradas; 4 períodos no Painel e no Fluxo; parcelamento em 3 vezes; "Salvar e lançar outro"; desfazer exclusão; balões dentro da tela em 390 px e 1200 px; ausência de rolagem horizontal.
 - Ao testar, normalize o espaço não separável (` `) que o `Intl` coloca depois de "R$".
 - O console mostra erro de rede do Google Fonts em ambientes sem internet; não é bug.

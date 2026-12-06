@@ -231,7 +231,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero{border-radius:18px;padding:18px;background:var(--accent);color:var(--accent-ink)}
 .hero .eyebrow{color:inherit;opacity:.85}.hero .info{color:inherit;border-color:currentColor}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
-.hero .big{font-size:34px;margin:2px 0}.hero .sub{margin:0;font-size:14px;opacity:.95}
+.hero .big{font-size:34px;margin:2px 0}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
 .hero.tight{background:var(--bad-soft);color:var(--bad)}
 .qcats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .qcats button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
@@ -312,7 +312,7 @@ const focusFirst=(sel,select)=>setTimeout(()=>{const el=$(sel),o=$("#overlay");i
 
 /* ============ configuração padrão (espelha a planilha) ============ */
 const DEFAULT_CFG={
-  fixas:[{id:"f1",nome:"Entrada 1",valor:5900,dia:3},{id:"f2",nome:"Entrada 2",valor:2900,dia:18}], limite:0.7,
+  fixas:[{id:"f1",nome:"Salário",valor:0,dia:5}], limite:0.7, /* sem valores: cada pessoa informa a própria renda em Ajustes */
   metas:{ess:0.6,des:0.3,fut:0.1}, aportePct:0.1,
   cats:[
     {id:"moradia",nome:"Moradia",tipo:"Essencial"},{id:"mercado",nome:"Mercado",tipo:"Essencial"},
@@ -348,7 +348,7 @@ function mergeCfg(saved){
     else c[k]=saved[k];
   }
   if(!Array.isArray(saved.fixas)&&(saved.e1||saved.e2)){
-    const a=saved.e1||{valor:5900,dia:3},b=saved.e2||{valor:2900,dia:18};
+    const a=saved.e1||{valor:0,dia:5},b=saved.e2||{valor:0,dia:20};
     c.fixas=[{id:"f1",nome:"Entrada 1",valor:Number(a.valor)||0,dia:Number(a.dia)||1},{id:"f2",nome:"Entrada 2",valor:Number(b.valor)||0,dia:Number(b.dia)||1}];
   }
   delete c.e1;delete c.e2;
@@ -820,11 +820,15 @@ function viewHome(){
     ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.sobra1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`Caixa previsto ${pg.ate} (${brl(f.series[f.per[f.pIdx(d)].ate-1].saldo)}) dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pagehead"><div class="hl"><h1>Painel</h1>${gear()}</div><span class="hint">${fullDate(td)}</span></div>
-  <section class="hero ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
+  ${rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
+    <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
+    <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
+    <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
+  </section>`:`<section class="hero ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
     <p class="eyebrow">Pode gastar por dia${tip(heroTip)}</p>
     ${pg.livre>0?`<p class="big num">${brl(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
       :`<p class="big num">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
-  </section>
+  </section>`}
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
   <section aria-label="Realizado e disponível">
     <div class="cards">
@@ -1260,14 +1264,14 @@ function openFixaForm(x){
     <div class="lab"><h2 id="xt">${novo?"Nova entrada do mês":"Editar entrada do mês"}</h2>${tip("Entra todo mês no dia informado. Em meses mais curtos, vale o último dia do mês.")}</div>
     <div class="form2">
       <div class="field" style="grid-column:1/-1"><label for="x-nome">Nome</label><input id="x-nome" autocomplete="off" placeholder="Ex.: Salário" value="${esc(x.nome)}"></div>
-      <div class="field"><label for="x-valor">Valor (R$)</label><input id="x-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${x.valor===""?"":moneyIn(x.valor)}" required></div>
+      <div class="field"><label for="x-valor">Valor (R$)</label><input id="x-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${x.valor===""||x.valor===0?"":moneyIn(x.valor)}" required></div>
       <div class="field"><label for="x-dia">Dia do mês</label><input id="x-dia" type="number" min="1" max="31" inputmode="numeric" value="${x.dia}" required></div>
     </div>
     <p class="hint" id="xerr" style="color:var(--bad);margin-top:10px" role="alert"></p>
     <div class="actions"><button type="submit" class="btn">Salvar</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
       ${novo||n<=1?"":`<button type="button" class="btn danger" data-act="delfixa">Excluir</button>`}</div></form>`;
   $("#overlay").hidden=false;
-  focusFirst("#x-nome",true);
+  x.valor===0?focusFirst("#x-valor"):focusFirst("#x-nome",true); /* renda ainda sem valor: vai direto ao valor */
 }
 function openEntForm(e){
   const novo=!e;

@@ -17,7 +17,7 @@ async def main():
         await pg.clock.install(time="2026-12-06T00:10:00")
         await pg.goto((raiz/"index.html").as_uri()); await pg.wait_for_timeout(700)
         txt = (await pg.inner_text("#view")).replace("\n", " ").replace("\u00a0", " ")
-        esperado = ["Sem folga", "R$ 59,64", "R$ 1.575,00", "R$ 4.325,00", "R$ 6.210,64"]
+        esperado = ["Sem folga", "R$ 959,64", "R$ 1.575,00", "R$ 3.425,00", "R$ 6.210,64"]
         for e in esperado: assert e in txt, f"faltou {e!r} no Painel"
         assert await pg.evaluate("S.cfg.fixas.length") == 2, "migração e1/e2 -> fixas falhou"
         assert not erros, erros
