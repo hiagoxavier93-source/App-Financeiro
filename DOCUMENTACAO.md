@@ -26,7 +26,7 @@ App de controle financeiro pessoal em **um único arquivo HTML** (`index.html`, 
 ## 2. Como executar
 
 - **Dentro do Claude (Artifact):** o app usa o banco do Artifact (`db`). Os dados ficam no servidor, compartilhados entre aparelhos do dono.
-- **Nuvem (casa compartilhada):** fora do Claude, se `firebase-config.js` define `window.FIREBASE_CONFIG`, o app entra em `S.mode="nuvem"` (seção 4.3). A pessoa pode escolher "usar sem conta" (grava `caixa-reserva-modo=local` no `localStorage`).
+- **Nuvem (casa compartilhada):** fora do Claude, se `firebase-config.js` define `window.FIREBASE_CONFIG`, o app entra em `S.mode="nuvem"` (seção 4.3). A pessoa pode escolher "Usar só neste aparelho" (grava `caixa-reserva-modo=local` no `localStorage`).
 - **GitHub Pages / celular:** mesmo modo local abaixo; instalável pela tela inicial (manifesto, ícones e `sw.js`). Veja `README.md`.
 - **Fora do Claude (abrir `index.html` no navegador ou servir a pasta):** `window.claude` não existe, então o app entra em **modo local** e grava tudo em `localStorage` na chave `caixa-reserva-v1` (`{cfg, lanc, ent}`). Começa com dados vazios; os lançamentos de exemplo não são carregados sozinhos.
 - **Fontes:** Inter e Space Grotesk vêm do Google Fonts. Sem internet, cai para a fonte do sistema (sem erro funcional).

@@ -648,6 +648,18 @@ def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
     assert not a.erros and not c2.erros, (a.erros, c2.erros)
 
 
+@nuvem_teste
+def nuvem_tela_de_entrada_usa_a_largura(b, url):
+    # sem o menu lateral, o formulário não pode ficar preso na coluna de 200 px do menu
+    for w in (390, 1200):
+        a = Nuvem(b, url, width=w); a.esperar("NV.estado==='entrar'")
+        a.pg.click("[data-act=nv-tela]")
+        larg = a.ev("$('.conta').getBoundingClientRect().width")
+        assert larg >= min(w - 40, 400), f"{w}px: formulário com {larg}px"
+        assert a.ev("document.documentElement.scrollWidth") <= w
+        assert not a.erros, a.erros
+
+
 # ---------------------------------------------------------------- layout
 @teste
 def layout_sem_rolagem_horizontal_e_sem_erros(p):

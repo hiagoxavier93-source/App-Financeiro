@@ -241,10 +241,14 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .field textarea{min-height:150px;resize:vertical;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
 label.btn{display:inline-flex;align-items:center;justify-content:center}
 #rail[hidden],#tabbar[hidden],#fab[hidden]{display:none!important}
-.conta{max-width:460px;width:100%;margin:0 auto;display:grid;gap:14px}
-.conta .marca{display:flex;align-items:center;gap:12px;margin:8px 0 4px}
-.conta .marca img{width:52px;height:52px;border-radius:14px}
-.conta .marca h1{font-size:24px}
+#shell.sem-nav{grid-template-columns:minmax(0,1fr)!important}
+.conta{max-width:420px;width:100%;margin:0 auto;display:grid;gap:16px;padding-top:min(6vh,48px)}
+.conta .marca{display:grid;justify-items:center;text-align:center;gap:10px;margin:0 0 6px}
+.conta .marca img{width:64px;height:64px;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.conta .marca h1{font-size:26px;line-height:1.15}
+.conta .marca .hint{margin-top:4px}
+.conta .rodape{text-align:center;line-height:1.5}
+.conta .rodape .linkbtn{display:inline;padding:0;vertical-align:baseline;font-size:inherit}
 .conta form{display:grid;gap:12px}
 .conta .actions{display:flex;flex-wrap:wrap;gap:8px}.conta .actions .btn{flex:1 1 auto}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0}
@@ -604,14 +608,14 @@ function viewConta(){
     const criar=NV.tela==="criar";
     return `<div class="conta">${marca}
     <form class="panel" id="nvform" novalidate><h2>${criar?"Criar conta":"Entrar"}</h2>
-      ${criar?`<div class="field"><label for="nv-nome">Seu nome</label><input id="nv-nome" autocomplete="given-name" placeholder="Como aparece para quem divide as contas"></div>`:""}
-      <div class="field"><label for="nv-mail">E-mail</label><input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off"></div>
-      <div class="field"><label for="nv-senha">Senha</label><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}" placeholder="${criar?"Pelo menos 6 caracteres":""}"></div>
+      ${criar?`<div class="field"><label for="nv-nome">Seu nome</label><input id="nv-nome" autocomplete="given-name" placeholder="Ex.: Ana"></div>`:""}
+      <div class="field"><label for="nv-mail">E-mail</label><input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="voce@email.com"></div>
+      <div class="field"><label for="nv-senha">Senha</label><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}" placeholder="${criar?"Mínimo de 6 caracteres":""}"></div>
       <p class="hint" id="nverr" style="color:var(--bad)" role="alert"></p>
       <div class="actions"><button type="submit" class="btn">${criar?"Criar conta":"Entrar"}</button><button type="button" class="btn ghost" data-act="nv-tela">${criar?"Já tenho conta":"Criar conta"}</button></div>
       ${criar?"":`<button type="button" class="linkbtn" data-act="nv-esqueci" style="justify-self:start">Esqueci minha senha</button>`}
     </form>
-    <p class="hint" style="text-align:center">Ou <button type="button" class="linkbtn" data-act="nv-local">use sem conta</button> (dados só neste aparelho).</p></div>`;
+    <p class="hint rodape">Prefere não criar conta? <button type="button" class="linkbtn" data-act="nv-local">Usar só neste aparelho</button></p></div>`;
   }
   /* semcasa */
   const u=NV.user,loc=lsRead(),nLoc=(loc?.lanc||[]).length;
@@ -1179,7 +1183,7 @@ function doRender(){
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   window.scrollTo(0,y);
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
-  $("#tabbar").hidden=$("#rail").hidden=semNav;
+  $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
   $("#fab").hidden=S.tab==="ajustes"||!S.ready||semNav;
 }
 function setTab(t){if(t==="resumo"||t==="padroes"){S.sub=t;t="analises"}S.tab=t;try{history.replaceState(null,"","#"+t)}catch{location.hash=t}window.scrollTo(0,0);doRender()}
