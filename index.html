@@ -510,7 +510,7 @@ function bootLocal(){
    membros da casa veem e editam os mesmos dados em tempo real. Regras de acesso em firestore.rules. */
 const FB_URL="https://www.gstatic.com/firebasejs/10.14.1/",MODO_KEY="caixa-reserva-modo";
 let FB=null;
-const NV={user:null,casaId:null,casa:null,convites:[],estado:"carregando",tela:"entrar",armado:""};
+const NV={user:null,casaId:null,casa:null,convites:[],estado:"carregando",tela:"entrar",armado:"",erro:""};
 const meuUid=()=>S.mode==="nuvem"&&NV.user?NV.user.uid:"";
 const pessoasCasa=()=>NV.casa&&NV.casa.pessoas||{};
 const quem=l=>S.mode==="nuvem"&&l.por&&Object.keys(pessoasCasa()).length>1?(pessoasCasa()[l.por]?.nome||""):"";
@@ -553,15 +553,41 @@ async function entrarNaCasa(){
     if(id){const c=await F.getDoc(F.doc(FB.db,"casas",id)).catch(()=>null);if(!c||!c.exists()||!(c.data().membros||[]).includes(u.uid))id=null}
     if(velho())return;
     if(id)return ligarCasa(id);
-    NV.convites=[];
-    if(u.emailVerified){
-      const q=await F.getDocs(F.query(F.collection(FB.db,"casas"),F.where("emails","array-contains",(u.email||"").toLowerCase())));
-      NV.convites=q.docs.map(d=>({id:d.id,...d.data()}));
-    }
+    NV.convites=await buscarConvites();
     if(velho())return;
     NV.estado="semcasa";render();
-  }catch{if(!velho()){NV.estado="erro";render()}}
+  }catch(e){if(!velho()){NV.erro=e&&e.code||"";NV.estado="erro";render()}}
 }
+/* E-mail confirmado fora do app (pelo link): o objeto do usuário pode já dizer "confirmado" enquanto o token
+   ainda diz que não. As regras olham o token, então renova antes de ler a casa ou os convites. */
+async function prepararToken(u){
+  try{
+    if(!u.emailVerified)await u.reload();
+    if(u.emailVerified&&!(await u.getIdTokenResult()).claims.email_verified)await u.getIdToken(true);
+  }catch{}
+}
+async function buscarConvites(){
+  const u=NV.user,F=FB.F;if(!u||!u.emailVerified)return[];
+  await prepararToken(u);
+  const q=await F.getDocs(F.query(F.collection(FB.db,"casas"),F.where("emails","array-contains",(u.email||"").toLowerCase())));
+  return q.docs.map(d=>({id:d.id,...d.data()})).filter(c=>!(c.membros||[]).includes(u.uid));
+}
+/* Ao voltar para o app (ex.: depois de abrir o link de confirmação), confere de novo sem precisar tocar em nada. */
+async function conferirDeNovo(){
+  if(!FB||!NV.user||document.hidden)return;
+  if(NV.estado==="erro")return entrarNaCasa();
+  if(NV.estado==="semcasa"){
+    const u=NV.user,antes=u.emailVerified,n=NV.convites.length;
+    await prepararToken(u);
+    if(u.emailVerified!==antes)return entrarNaCasa();
+    try{NV.convites=await buscarConvites()}catch{return}
+    if(NV.convites.length!==n)render();
+  }else if(NV.estado==="ok"&&NV.user.emailVerified){
+    try{const c=(await buscarConvites()).filter(x=>x.id!==NV.casaId);if(c.length!==NV.convites.length){NV.convites=c;render()}}catch{}
+  }
+}
+document.addEventListener("visibilitychange",conferirDeNovo);
+setInterval(()=>{if(NV.estado==="semcasa")conferirDeNovo()},10000);
 function ligarCasa(id){
   NV.casaId=id;NV.estado="ok";
   unsubs.push(FB.F.onSnapshot(FB.F.doc(FB.db,"casas",id),x=>{
@@ -570,6 +596,7 @@ function ligarCasa(id){
     render();
   },()=>{toast("Você não faz mais parte desta casa.");entrarNaCasa()}));
   DB=fbAdapter(id);assinar(DB);render();
+  NV.convites=[];buscarConvites().then(c=>{if(NV.casaId===id){NV.convites=c.filter(x=>x.id!==id);if(NV.convites.length)render()}}).catch(()=>{});
 }
 const meuNome=()=>{const u=NV.user;return (u.displayName||"").trim()||(u.email||"").split("@")[0]};
 async function criarCasa(levar){
@@ -591,10 +618,11 @@ async function criarCasa(levar){
 async function aceitarConvite(id){
   const F=FB.F,u=NV.user;
   try{
+    await prepararToken(u);await u.getIdToken(true).catch(()=>{});
     await F.updateDoc(F.doc(FB.db,"casas",id),{membros:F.arrayUnion(u.uid),[`pessoas.${u.uid}`]:{nome:meuNome(),email:(u.email||"").toLowerCase()}});
     await F.setDoc(F.doc(FB.db,"usuarios",u.uid),{casa:id});
-    ligarCasa(id);toast("Você entrou na casa.");
-  }catch{toast("Não foi possível aceitar o convite. Ele pode ter sido cancelado.");entrarNaCasa()}
+    desligar();limparDados();NV.convites=[];ligarCasa(id);toast("Pronto! Agora vocês veem as mesmas contas.");
+  }catch(e){toast(!navigator.onLine||e?.code==="unavailable"?"Sem internet. Conecte-se e toque de novo em Entrar nesta casa.":"Não foi possível entrar. O convite pode ter sido cancelado.");entrarNaCasa()}
 }
 async function sairDaConta(){
   try{desligar();await FB.U.signOut(FB.auth);await FB.F.terminate(FB.db);await FB.F.clearIndexedDbPersistence(FB.db)}catch{}
@@ -624,8 +652,12 @@ const olhoBtn=()=>`<button type="button" class="olho" data-act="nv-versenha" ari
 function viewConta(){
   const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Caixa e Reserva</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
   if(NV.estado==="carregando")return `<div class="conta">${marca}<div class="skeleton"></div><p class="hint">Conectando…</p></div>`;
-  if(NV.estado==="erro")return `<div class="conta">${marca}<div class="panel"><h2>Não foi possível conectar</h2><p class="hint">Verifique a internet. Na primeira vez o app precisa estar on-line.</p>
-    <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="nv-recarregar">Tentar de novo</button><button type="button" class="btn ghost" data-act="nv-local">Usar sem conta</button></div></div></div>`;
+  if(NV.estado==="erro"){
+    const rede=!navigator.onLine||NV.erro==="unavailable"||!FB;
+    return `<div class="conta">${marca}<div class="panel"><h2>${rede?"Sem conexão":"Não foi possível abrir sua casa"}</h2>
+    <p class="hint">${rede?"Verifique a internet. Na primeira vez o app precisa estar on-line.":"Toque em Tentar de novo. Se continuar, saia da conta e entre de novo."+(NV.erro?" (código: "+esc(NV.erro)+")":"")}</p>
+    <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="nv-recarregar">Tentar de novo</button>${FB&&NV.user?`<button type="button" class="btn ghost" data-act="nv-logout">Sair da conta</button>`:""}<button type="button" class="btn ghost" data-act="nv-local">Usar sem conta</button></div></div></div>`;
+  }
   if(NV.estado==="entrar"){
     const criar=NV.tela==="criar";
     return `<div class="conta">${marca}
@@ -644,11 +676,13 @@ function viewConta(){
   const u=NV.user,loc=lsRead(),nLoc=(loc?.lanc||[]).length;
   return `<div class="conta">${marca}
     <div class="panel"><h2>Olá, ${esc(meuNome())}</h2><p class="hint">${esc(u.email||"")} · <button type="button" class="linkbtn" data-act="nv-logout">Sair</button></p></div>
-    ${!u.emailVerified?`<div class="banner">Se alguém convidou você, confirme seu e-mail para ver o convite: enviamos um link para ${esc(u.email||"")}.
-      <div class="tools" style="margin-top:8px"><button type="button" class="btn ghost" data-act="nv-reenviar">Reenviar e-mail</button><button type="button" class="btn" data-act="nv-verifiquei">Já confirmei</button></div></div>`:""}
-    ${NV.convites.map(c=>`<div class="panel"><h2>Convite</h2><p style="margin:6px 0 12px">${esc(c.pessoas?.[c.dono]?.nome||"Alguém")} convidou você para dividir as contas da casa.</p>
+    ${!u.emailVerified?`<div class="panel"><h2>Foi convidado(a)? Confirme seu e-mail</h2>
+      <p style="margin:6px 0 0">Enviamos um link para <b>${esc(u.email||"")}</b>. Abra o e-mail (olhe também no <b>spam</b>), toque no link e volte para cá: o convite aparece sozinho.</p>
+      <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="nv-verifiquei">Já confirmei</button><button type="button" class="btn ghost" data-act="nv-reenviar">Reenviar e-mail</button></div></div>`:""}
+    ${NV.convites.map(c=>`<div class="panel" style="border-color:var(--accent)"><h2>Convite para a casa</h2><p style="margin:6px 0 12px">${esc(c.pessoas?.[c.dono]?.nome||"Alguém")} convidou você para dividir as contas da casa.</p>
       <button type="button" class="btn" data-act="nv-aceitar" data-id="${esc(c.id)}">Entrar nesta casa</button></div>`).join("")}
-    <div class="panel"><h2>Começar uma casa nova</h2><p class="hint">Depois você convida quem divide as contas em Ajustes.</p>
+    ${u.emailVerified&&!NV.convites.length?`<p class="hint" style="text-align:center">Nenhum convite para ${esc(u.email||"")} até agora. Se alguém te convidou, confira se usou este mesmo e-mail.</p>`:""}
+    <div class="panel"><h2>Começar uma casa nova</h2><p class="hint">${NV.convites.length||!u.emailVerified?"Só se ninguém te convidou. ":""}Depois você convida quem divide as contas em Ajustes.</p>
       ${nLoc?`<label class="check"><input type="checkbox" id="nv-levar" checked> Levar os ${nLoc} lançamentos e as configurações deste aparelho</label>`:""}
       <button type="button" class="btn" data-act="nv-criar" style="margin-top:10px">Criar minha casa</button></div></div>`;
 }
@@ -658,15 +692,36 @@ function painelCasa(){
   const emailsMembros=new Set(membros.map(m=>(ps[m]?.email||"").toLowerCase()));
   const pend=(c.emails||[]).filter(e=>!emailsMembros.has(e));
   const arm=k=>NV.armado===k;
-  return `<section class="panel"><h2>Casa compartilhada${tip("Todos os membros veem e editam os mesmos dados, em tempo real. Para convidar, digite o e-mail da pessoa. Ela abre o app, cria a conta com esse e-mail, confirma o e-mail pelo link recebido e toca em Entrar nesta casa.")}</h2>
+  const recebidos=NV.convites.map(x=>`<section class="panel" style="border-color:var(--accent)"><h2>Convite recebido</h2>
+    <p style="margin:6px 0 12px">${esc(x.pessoas?.[x.dono]?.nome||"Alguém")} convidou você para outra casa. Ao entrar, você passa a ver as contas de lá; os lançamentos desta casa ficam nela.</p>
+    <button type="button" class="btn${arm("ac"+x.id)?" armed":""}" data-act="nv-trocar" data-id="${esc(x.id)}">${arm("ac"+x.id)?"Toque de novo para entrar":"Entrar nesta casa"}</button></section>`).join("");
+  return recebidos+`<section class="panel"><h2>Casa compartilhada${tip("Todos os membros veem e editam os mesmos dados, em tempo real. O app não manda e-mail de convite: depois de convidar, toque em Enviar convite e mande a mensagem pelo WhatsApp ou outro aplicativo.")}</h2>
     <div style="margin-top:8px">${membros.map(m=>`<div class="pessoa"><span class="t">${esc(ps[m]?.nome||"Membro")}${m===eu?" (você)":""}</span><span class="s">${esc(ps[m]?.email||"")}${m===c.dono?" · dono(a) da casa":""}</span>
       ${dono&&m!==eu?`<button type="button" class="btn danger${arm("rm"+m)?" armed":""}" data-act="nv-remover" data-uid="${esc(m)}">${arm("rm"+m)?"Confirmar":"Remover"}</button>`:""}</div>`).join("")}
-    ${pend.map(e=>`<div class="pessoa"><span class="t">${esc(e)}</span><span class="s">Convite enviado · aguardando</span>${dono?`<button type="button" class="btn ghost" data-act="nv-cancelar" data-email="${esc(e)}">Cancelar</button>`:""}</div>`).join("")}</div>
-    ${dono?`<div class="tools" style="margin-top:12px"><div class="grow"><input id="nv-convite" type="email" inputmode="email" autocapitalize="off" placeholder="E-mail de quem divide as contas" aria-label="E-mail para convidar"></div><button type="button" class="btn" data-act="nv-convidar">Convidar</button></div>`:""}
+    ${pend.map(e=>`<div class="pessoa"><span class="t">${esc(e)}</span><span class="s">Convidado(a) · ainda não entrou</span>
+      <span class="tools" style="grid-column:1/-1;margin-top:6px"><button type="button" class="btn" style="min-height:36px;padding:6px 12px" data-act="nv-enviar" data-email="${esc(e)}">Enviar convite</button>${dono?`<button type="button" class="btn ghost" style="min-height:36px;padding:6px 12px" data-act="nv-cancelar" data-email="${esc(e)}" aria-label="Cancelar convite de ${esc(e)}">Cancelar</button>`:""}</span></div>`).join("")}</div>
+    ${dono?`<div class="tools" style="margin-top:12px"><div class="grow"><input id="nv-convite" type="email" inputmode="email" autocapitalize="off" placeholder="E-mail de quem divide as contas" aria-label="E-mail para convidar"></div><button type="button" class="btn" data-act="nv-convidar">Convidar</button></div>
+      ${membros.length<2&&!pend.length?`<ol class="steps" style="margin-top:12px;font-size:13.5px;color:var(--ink-2)"><li>Digite o e-mail da pessoa e toque em Convidar.</li><li>Toque em Enviar convite e mande pelo WhatsApp.</li><li>Ela abre o link, cria a conta com esse e-mail, confirma o e-mail e toca em Entrar nesta casa.</li></ol>`:""}`:""}
     <div class="form2"><div class="field"><label for="nv-meunome">Seu nome (aparece nos lançamentos)</label><input id="nv-meunome" value="${esc(ps[eu]?.nome||meuNome())}" autocomplete="given-name"></div></div>
     <p class="hint" style="margin-top:12px">Conta: ${esc(NV.user.email||"")}</p>
     <div class="actions" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost" data-act="nv-logout">Sair da conta</button>
       ${dono?"":`<button type="button" class="btn danger${arm("sair")?" armed":""}" data-act="nv-sair">${arm("sair")?"Toque de novo para sair":"Sair da casa"}</button>`}</div></section>`;
+}
+/* O app não manda e-mail de convite: monta uma mensagem com o link e o e-mail, para enviar pelo WhatsApp etc. */
+const linkApp=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:"https://hiagoxavier93-source.github.io/App-Financeiro/";
+const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app Caixa e Reserva.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar nesta casa"`;
+async function enviarConvite(m){
+  const t=textoConvite(m);
+  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(t);toast("Mensagem copiada. Cole no WhatsApp ou numa mensagem para a pessoa.")}
+  catch{abrirTexto("Enviar convite","Copie a mensagem abaixo e mande para a pessoa pelo WhatsApp ou outro aplicativo.",t)}
+}
+function abrirTexto(titulo,dica,texto){
+  S.form=null;S.eform=null;S.xform=null;S.bform=null;
+  $("#overlay").innerHTML=`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="tt" onsubmit="return false"><h2 id="tt">${esc(titulo)}</h2><p class="hint">${esc(dica)}</p>
+    <div class="field" style="margin-top:12px"><label for="t-txt">Mensagem</label><textarea id="t-txt" readonly style="font-family:var(--font-body);font-size:14px"></textarea></div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeform">Fechar</button></div></form>`;
+  $("#overlay").hidden=false;$("#t-txt").value=texto;focusFirst("#t-txt",true);
 }
 function armar(k){if(NV.armado===k){NV.armado="";return true}NV.armado=k;clearTimeout(armar.t);armar.t=setTimeout(()=>{NV.armado="";render()},4000);render();return false}
 document.addEventListener("submit",async ev=>{
@@ -715,9 +770,11 @@ document.addEventListener("click",async e=>{
     if(!/^\S+@\S+\.\S+$/.test(m)){toast("Digite um e-mail válido para convidar.");return}
     if((NV.casa.emails||[]).includes(m)){toast("Este e-mail já foi convidado.");return}
     if((NV.casa.emails||[]).length>=10){toast("Limite de 10 convites.");return}
-    F.updateDoc(casa,{emails:F.arrayUnion(m)}).then(()=>toast("Convite registrado. Avise a pessoa para abrir o app e criar a conta com "+m+".")).catch(falha);return;
+    F.updateDoc(casa,{emails:F.arrayUnion(m)}).then(()=>toast("Convite registrado. Agora toque em Enviar convite.")).catch(falha);return;
   }
   if(a==="nv-cancelar"){F.updateDoc(casa,{emails:F.arrayRemove(t.dataset.email)}).catch(falha);return}
+  if(a==="nv-enviar")return enviarConvite(t.dataset.email);
+  if(a==="nv-trocar"){if(!armar("ac"+t.dataset.id))return;t.disabled=true;return aceitarConvite(t.dataset.id)}
   if(a==="nv-remover"){
     const id=t.dataset.uid;if(!armar("rm"+id))return;
     const em=(NV.casa.pessoas?.[id]?.email||"").toLowerCase();
