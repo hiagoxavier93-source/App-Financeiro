@@ -174,6 +174,12 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 - **Minimalismo:** textos longos foram movidos para balões; informação repetida entre telas foi removida.
 - **Acessibilidade:** botões reais, `aria-label`, `aria-pressed`, `aria-current`, `role="alert"` nos erros, estados nunca só por cor (ponto + texto nos chips).
 
+### Importar lançamentos (`parseImport`, `openImportForm`, Ajustes)
+- Cola linhas de planilha: separadas por tabulação (copiadas do Excel/Google Planilhas) ou por `;`. Colunas na ordem **Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo** (forma e motivo opcionais: Pix e Necessidade). Uma linha de cabeçalho começando com "Data" é ignorada.
+- Data `DD/MM/AAAA`, `DD/MM/AA` ou `AAAA-MM-DD` (datas impossíveis são rejeitadas). Valor via `parseMoney` (aceita `R$ 1.400,50`). Categoria, forma e motivo comparados sem acento e sem diferença de maiúsculas, pelo nome (ou id) das categorias de **Ajustes**.
+- **Soma** aos lançamentos existentes (não substitui, ao contrário do backup). Repetidos (mesma data, descrição e valor, já no app ou na própria colagem) são ignorados, então colar de novo não duplica. Linhas inválidas são listadas e puladas.
+- Dois passos: "Conferir" mostra quantidade, total e meses; "Adicionar N lançamentos" grava (`saveLanc`, com `por`), e o aviso tem "Desfazer" para remover só os importados.
+
 ### Backup (`backupJSON`, `parseBackup`, `importBackup`)
 - Formato: `{app:"caixa-reserva", versao:1, criado, cfg, lancamentos:[{id,...}], entradas:[{id,...}]}`.
 - `parseBackup` valida e saneia: ids `[\w-]{1,64}`, datas `AAAA-MM-DD`, valor > 0 (itens inválidos são ignorados e contados); `cfg` passa por `mergeCfg`.
@@ -201,7 +207,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 
 1. Tela de primeiro uso (3 passos: entradas e dias, limite, aporte).
 2. Aviso "Salvo" e validação ao lado dos campos em Ajustes.
-3. Exportar e importar CSV/JSON (backup).
+3. Exportar lançamentos em CSV (importar de planilha e backup em JSON já existem).
 4. Deslizar um item da lista para editar ou excluir; totais por forma de pagamento.
 5. Editar/excluir "este e os próximos" em lançamentos repetidos (hoje exigiria um campo `grupo` nos lançamentos).
 6. Configurar o limite de alerta (80%) e permitir escolher o período em que o limite vale.

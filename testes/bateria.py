@@ -502,6 +502,45 @@ def backup_restaura_no_banco_e_rejeita_lixo(p):
     c.close()
 
 
+# ---------------------------------------------------------------- importar lançamentos
+@teste
+def importar_lancamentos_da_planilha(p):
+    c = Ctx(p, seed(lanc=[{"id": "x1", "data": "2026-12-07", "desc": "Aluguel", "cat": "moradia", "valor": 2000, "forma": "Pix", "motivo": "Necessidade"}]))
+    txt = "\n".join([
+        "Data;Descrição;Categoria;Valor;Forma de pagamento;Motivo",
+        "07/12/2026;Aluguel;Moradia;2000,00;Pix;Necessidade",          # já existe: ignorado
+        "10/12/2026;Condomínio;moradia;384,64;pix;necessidade",        # maiúsculas/minúsculas
+        "05/12/2026;Luz;Contas e servicos;R$ 1.400,50;Débito;",        # sem acento, R$, milhar, motivo vazio
+        "2026-12-19\tCabelo\tCuidados pessoais\t600\tCrédito\tSocial",  # colado do Excel (tabulação)
+        ";Seguro do carro;;;Pix;",                                    # incompleta
+        "31/02/2026;Data impossível;Mercado;10;Pix;Necessidade",
+        "05/12/2026;Coisa;Categoria Nova;10;Pix;Necessidade",
+    ])
+    c.tab("ajustes"); c.pg.click("[data-act=impabrir]")
+    c.pg.fill("#i-txt", txt); c.pg.click("#igo")
+    soma = c.txt("#isum")
+    assert "3 lançamentos" in soma and "R$ 2.385,14" in soma and "1 já estava no app" in soma, soma
+    e = c.txt("#ierr")
+    assert "3 linhas não entram" in e and "Seguro do carro" in e and "Categoria Nova" in e and "Data impossível" in e, e
+    c.pg.click("#igo"); c.pg.wait_for_timeout(200)
+    ls = c.ev("S.lanc.filter(l=>l.id!=='x1').map(l=>[l.data,l.desc,l.cat,l.valor,l.forma,l.motivo]).sort()")
+    assert ls == [["2026-12-05", "Luz", "contas", 1400.5, "Débito", "Necessidade"],
+                  ["2026-12-10", "Condomínio", "moradia", 384.64, "Pix", "Necessidade"],
+                  ["2026-12-19", "Cabelo", "cuidados", 600, "Crédito", "Social"]], ls
+    assert c.ev("Object.keys(__store.lancamentos).length") == 4
+    # importar de novo não duplica
+    c.pg.click("[data-act=impabrir]"); c.pg.fill("#i-txt", txt); c.pg.click("#igo")
+    assert "já estão no app" in c.txt("#isum"), c.txt("#isum")
+    c.pg.click("#overlay [data-act=closeform]")
+    # desfazer remove só os importados
+    c.pg.click("[data-act=impabrir]"); c.pg.fill("#i-txt", "01/12/2026;Pão;Mercado;7,50;Pix;Hábito/rotina"); c.pg.click("#igo"); c.pg.click("#igo")
+    c.pg.wait_for_timeout(200); assert c.ev("S.lanc.length") == 5
+    c.pg.click("#toast .undo"); c.pg.wait_for_timeout(200)
+    assert c.ev("S.lanc.length") == 4 and not c.ev("S.lanc.some(l=>l.desc==='Pão')")
+    assert c.ev("window.__xss") is None and not c.erros, c.erros
+    c.close()
+
+
 # ---------------------------------------------------------------- instalação (PWA)
 @teste
 def instala_e_abre_sem_internet(p):
