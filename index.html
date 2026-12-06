@@ -248,6 +248,15 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
 .conta .marca h1{font-size:26px;line-height:1.15}
 .conta .marca .hint{margin-top:4px}
 .conta .rodape{text-align:center;line-height:1.5}
+.senha{position:relative}.senha input{padding-right:46px}
+.olho{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:42px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--ink-2);border-radius:8px}
+.olho:hover,.olho[aria-pressed="true"]{color:var(--accent)}
+.crit{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.crit li{display:flex;align-items:center;gap:7px}
+.crit .ic{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;line-height:1}
+.crit li.ok{color:var(--good)}.crit li.ok .ic{border-color:var(--good);background:var(--good);color:var(--surface)}.crit li.ok .ic::after{content:"✓"}
+.crit.tentou li:not(.ok){color:var(--bad)}.crit.tentou li:not(.ok) .ic{border-color:var(--bad)}.crit.tentou li:not(.ok) .ic::after{content:"✕";color:var(--bad)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .conta .rodape .linkbtn{display:inline;padding:0;vertical-align:baseline;font-size:inherit}
 .conta form{display:grid;gap:12px}
 .conta .actions{display:flex;flex-wrap:wrap;gap:8px}.conta .actions .btn{flex:1 1 auto}
@@ -599,6 +608,20 @@ function authMsg(e){
     "auth/invalid-email":"Informe um e-mail válido.","auth/too-many-requests":"Muitas tentativas. Espere alguns minutos e tente de novo.",
     "auth/network-request-failed":"Sem conexão com a internet."}[c]||"Não foi possível continuar. Tente de novo.";
 }
+const CRIT_SENHA=[
+  {id:"tam",txt:"Pelo menos 8 caracteres",ok:s=>s.length>=8},
+  {id:"letra",txt:"Pelo menos uma letra",ok:s=>/\p{L}/u.test(s)},
+  {id:"num",txt:"Pelo menos um número",ok:s=>/\d/.test(s)},
+  {id:"esp",txt:"Sem espaços no início ou no fim",ok:s=>s.length>0&&s===s.trim()}];
+const senhaOk=s=>CRIT_SENHA.every(c=>c.ok(s));
+function critSenha(mostrarErro){
+  const ul=$("#nv-crit"),s=$("#nv-senha")?.value||"";if(!ul)return;
+  if(mostrarErro)ul.classList.add("tentou");
+  CRIT_SENHA.forEach(c=>{const li=ul.querySelector(`[data-c="${c.id}"]`),ok=c.ok(s);li.classList.toggle("ok",ok);li.querySelector(".sr").textContent=ok?" (atendido)":" (pendente)"});
+}
+const OLHO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OLHO_X='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a10.6 10.6 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+const olhoBtn=()=>`<button type="button" class="olho" data-act="nv-versenha" aria-controls="nv-senha" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha">${OLHO}</button>`;
 function viewConta(){
   const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Caixa e Reserva</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
   if(NV.estado==="carregando")return `<div class="conta">${marca}<div class="skeleton"></div><p class="hint">Conectando…</p></div>`;
@@ -610,7 +633,8 @@ function viewConta(){
     <form class="panel" id="nvform" novalidate><h2>${criar?"Criar conta":"Entrar"}</h2>
       ${criar?`<div class="field"><label for="nv-nome">Seu nome</label><input id="nv-nome" autocomplete="given-name" placeholder="Ex.: Ana"></div>`:""}
       <div class="field"><label for="nv-mail">E-mail</label><input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="voce@email.com"></div>
-      <div class="field"><label for="nv-senha">Senha</label><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}" placeholder="${criar?"Mínimo de 6 caracteres":""}"></div>
+      <div class="field"><label for="nv-senha">Senha</label><div class="senha"><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}"${criar?' aria-describedby="nv-crit"':""}>${olhoBtn()}</div>
+        ${criar?`<ul class="crit" id="nv-crit" aria-live="polite">${CRIT_SENHA.map(c=>`<li data-c="${c.id}"><span class="ic" aria-hidden="true"></span>${c.txt}<span class="sr"> (pendente)</span></li>`).join("")}</ul>`:""}</div>
       <p class="hint" id="nverr" style="color:var(--bad)" role="alert"></p>
       <div class="actions"><button type="submit" class="btn">${criar?"Criar conta":"Entrar"}</button><button type="button" class="btn ghost" data-act="nv-tela">${criar?"Já tenho conta":"Criar conta"}</button></div>
       ${criar?"":`<button type="button" class="linkbtn" data-act="nv-esqueci" style="justify-self:start">Esqueci minha senha</button>`}
@@ -650,6 +674,7 @@ document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="nvform")return;ev.preventDefault();
   const U=FB.U,email=$("#nv-mail").value.trim(),senha=$("#nv-senha").value,err=$("#nverr"),criar=NV.tela==="criar";
   if(!/^\S+@\S+\.\S+$/.test(email)){err.textContent="Informe um e-mail válido.";return}
+  if(criar&&!senhaOk(senha)){critSenha(true);err.textContent="A senha ainda não atende a todos os critérios.";$("#nv-senha").focus();return}
   if(senha.length<6){err.textContent="A senha precisa de pelo menos 6 caracteres.";return}
   const btn=ev.target.querySelector("[type=submit]");btn.disabled=true;err.textContent="";
   try{
@@ -664,6 +689,9 @@ document.addEventListener("submit",async ev=>{
 document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-act^='nv-']");if(!t)return;
   const a=t.dataset.act,F=FB&&FB.F;
+  if(a==="nv-versenha"){
+    const i=$("#nv-senha"),ver=i.type==="password";i.type=ver?"text":"password";
+    t.setAttribute("aria-pressed",String(ver));const r=ver?"Ocultar senha":"Mostrar senha";t.setAttribute("aria-label",r);t.title=r;t.innerHTML=ver?OLHO_X:OLHO;return}
   if(a==="nv-local"){try{localStorage.setItem(MODO_KEY,"local")}catch{}location.reload();return}
   if(a==="nv-nuvem"){try{localStorage.removeItem(MODO_KEY)}catch{}location.reload();return}
   if(a==="nv-recarregar"){location.reload();return}
@@ -1441,7 +1469,10 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){S.q=e.target.value;refreshList()}
+  if(e.target.id==="nv-senha")critSenha(false);
 });
+/* tocar no olho não tira o foco da senha (o teclado do celular não fecha) */
+document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="catf"){S.catF=t.value;refreshList();return}

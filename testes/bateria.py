@@ -660,6 +660,30 @@ def nuvem_tela_de_entrada_usa_a_largura(b, url):
         assert not a.erros, a.erros
 
 
+@nuvem_teste
+def nuvem_senha_visivel_e_criterios(b, url):
+    a = Nuvem(b, url); a.esperar("NV.estado==='entrar'")
+    # entrar: tem o olho, não tem a lista de critérios
+    assert a.ev("!!$('.olho')") and not a.ev("!!$('#nv-crit')")
+    a.pg.click("[data-act=nv-tela]")
+    ok = lambda: a.ev("[...document.querySelectorAll('#nv-crit li')].map(l=>l.dataset.c+':'+l.classList.contains('ok'))")
+    assert ok() == ["tam:false", "letra:false", "num:false", "esp:false"]
+    a.pg.click("#nv-senha"); a.pg.keyboard.type("abc")
+    assert ok() == ["tam:false", "letra:true", "num:false", "esp:true"], ok()
+    # mostrar/ocultar sem perder o foco nem o que foi digitado
+    a.pg.click(".olho")
+    assert a.ev("[$('#nv-senha').type,$('#nv-senha').value,document.activeElement.id,$('.olho').getAttribute('aria-pressed')]") == ["text", "abc", "nv-senha", "true"]
+    a.pg.click(".olho"); assert a.ev("$('#nv-senha').type") == "password"
+    # senha fraca não cria conta
+    a.pg.fill("#nv-nome", "Ana"); a.pg.fill("#nv-mail", "ana@x.com"); a.pg.fill("#nv-senha", "abcdef1 ")
+    a.pg.click("#nvform [type=submit]"); a.pg.wait_for_timeout(300)
+    assert "critérios" in a.txt("#nverr") and a.ev("NV.estado") == "entrar"
+    assert a.ev("$('#nv-crit').classList.contains('tentou')") and ok() == ["tam:true", "letra:true", "num:true", "esp:false"]
+    a.pg.fill("#nv-senha", "abcdef12"); assert all(x.endswith("true") for x in ok())
+    a.pg.click("#nvform [type=submit]"); a.esperar("NV.estado==='semcasa'")
+    assert not a.erros, a.erros
+
+
 # ---------------------------------------------------------------- layout
 @teste
 def layout_sem_rolagem_horizontal_e_sem_erros(p):
