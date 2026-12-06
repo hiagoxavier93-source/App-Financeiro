@@ -622,11 +622,17 @@ def nuvem_casal_em_tempo_real(b, url):
     a.ev("setTab('ajustes')")
     a.pg.fill("#nv-convite", "Ana@X.com"); a.pg.click("[data-act=nv-convidar]")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
-    assert "ana@x.com" in a.txt() and "aguardando" in a.txt()
+    assert "ana@x.com" in a.txt() and "ainda não entrou" in a.txt()
+    # Enviar convite: sem compartilhar nem área de transferência, abre a mensagem pronta para copiar
+    a.ev("(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('sem permissão')}},configurable:true})})()")
+    a.pg.click("[data-act=nv-enviar]"); a.esperar("!!document.querySelector('#t-txt')")
+    msg = a.ev("$('#t-txt').value")
+    assert "ana@x.com" in msg and url in msg and "Entrar nesta casa" in msg, msg
+    a.pg.click("#overlay [data-act=closeform]")
 
     bb = Nuvem(b, url)
     bb.criar_conta("Ana", "ana@x.com")
-    assert "confirme seu e-mail" in bb.txt() and "Convite" not in bb.txt(), "convite não pode aparecer sem e-mail confirmado"
+    assert "Confirme seu e-mail" in bb.txt() and "Convite para a casa" not in bb.txt(), "convite não pode aparecer sem e-mail confirmado: " + bb.txt()
     bb.pg.click("[data-act=nv-verifiquei]"); bb.pg.wait_for_timeout(500)
     assert bb.ev("NV.estado") == "semcasa"
     confirmar_email("ana@x.com")
@@ -634,7 +640,7 @@ def nuvem_casal_em_tempo_real(b, url):
     assert "Hiago convidou você" in bb.txt()
     bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready")
     a.esperar("NV.casa.membros.length===2")
-    assert "Ana" in a.txt() and "aguardando" not in a.txt()
+    assert "Ana" in a.txt() and "ainda não entrou" not in a.txt()
 
     # Hiago lança; Ana vê em tempo real, com o nome de quem lançou
     a.ev("setTab('painel')"); a.pg.click("#fab"); a.pg.fill("#f-valor", "123,45"); a.pg.fill("#f-desc", "Feira do casal"); a.pg.select_option("#f-cat", "mercado")
@@ -658,6 +664,51 @@ def nuvem_casal_em_tempo_real(b, url):
     a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
     bb.esperar("NV.estado==='semcasa'", 10000)
     assert bb.ev("S.lanc.length") == 0 and bb.ev("NV.convites.length") == 0
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_email_confirmado_fora_do_app(b, url):
+    """Caso real: a pessoa confirma o e-mail pelo link e depois abre o app de novo (sem tocar em Já confirmei).
+    O app não pode cair em 'Não foi possível conectar' e precisa mostrar o convite sozinho."""
+    a = Nuvem(b, url)
+    a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    bb = Nuvem(b, url)
+    bb.criar_conta("Ana", "ana@x.com")
+    confirmar_email("ana@x.com")
+    bb.pg.reload()
+    bb.esperar("NV.estado==='semcasa'||NV.estado==='erro'")
+    assert bb.ev("NV.estado") == "semcasa", "caiu em erro: " + bb.txt()
+    bb.esperar("NV.convites.length===1", 10000)
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready")
+    a.esperar("NV.casa.membros.length===2")
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_criou_casa_por_engano_e_troca(b, url):
+    """A pessoa convidada criou a própria casa antes de confirmar o e-mail. O convite tem que aparecer em Ajustes."""
+    a = Nuvem(b, url)
+    a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    bb = Nuvem(b, url)
+    bb.criar_conta("Ana", "ana@x.com")
+    bb.pg.click("[data-act=nv-criar]"); bb.esperar("NV.estado==='ok'&&S.ready")
+    casa_errada = bb.ev("NV.casaId")
+    confirmar_email("ana@x.com")
+    bb.pg.reload(); bb.esperar("NV.estado==='ok'&&S.ready")
+    bb.ev("setTab('ajustes')"); bb.esperar("NV.convites.length===1", 10000); bb.ev("doRender()")
+    assert "Hiago convidou você para outra casa" in bb.txt(), bb.txt()[:400]
+    bb.pg.click("[data-act=nv-trocar]"); bb.pg.click("[data-act=nv-trocar]")
+    bb.esperar("NV.casaId!==%r&&NV.estado==='ok'&&S.ready" % casa_errada)
+    a.esperar("NV.casa.membros.length===2")
+    bb.pg.reload(); bb.esperar("NV.estado==='ok'&&S.ready")
+    assert bb.ev("NV.casaId") == a.ev("NV.casaId"), "depois de recarregar voltou para a casa errada"
     assert not a.erros and not bb.erros, (a.erros, bb.erros)
 
 
