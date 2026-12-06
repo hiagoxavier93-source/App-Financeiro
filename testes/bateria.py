@@ -1,0 +1,511 @@
+"""Bateria de testes (Playwright, Python). Rodar na pasta do projeto:  python testes/bateria.py
+Cada teste carrega index.html com o banco simulado (testes/mock-db.js) e o relógio em 06/12/2026,
+exceto os de modo local, que abrem sem banco e usam localStorage."""
+import json, pathlib, re, sys, traceback
+from playwright.sync_api import sync_playwright
+
+raiz = pathlib.Path(__file__).resolve().parent.parent
+URL = (raiz / "index.html").as_uri()
+LANC = json.loads((raiz / "dados-exemplo/seed_lanc.json").read_text())
+CFG = json.loads((raiz / "dados-exemplo/seed_cfg.json").read_text())
+MOCK = (raiz / "testes/mock-db.js").read_text()
+HOJE = "2026-12-06T00:10:00"
+NB = " "
+
+
+def seed(cfg=None, lanc=None, ent=None):
+    ls = LANC if lanc is None else lanc
+    return {"cfg": CFG if cfg is None else cfg,
+            "lancamentos": {x["id"]: {k: v for k, v in x.items() if k != "id"} for x in ls},
+            "entradas": ent or {}}
+
+
+class Ctx:
+    def __init__(self, p, data=None, width=390, hash="", local=False, time=HOJE, url=None):
+        self.b = p.chromium.launch()
+        self.c = self.b.new_context(viewport={"width": width, "height": 844})
+        self.pg = self.c.new_page()
+        self.erros = []
+        self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        # bloqueia Google Fonts (sem internet no teste)
+        self.pg.route(re.compile(r"https://fonts\.(googleapis|gstatic)\.com/.*"), lambda r: r.abort())
+        if not local:
+            self.pg.add_init_script("window.__SEED=%s;\n%s" % (json.dumps(data or seed()), MOCK))
+        if time: self.pg.clock.install(time=time)
+        self.pg.goto((url or URL) + hash)
+        self.pg.wait_for_function("S.ready")
+        self.pg.wait_for_timeout(100)
+
+    def ev(self, js, arg=None):
+        return self.pg.evaluate(js, arg)
+
+    def txt(self, sel="#view"):
+        return self.pg.inner_text(sel).replace("\n", " ").replace(NB, " ")
+
+    def tab(self, t):
+        self.ev("t=>setTab(t)", t)
+        self.pg.wait_for_timeout(50)
+
+    def close(self):
+        self.b.close()
+
+
+TESTS = []
+def teste(f):
+    TESTS.append(f)
+    return f
+
+
+# ---------------------------------------------------------------- utilidades
+@teste
+def parse_money(p):
+    c = Ctx(p)
+    casos = {"49,90": 49.9, "1.250,50": 1250.5, "R$ 1.250,50": 1250.5, "1.250": 1250, "12.5": 12.5,
+             "1250": 1250, "0,1": 0.1, "": None, "abc": None, " 3.500,00 ": 3500, "1.250.000,00": 1250000}
+    for s, v in casos.items():
+        r = c.ev("s=>{const n=parseMoney(s);return Number.isNaN(n)?null:n}", s)
+        assert r == v, f"parseMoney({s!r}) = {r}, esperado {v}"
+    c.close()
+
+
+# ---------------------------------------------------------------- cálculos
+@teste
+def fluxo_dezembro_seed(p):
+    c = Ctx(p)
+    f = c.ev("(()=>{const f=flowInfo(2026,11);return{K:f.per.length,per:f.per.map(P=>[P.de,P.ate,P.in,P.g,P.sobra]),acum:f.acum,fim:f.series.at(-1).saldo,g:sum(monthLanc(2026,11))}})()")
+    assert f["K"] == 2
+    assert f["per"][0][:2] == [1, 17] and f["per"][1][:2] == [18, 31], f["per"]
+    assert abs(f["g"] - 7785.64) < 0.001, f["g"]
+    assert abs(f["acum"] - f["fim"]) < 0.001, "caixa do fim do mês difere do saldo do último dia"
+    assert abs(f["acum"] - (8800 - 7785.64)) < 0.001
+    c.close()
+
+
+@teste
+def periodos_com_entradas_no_mesmo_dia(p):
+    """Duas entradas no mesmo dia (ou 30 e 31 em fevereiro) não podem gerar período vazio 'dias 28 a 27'."""
+    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 5000, "dia": 5},
+                     {"id": "b", "nome": "Vale", "valor": 1000, "dia": 30},
+                     {"id": "c", "nome": "Aluguel recebido", "valor": 800, "dia": 31}]}
+    c = Ctx(p, seed(cfg=cfg, lanc=[{"id": "x", "data": "2027-02-28", "desc": "Mercado", "cat": "mercado", "valor": 100, "forma": "Pix", "motivo": "Necessidade"}]))
+    f = c.ev("(()=>{const f=flowInfo(2027,1);return{per:f.per.map(P=>[P.de,P.ate,P.in,P.g]),pIdx28:f.pIdx(28)}})()")
+    for de, ate, *_ in f["per"]:
+        assert de <= ate, f"período inválido {de} a {ate}: {f['per']}"
+    assert abs(sum(P[2] for P in f["per"]) - 6800) < 0.001
+    assert abs(sum(P[3] for P in f["per"]) - 100) < 0.001
+    # Painel e Fluxo de fevereiro renderizam sem erro e sem "28 a 27"
+    c.ev("S.ym={y:2027,m:1}")
+    c.tab("fluxo")
+    assert "Dias 28 a 27" not in c.txt()
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def arredondamento_centavos(p):
+    """0,10 + 0,20 de gastos contra 0,30 de entrada não pode virar 'Faltam R$ 0,00'."""
+    cfg = {"fixas": [{"id": "a", "nome": "E1", "valor": 0.3, "dia": 1}, {"id": "b", "nome": "E2", "valor": 100, "dia": 20}], "limite": 1}
+    ls = [{"id": "a1", "data": "2026-12-02", "desc": "A", "cat": "mercado", "valor": 0.1, "forma": "Pix", "motivo": "Necessidade"},
+          {"id": "a2", "data": "2026-12-03", "desc": "B", "cat": "mercado", "valor": 0.2, "forma": "Pix", "motivo": "Necessidade"}]
+    c = Ctx(p, seed(cfg=cfg, lanc=ls))
+    assert c.ev("flowInfo(2026,11).okCaixa"), "sobra1 = 0,30-0,10-0,20 deveria ser >= 0"
+    assert "Faltam R$ 0,00" not in c.txt()
+    c.close()
+
+
+@teste
+def reserva_nao_conta_aportes_futuros(p):
+    ls = [{"id": f"r{i}", "data": f"2026-{m:02d}-05", "desc": "Aporte", "cat": "reserva", "valor": 300, "forma": "Pix", "motivo": "Necessidade"}
+          for i, m in enumerate([11, 12])] + \
+         [{"id": "rf", "data": "2027-01-05", "desc": "Aporte", "cat": "reserva", "valor": 300, "forma": "Pix", "motivo": "Necessidade"}]
+    c = Ctx(p, seed(lanc=ls))
+    g = c.ev("reservaInfo().guard")
+    assert g == 600, f"'Na reserva hoje' contou aporte futuro: {g}"
+    c.close()
+
+
+@teste
+def painel_reserva_independe_do_ano_navegado(p):
+    c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG["reserva"], guardado=5000))))
+    antes = c.ev("reservaInfo().custo")
+    c.tab("analises"); c.ev("S.sub='padroes'"); c.pg.click("[data-act=prev]")   # vai para 2025
+    assert c.ev("S.ym.y") == 2025
+    c.tab("painel")
+    m_antes = c.txt()
+    c.ev("S.ym={y:2026,m:11}"); c.tab("painel")
+    assert c.txt() == m_antes, "Painel (reserva) muda conforme o ano navegado em Padrões/Reserva"
+    assert antes > 0
+    c.close()
+
+
+@teste
+def marco_com_meta_zero(p):
+    """Sem custo essencial, o marco de 1 mês não pode aparecer como 'R$ 1.000 de R$ 0,00' no Painel."""
+    cfg = dict(CFG, reserva=dict(CFG["reserva"], guardado=1500))
+    c = Ctx(p, seed(cfg=cfg, lanc=[]))
+    t = c.txt()
+    assert "de R$ 0,00" not in t, t
+    c.close()
+
+
+# ---------------------------------------------------------------- segurança
+@teste
+def xss_nome_de_entrada(p):
+    cfg = {"fixas": [{"id": "a", "nome": "Sal", "valor": 5000, "dia": 1},
+                     {"id": "b", "nome": "<img src=x onerror=\"window.__xss=1\">", "valor": 1000, "dia": 20}]}
+    c = Ctx(p, seed(cfg=cfg, lanc=[]))
+    for t in ["painel", "fluxo", "analises", "reserva", "ajustes"]:
+        c.tab(t)
+    c.pg.wait_for_timeout(200)
+    assert c.ev("window.__xss") is None, "XSS: nome da entrada executou script"
+    assert c.ev("document.querySelectorAll('#view img').length") == 0
+    c.close()
+
+
+@teste
+def xss_descricao_e_categoria(p):
+    evil = "<img src=x onerror=\"window.__xss=1\">"
+    cfg = dict(CFG, cats=[{"id": "moradia", "nome": evil, "tipo": "Essencial"}, {"id": "reserva", "nome": evil, "tipo": "Futuro"}])
+    ls = [{"id": "x1", "data": "2026-12-06", "desc": evil, "cat": "moradia", "valor": 10, "forma": evil, "motivo": evil}]
+    ent = {"e1": {"data": "2026-12-06", "desc": evil, "cat": "e13", "valor": 50, "rep": "nao", "ate": ""}}
+    c = Ctx(p, seed(cfg=cfg, lanc=ls, ent=ent))
+    for t in ["painel", "lancamentos", "fluxo", "analises", "padroes", "reserva", "ajustes"]:
+        c.tab(t)
+    c.pg.click("#fab"); c.pg.wait_for_timeout(100)
+    c.pg.wait_for_timeout(200)
+    assert c.ev("window.__xss") is None, "XSS em descrição/categoria"
+    c.close()
+
+
+# ---------------------------------------------------------------- navegação
+@teste
+def rota_por_hash_ao_abrir(p):
+    for h, tab, sub in [("#fluxo", "fluxo", "resumo"), ("#padroes", "analises", "padroes"), ("#ajustes", "ajustes", "resumo")]:
+        c = Ctx(p, hash=h)
+        assert c.ev("[S.tab,S.sub]") == [tab, sub], f"{h}: {c.ev('[S.tab,S.sub]')}"
+        c.close()
+
+
+@teste
+def virada_de_dia_com_app_aberto(p):
+    c = Ctx(p, time="2026-12-31T23:59:00")
+    c.pg.clock.set_system_time("2027-01-01T08:00:00")
+    c.ev("S.ym={y:2027,m:0}"); c.tab("fluxo")
+    assert "Em caixa hoje" in c.txt(), "Fluxo de janeiro não reconhece que é o mês atual após a virada"
+    assert c.ev("document.querySelector('[data-act=today]')") is None, "botão 'Mês atual' aparece no mês atual"
+    c.close()
+
+
+@teste
+def mes_vazio_mostra_sem_lancamentos(p):
+    c = Ctx(p)
+    c.ev("S.ym={y:2026,m:5}"); c.tab("lancamentos")
+    assert "Sem lançamentos" in c.txt(), c.txt()
+    c.close()
+
+
+# ---------------------------------------------------------------- ajustes
+@teste
+def porcentagem_vazia_nao_vira_zero(p):
+    c = Ctx(p)
+    c.tab("ajustes")
+    c.pg.fill("#lim", "")
+    c.pg.dispatch_event("#lim", "change")
+    c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.limite") == 0.7, f"limite virou {c.ev('S.cfg.limite')}"
+    c.close()
+
+
+@teste
+def dica_pague_se_primeiro_usa_nome(p):
+    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 5000, "dia": 5}]}
+    c = Ctx(p, seed(cfg=cfg, lanc=[]))
+    c.tab("reserva")
+    dicas = c.ev("[...document.querySelectorAll('.info')].map(b=>b.dataset.t).join('|')")
+    assert "Salário" in dicas and "Entrada 1" not in dicas, dicas
+    c.close()
+
+
+@teste
+def entradas_do_mes_ate_4(p):
+    c = Ctx(p)
+    c.tab("ajustes")
+    for i, (nome, v, d) in enumerate([("Vale", "500", "10"), ("Aluguel", "800,50", "25")]):
+        c.pg.click("[data-act=newfixa]")
+        c.pg.fill("#x-nome", nome); c.pg.fill("#x-valor", v); c.pg.fill("#x-dia", d)
+        c.pg.click("#xform button[type=submit]"); c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.fixas.length") == 4
+    assert c.ev("document.querySelector('[data-act=newfixa]')") is None
+    assert abs(c.ev("renda()") - 10100.5) < 0.001
+    f = c.ev("flowInfo(2026,11).per.map(P=>[P.de,P.ate])")
+    assert f == [[1, 9], [10, 17], [18, 24], [25, 31]], f
+    # validação
+    c.pg.click("[data-act=editfixa][data-id=f1]"); c.pg.fill("#x-valor", "0")
+    c.pg.click("#xform button[type=submit]")
+    assert "maior que zero" in c.txt("#xerr")
+    c.pg.fill("#x-valor", "100"); c.pg.fill("#x-dia", "32"); c.pg.click("#xform button[type=submit]")
+    assert "entre 1 e 31" in c.txt("#xerr")
+    c.pg.click("[data-act=closeform]")
+    # excluir com desfazer
+    c.pg.click("[data-act=editfixa][data-id=f2]"); c.pg.click("[data-act=delfixa]")
+    assert c.ev("S.cfg.fixas.length") == 3
+    c.pg.click("#toast .undo"); c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.fixas.length") == 4
+    assert c.ev("__store.config.main.fixas.length") == 4
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def tema_claro_escuro(p):
+    bg = lambda c: c.ev("getComputedStyle(document.body).backgroundColor")
+    ESC, CLA = "rgb(13, 26, 29)", "rgb(237, 241, 240)"
+    c = Ctx(p)
+    assert c.ev("S.cfg.tema") == "auto" and bg(c) == CLA
+    c.tab("ajustes")
+    c.pg.click("[data-act=tema][data-v=escuro]")
+    assert bg(c) == ESC and c.ev("__store.config.main.tema") == "escuro"
+    # todos os campos de Ajustes usam as cores do tema (nada de campo branco com texto claro)
+    ruins = c.ev("""[...document.querySelectorAll('#view input:not([type=file]),#view select')].filter(i=>{const s=getComputedStyle(i);
+        return s.backgroundColor!=='rgb(20, 37, 42)'||s.color!=='rgb(231, 240, 239)'}).map(i=>i.outerHTML.slice(0,60))""")
+    assert not ruins, ruins
+    assert c.ev("$('[data-act=tema][data-v=escuro]').getAttribute('aria-pressed')") == "true"
+    # aparelho escuro + visualizador escuro, mas usuário escolheu claro
+    c.pg.emulate_media(color_scheme="dark"); c.ev("document.documentElement.dataset.theme='dark'")
+    c.pg.click("[data-act=tema][data-v=claro]")
+    assert bg(c) == CLA, bg(c)
+    c.pg.click("[data-act=tema][data-v=auto]")
+    assert bg(c) == ESC, "Automático deveria seguir o aparelho escuro"
+    assert not c.erros, c.erros
+    c.close()
+    # escolha gravada volta ao abrir de novo
+    c = Ctx(p, seed(cfg=dict(CFG, tema="escuro")))
+    assert bg(c) == ESC and c.ev("document.documentElement.dataset.tema") == "escuro"
+    c.close()
+    # modo local
+    c = Ctx(p, local=True)
+    c.tab("ajustes"); c.pg.click("[data-act=tema][data-v=escuro]")
+    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    assert c.ev("S.cfg.tema") == "escuro" and bg(c) == ESC
+    c.close()
+
+
+# ---------------------------------------------------------------- lançamentos
+@teste
+def lancamento_criar_validar_editar_excluir(p):
+    c = Ctx(p)
+    c.pg.click("#fab")
+    c.pg.click("#lform button[type=submit]:not([data-again])")
+    assert "maior que zero" in c.txt("#ferr")
+    c.pg.fill("#f-valor", "49,90"); c.pg.click("#lform button[type=submit]:not([data-again])")
+    assert "categoria" in c.txt("#ferr")
+    c.pg.select_option("#f-cat", "mercado"); c.pg.fill("#f-desc", "Feira")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    novos = c.ev("Object.values(__store.lancamentos).filter(l=>l.desc==='Feira')")
+    assert len(novos) == 1 and novos[0]["valor"] == 49.9 and novos[0]["data"] == "2026-12-06", novos
+    assert c.ev("$('#overlay').hidden")
+    # editar
+    lid = c.ev("S.lanc.find(l=>l.desc==='Feira').id")
+    c.tab("lancamentos")
+    c.pg.click(f"[data-act=edit][data-id='{lid}']"); c.pg.fill("#f-valor", "60")
+    c.pg.click("#lform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert c.ev("id=>__store.lancamentos[id].valor", lid) == 60
+    # excluir e desfazer
+    c.pg.click(f"[data-act=edit][data-id='{lid}']"); c.pg.click("[data-act=del]"); c.pg.wait_for_timeout(100)
+    assert c.ev("id=>!(id in __store.lancamentos)", lid)
+    c.pg.click("#toast .undo"); c.pg.wait_for_timeout(100)
+    assert c.ev("id=>__store.lancamentos[id]?.valor", lid) == 60
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def lancamento_parcelado_fim_de_mes(p):
+    c = Ctx(p, seed(lanc=[]))
+    c.pg.click("#fab")
+    c.pg.fill("#f-valor", "100"); c.pg.fill("#f-data", "2027-01-31"); c.pg.fill("#f-desc", "TV")
+    c.pg.select_option("#f-cat", "compras"); c.pg.select_option("#f-rep", "parc"); c.pg.fill("#f-n", "3")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
+    ls = sorted((l["data"], l["desc"]) for l in c.ev("Object.values(__store.lancamentos)"))
+    assert ls == [("2027-01-31", "TV (1/3)"), ("2027-02-28", "TV (2/3)"), ("2027-03-31", "TV (3/3)")], ls
+    assert c.ev("S.ym") == {"y": 2027, "m": 0}
+    c.close()
+
+
+@teste
+def salvar_e_lancar_outro_e_autopreenchimento(p):
+    c = Ctx(p)
+    c.pg.click("#fab")
+    c.pg.fill("#f-desc", "Aluguel"); c.pg.dispatch_event("#f-desc", "change")
+    assert c.ev("$('#f-cat').value") == "moradia" and c.ev("$('#f-valor').value") == "2000,00"
+    c.pg.fill("#f-data", "2026-12-20")
+    c.pg.click("#lform button[data-again]"); c.pg.wait_for_timeout(150)
+    assert not c.ev("$('#overlay').hidden"), "formulário deveria continuar aberto"
+    assert c.ev("$('#f-data').value") == "2026-12-20" and c.ev("$('#f-valor').value") == ""
+    c.close()
+
+
+@teste
+def busca_e_filtro(p):
+    c = Ctx(p)
+    c.tab("lancamentos")
+    c.pg.fill("#q", "saúde")
+    n = c.ev("filteredLanc().length")
+    assert n == c.ev("monthLanc(2026,11).filter(l=>l.cat==='saude').length") and n > 0
+    c.pg.fill("#q", ""); c.pg.select_option("#catf", "moradia")
+    assert c.ev("filteredLanc().every(l=>l.cat==='moradia')")
+    c.close()
+
+
+# ---------------------------------------------------------------- entradas extras
+@teste
+def entrada_extra_repeticao(p):
+    c = Ctx(p, seed(lanc=[]))
+    c.tab("ajustes"); c.pg.click("[data-act=newent]")
+    c.pg.fill("#e-valor", "1.000"); c.pg.fill("#e-data", "2026-01-31")
+    c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "mes"); c.pg.fill("#e-ate", "2026-06-30")
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert c.ev("extrasDoMes(2026,1)[0].data") == "2026-02-28"
+    assert c.ev("extrasDoMes(2026,6).length") == 0
+    assert c.ev("rendaMes(2026,3)") == 9800
+    # data final antes da inicial
+    c.pg.click("[data-act=newent]"); c.pg.fill("#e-valor", "10"); c.pg.fill("#e-data", "2026-05-10")
+    c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "ano"); c.pg.fill("#e-ate", "2026-01-01")
+    c.pg.click("#eform button[type=submit]")
+    assert "depois" in c.txt("#eerr")
+    c.close()
+
+
+# ---------------------------------------------------------------- modo local
+@teste
+def modo_local_persiste(p):
+    c = Ctx(p, local=True)
+    assert c.ev("S.mode") == "local"
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "12,34"); c.pg.select_option("#f-cat", "lazer")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    assert c.ev("S.lanc.map(l=>l.valor)") == [12.34]
+    assert not c.erros, c.erros
+    c.close()
+
+
+# ---------------------------------------------------------------- backup
+@teste
+def backup_copiar_e_restaurar(p):
+    ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
+    c = Ctx(p, seed(cfg=dict(CFG, tema="escuro"), ent=ent))
+    c.tab("ajustes")
+    c.pg.click("[data-act=bkcopy]"); c.pg.wait_for_timeout(100)
+    # sem permissão de área de transferência (file://), abre o texto para copiar à mão
+    texto = c.ev("$('#b-txt')?.value") or c.ev("backupJSON()")
+    c.close()
+    # restaurar no modo local (celular), colando
+    c = Ctx(p, local=True)
+    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.pg.fill("#b-txt", "não é json"); c.pg.click("#bgo")
+    assert "não é um backup" in c.txt("#berr")
+    c.pg.fill("#b-txt", texto); c.pg.click("#bgo")
+    assert "18 lançamentos e 1 entrada extra" in c.txt("#bsum"), c.txt("#bsum")
+    c.pg.click("#bgo"); c.pg.wait_for_timeout(100)
+    assert c.ev("S.lanc.length") == 18 and c.ev("S.ent.length") == 1 and c.ev("S.cfg.tema") == "escuro"
+    assert c.ev("S.cfg.fixas.length") == 2
+    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    assert c.ev("S.lanc.length") == 18, "backup restaurado não ficou salvo no aparelho"
+    c.tab("painel")
+    t = c.txt()
+    for e in ["R$ 1.575,00", "Sobra prevista: R$ 3.014,36"]:  # 1.014,36 + 2.000 da entrada extra
+        assert e in t, f"faltou {e} após restaurar: {t[:300]}"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def backup_restaura_no_banco_e_rejeita_lixo(p):
+    c = Ctx(p)
+    b = {"app": "caixa-reserva", "versao": 1, "cfg": {"fixas": [{"id": "a", "nome": "Salário", "valor": 3000, "dia": 5}]},
+         "lancamentos": [{"id": "ok1", "data": "2026-12-01", "desc": "Pão", "cat": "mercado", "valor": 10},
+                         {"id": "../x", "data": "2026-12-01", "desc": "id ruim", "cat": "mercado", "valor": 10},
+                         {"id": "ok2", "data": "ontem", "desc": "data ruim", "cat": "mercado", "valor": 10},
+                         {"id": "ok3", "data": "2026-12-01", "desc": "valor ruim", "cat": "mercado", "valor": -5}],
+         "entradas": []}
+    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.pg.fill("#b-txt", json.dumps(b)); c.pg.click("#bgo")
+    assert "3 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
+    c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
+    assert c.ev("Object.keys(__store.lancamentos)") == ["ok1"], "lançamentos antigos deviam ser substituídos"
+    assert c.ev("__store.config.main.fixas[0].nome") == "Salário"
+    assert c.ev("S.lanc.length") == 1
+    assert not c.erros, c.erros
+    c.close()
+
+
+# ---------------------------------------------------------------- instalação (PWA)
+@teste
+def instala_e_abre_sem_internet(p):
+    import http.server, threading, functools
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(raiz))
+    h.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/"
+        c = Ctx(p, local=True, time=None, url=url)
+        m = c.ev("fetch('manifest.webmanifest').then(r=>r.json())")
+        assert m["display"] == "standalone" and len(m["icons"]) >= 2
+        for i in m["icons"]:
+            assert c.ev("u=>fetch(u).then(r=>r.ok&&r.headers.get('content-type').includes('png'))", i["src"]), i["src"]
+        c.pg.wait_for_function("navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(()=>true)")
+        c.ev("navigator.serviceWorker.ready")
+        c.pg.reload(); c.pg.wait_for_function("S.ready")
+        assert c.ev("!!navigator.serviceWorker.controller"), "service worker não assumiu a página"
+        c.pg.click("#fab"); c.pg.fill("#f-valor", "5"); c.pg.select_option("#f-cat", "lazer")
+        c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+        c.c.set_offline(True)
+        c.pg.reload(); c.pg.wait_for_function("S.ready")
+        assert c.ev("S.lanc.length") == 1 and "Painel" in c.txt(), "app não abriu sem internet"
+        assert not c.erros, c.erros
+        c.close()
+    finally:
+        srv.shutdown()
+
+
+# ---------------------------------------------------------------- layout
+@teste
+def layout_sem_rolagem_horizontal_e_sem_erros(p):
+    ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
+    for w in (390, 1200):
+        c = Ctx(p, seed(ent=ent), width=w)
+        for t in ["painel", "lancamentos", "fluxo", "analises", "padroes", "reserva", "ajustes"]:
+            c.tab(t)
+            sw = c.ev("document.documentElement.scrollWidth")
+            assert sw <= w, f"{t} @ {w}px: scrollWidth {sw}"
+            n = min(6, c.ev("document.querySelectorAll('#view .info').length"))
+            for i in range(n):
+                b = c.pg.locator("#view .info").nth(i)
+                b.scroll_into_view_if_needed(); b.click()
+                r = c.ev("(()=>{const r=$('#pop').getBoundingClientRect();return[r.left,r.right,$('#pop').hidden]})()")
+                assert not r[2] and r[0] >= 0 and r[1] <= w, f"balão fora da tela em {t} @ {w}: {r}"
+                c.pg.keyboard.press("Escape")
+        assert not c.erros, c.erros
+        c.close()
+
+
+def main():
+    so = sys.argv[1:]
+    falhas = 0
+    with sync_playwright() as p:
+        for t in TESTS:
+            if so and t.__name__ not in so:
+                continue
+            try:
+                t(p); print(f"ok    {t.__name__}")
+            except Exception as e:
+                falhas += 1
+                print(f"FALHA {t.__name__}: {e}")
+                if "-v" in so: traceback.print_exc()
+    print(f"\n{len(TESTS) - falhas if not so else '?'} ok, {falhas} falha(s)")
+    sys.exit(1 if falhas else 0)
+
+
+if __name__ == "__main__":
+    main()

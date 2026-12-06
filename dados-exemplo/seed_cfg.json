@@ -1,0 +1,1 @@
+{"e1": {"valor": 5900, "dia": 3}, "e2": {"valor": 2900, "dia": 18}, "limite": 0.7, "metas": {"ess": 0.6, "des": 0.3, "fut": 0.1}, "aportePct": 0.1, "reserva": {"custo": null, "guardado": 0, "aporte": 300, "inicio": "2027-01", "colchao": 1000, "redirecionar": 0.2, "pequeno": 30}, "reservaCat": "reserva"}

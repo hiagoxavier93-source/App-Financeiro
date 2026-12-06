@@ -1,0 +1,203 @@
+# Caixa e Reserva — documentação técnica e funcional
+
+App de controle financeiro pessoal em **um único arquivo HTML** (`index.html`, ~1.100 linhas, JavaScript puro, sem build e sem dependências). Foi criado como Artifact do Claude e pode ser continuado no Claude Code.
+
+- **Objetivo do usuário:** ver para onde vai o salário, perceber padrões de consumo e construir uma reserva de emergência.
+- **Idioma e formatos:** interface em português do Brasil, moeda em reais (`Intl.NumberFormat("pt-BR")`), datas gravadas como `"AAAA-MM-DD"`.
+- **Artifact publicado:** https://claude.ai/artifact/3t3YGdi3spYXKNZc18P18z (versão 8 na data desta documentação).
+- **Última verificação:** os números abaixo são os de 06/12/2026 com os dados de exemplo (`dados-exemplo/`).
+
+## 1. Conteúdo da pasta
+
+| Caminho | Para que serve |
+|---|---|
+| `index.html` | O app inteiro (HTML + CSS + JS). |
+| `DOCUMENTACAO.md` | Este arquivo. |
+| `CLAUDE.md` | Resumo curto de convenções para o Claude Code ler ao abrir o projeto. |
+| `dados-exemplo/seed_lanc.json` | 18 lançamentos fictícios de dezembro/2026 (total R$ 7.785,64). |
+| `dados-exemplo/seed_cfg.json` | Configuração no formato **antigo** (`e1`/`e2`); serve também para testar a migração. |
+| `testes/mock-db.js` | Simula o banco do Artifact (`window.claude.use("db")`) para rodar fora do Claude. |
+| `testes/smoke.py` | Teste de fumaça com Playwright (Python). |
+| `testes/bateria.py` | Bateria de testes de regressão (Playwright, Python). |
+| `README.md` | Como usar no celular, backup e publicação no GitHub Pages. |
+| `manifest.webmanifest`, `icons/` | Instalação como app (PWA). `icons/icon.svg` é a fonte dos PNG. |
+| `sw.js` | Service worker: abre sem internet (página da rede primeiro, cache sem conexão). Só é registrado no modo local, em http(s). Troque `CACHE` ao mudar a lista de arquivos. |
+
+## 2. Como executar
+
+- **Dentro do Claude (Artifact):** o app usa o banco do Artifact (`db`). Os dados ficam no servidor, compartilhados entre aparelhos do dono.
+- **GitHub Pages / celular:** mesmo modo local abaixo; instalável pela tela inicial (manifesto, ícones e `sw.js`). Veja `README.md`.
+- **Fora do Claude (abrir `index.html` no navegador ou servir a pasta):** `window.claude` não existe, então o app entra em **modo local** e grava tudo em `localStorage` na chave `caixa-reserva-v1` (`{cfg, lanc, ent}`). Começa com dados vazios; os lançamentos de exemplo não são carregados sozinhos.
+- **Fontes:** Inter e Space Grotesk vêm do Google Fonts. Sem internet, cai para a fonte do sistema (sem erro funcional).
+- **Teste rápido:** `pip install playwright && playwright install chromium && python testes/smoke.py`.
+- **Estado de carregamento:** `S.mode` vale `"db"` ou `"local"`; `S.ready` fica `true` quando as três coleções chegaram (ou imediatamente no modo local). Se o banco não responder em 10 s, aparece um aviso (`S.slow`).
+
+## 3. Mapa do código (`index.html`)
+
+O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
+
+| Seção | Conteúdo principal |
+|---|---|
+| utilidades | `brl`, `pct`, `esc` (escape de HTML, **obrigatório** para texto do usuário), `pad`, `ymd`, `parseYMD`, `todayStr`, `dim`, `fmtDM`, `sum`, `parseMoney` (aceita `1.250,50`), `moneyIn`, `uid`. Constantes `FORMAS`, `MOTIVOS`, `DIAS`, `MESES`, `MES3`. |
+| configuração padrão | `DEFAULT_CFG` e `mergeCfg(saved)` (mescla e **migra** formatos antigos). |
+| estado | Objeto `S` e vetor `TABS`. |
+| entradas | `renda()`, `fixas()`, `extrasDoMes(y,m)`, `rendaMes(y,m)`, `entradasEm(data)`. |
+| cálculos | `flowInfo(y,m)` (núcleo do fluxo de caixa), `catTotals`, `monthsWithData`, `catAvg`. |
+| persistência | `persistCfg`, `saveLanc`, `removeLanc`, `saveEnt`, `removeEnt`, `lsRead/lsWrite`, `boot`. |
+| componentes | `tip` (balão), `lab`, `showPop/hidePop`, `toast(msg, desfazer)`, `ICON`, `monthNav`, `head`, `gear`, `segHTML`, `chipFor`, `chartW`, `niceStep`, `shortBRL`. |
+| telas | `viewHome` (Painel), `viewResumo`, `viewPadroes` (as duas últimas dentro de Análises), `viewLanc`, `viewFluxo` (+ `saldoChart`), `viewReserva` (+ `reservaInfo`, `projChart`), `viewAjustes`. |
+| roteamento/render | `currentView`, `navHTML`, `render`, `doRender`, `setTab`. |
+| formulários | `openForm` (lançamento), `openFixaForm` (entrada do mês), `openEntForm` (entrada extra), `closeForm` e os handlers de `submit`. |
+| eventos | Delegação de cliques por `data-act` e handlers de `input`/`change`. |
+
+### Convenções
+
+- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza); `focusout` termina o adiamento.
+- **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `addecat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
+- **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
+- **Formulários modais:** `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
+- **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
+- **Responsivo:** celular primeiro, barra inferior `#tabbar` (5 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. Botão `#fab` (+) abre novo lançamento.
+- **Gráficos:** SVG gerado à mão (`saldoChart`, `projChart`), largura via `chartW()`. Há um `ResizeObserver` que re-renderiza Painel, Fluxo e Reserva ao redimensionar.
+
+## 4. Modelo de dados
+
+### 4.1 Banco do Artifact (`window.claude.use("db")`)
+
+Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin","write":"admin"}]}}` (só o dono/editores leem e escrevem).
+
+| Caminho | Formato |
+|---|---|
+| `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). |
+| `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo}` |
+| `entradas/<id>` | Entrada **extra**: `{data, desc, cat, valor, rep, ate}` |
+
+`id` de lançamento: `uid()` (`"l"` + tempo + aleatório). O app assina (`onSnapshot`) as três coleções no `boot()`; as mudanças locais voltam pelo snapshot.
+
+### 4.2 Configuração (`S.cfg`)
+
+```js
+{
+  fixas:[{id,nome,valor,dia}],      // 1 a 4 entradas fixas do mês (salário, adiantamento…)
+  limite:0.7,                        // fração da renda do mês que pode ser gasta no período 1
+  metas:{ess:0.6,des:0.3,fut:0.1},   // regra 60/30/10 (devem somar 100%)
+  aportePct:0.1,                     // aporte sugerido = renda fixa × 10%
+  cats:[{id,nome,tipo}],             // tipo: "Essencial" | "Desejo" | "Futuro"; 16 categorias padrão
+  reservaCat:"reserva",              // id da categoria cujos lançamentos contam como aporte
+  catsEntrada:[{id,nome}],           // categorias de entrada extra (13º, bônus, PPR, presente, herança…)
+  reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
+  tema:"auto"                        // "auto" (segue o aparelho) | "claro" | "escuro"
+}
+```
+
+**Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão (5.900 no dia 3 e 2.900 no dia 18).
+
+### 4.3 Regras de repetição das entradas extras (`extrasDoMes`)
+
+`rep:"nao"` (só na data), `"ano"` (todo ano, mesmo dia e mês), `"mes"` (todo mês, a partir da data). `ate` (opcional) encerra a repetição. O dia é limitado ao último dia do mês (ex.: 31 vira 30 ou 28). Entradas extras **não** geram lançamentos; são calculadas na hora.
+
+### 4.4 Repetição de lançamentos (gastos)
+
+No formulário de **novo** lançamento, "Repetir" cria de 2 a 60 lançamentos **independentes** (um por mês, mesmo dia, mesmo valor, `addMonths` limita ao último dia). "Parcelado" acrescenta `(1/10)` à descrição. Não há vínculo entre eles depois de criados (editar um não muda os outros).
+
+## 5. Regras de negócio
+
+### 5.1 Renda
+- `renda()` = soma de `valor` de `cfg.fixas` (renda fixa).
+- `rendaMes(y,m)` = `renda()` + entradas extras do mês.
+
+### 5.2 Fluxo de caixa e períodos (`flowInfo(y,m)`)
+- As entradas fixas são ordenadas por dia (limitado ao último dia do mês). **Cada período começa no dia de uma entrada**; entradas que caem no mesmo dia (ou no mesmo dia por causa de um mês curto, ex.: 30 e 31 em fevereiro) dividem o mesmo período, cujo `nome` junta os nomes com " + "; o período 1 vai do dia 1 até o dia anterior à **segunda** entrada. Com N dias distintos de entrada há N períodos.
+- Cada entrada fixa, entrada extra e lançamento pertence ao período do seu **dia** (inclusive contas ainda por pagar).
+- `per[i]` = `{de, ate, nome, ent, ex, g, in, sobra}` (valores arredondados a centavos com `r2`); `sobra = entradas − gastos` **do período** (sem carregar saldo do anterior). `acum` = soma das sobras = caixa no fim do mês.
+- `series[d].saldo` = entradas fixas até o dia + extras até o dia − lançamentos até o dia (saldo dia a dia).
+- Campos de conveniência do período 1: `g1`, `in1`, `sobra1`, `ex1`; do restante: `g2`, `in2`, `sobra2`, `ex2`; `d1`, `d2`, `n2` (nome da 2ª entrada), `temLimite` (há 2 ou mais entradas), `fixAte(d)`.
+- **Limite:** `limiteR = limite × rendaMes`; `margem = limiteR − g1`; `okLimite = g1 ≤ limiteR`; `okCaixa = sobra1 ≥ 0`. O limite vale **só para o período 1** e some quando há uma única entrada.
+
+### 5.3 "Pode gastar por dia" (`podeGastar`, Painel)
+- No período 1 com limite: `livre = mín(margem do limite, saldo no fim do período)`; nos demais períodos: `livre = saldo no fim do período`.
+- `por dia = livre ÷ dias restantes do período (incluindo hoje)`. Se `livre ≤ 0`, mostra "Sem folga · Faltam R$ X até <próxima entrada>".
+- O balão do cartão diz qual dos dois (limite ou caixa) está limitando.
+
+### 5.4 Alertas (`alertas`, Painel)
+Caixa negativo previsto (primeiro dia ≥ hoje com saldo < 0); limite do período 1 estourado; limite ≥ 80% usado (o 80% é fixo no código).
+
+### 5.5 Regra 60/30/10 (Resumo)
+Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso.
+
+### 5.6 Padrões (Análises > Padrões, por ano)
+Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por dia da semana, forma de pagamento, motivo, e uma tabela mês a mês com mapa de calor. "Gasto pequeno" usa `reserva.pequeno`.
+
+### 5.7 Reserva (`reservaInfo`)
+- `guard = reserva.guardado + soma dos lançamentos da categoria reservaCat com data até hoje` (aportes futuros, ex.: repetidos, não contam).
+- `reservaInfo(y)`: a tela Reserva usa o ano navegado; o Painel usa sempre o ano atual.
+- Marco com meta 0 (sem custo essencial) conta como sem meta: não vira o "próximo marco" do Painel e a tela Reserva pede o custo.
+- Custo essencial mensal = `reserva.custo` (se informado) ou a média mensal dos lançamentos essenciais nos meses com dados do ano.
+- Marcos: colchão (`reserva.colchao`), 1, 3 e 6 meses de custo. Tempo estimado = `ceil(falta ÷ aporte)`.
+- Sugestão de aporte = `renda() × aportePct` (só renda fixa).
+
+## 6. Telas e navegação
+
+Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo**, **Reserva**, **Análises** (alterna Resumo/Padrões por `S.sub`) e **Ajustes** (ícone de engrenagem no celular; item na lateral no desktop). Rotas por hash: `#painel`, `#lancamentos`, `#fluxo`, `#reserva`, `#analises`, `#ajustes`; `#resumo` e `#padroes` levam a Análises com a sub-aba certa.
+
+| Tela | O que mostra |
+|---|---|
+| **Painel** | "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
+| **Lançamentos** | Busca por texto, filtro por categoria, lista agrupada por data (do mais recente ao mais antigo; "a pagar" para datas futuras). Toque no item abre a edição. |
+| **Fluxo** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas). |
+| **Reserva** | Cartões "Na reserva hoje" e "Custo essencial mensal"; marcos; projeção de 36 meses; campos da reserva; "Por onde começar" (5 passos com balão). |
+| **Análises** | **Resumo:** gastos e disponível do mês, bloco "Antes de <2ª entrada>", regra 60/30/10, gastos por categoria vs. média. **Padrões:** ver 5.6. |
+| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). |
+
+Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Análises > Padrões a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
+
+## 7. Comportamentos de UX já implementados
+
+- **Balões "i"** (`tip(texto)`): todo texto explicativo longo fica num balão clicável; um único `#pop` flutuante, preso à tela, fecha com clique fora, `Esc`, rolagem ou redimensionamento.
+- **Desfazer:** excluir lançamento, entrada extra ou entrada do mês executa na hora e mostra "Desfazer" por 7 s (`toast(msg, fn)`).
+- **Lançamento rápido:** sugestões de descrição (`datalist` com as 40 mais usadas), preenchimento automático ao escolher uma descrição conhecida (categoria, forma, motivo e valor), atalhos das 5 categorias mais usadas, botões Hoje/Ontem, lembra a última forma e o último motivo, "Salvar e lançar outro".
+- **Minimalismo:** textos longos foram movidos para balões; informação repetida entre telas foi removida.
+- **Acessibilidade:** botões reais, `aria-label`, `aria-pressed`, `aria-current`, `role="alert"` nos erros, estados nunca só por cor (ponto + texto nos chips).
+
+### Backup (`backupJSON`, `parseBackup`, `importBackup`)
+- Formato: `{app:"caixa-reserva", versao:1, criado, cfg, lancamentos:[{id,...}], entradas:[{id,...}]}`.
+- `parseBackup` valida e saneia: ids `[\w-]{1,64}`, datas `AAAA-MM-DD`, valor > 0 (itens inválidos são ignorados e contados); `cfg` passa por `mergeCfg`.
+- `importBackup` substitui tudo: no banco grava `config/main`, apaga os documentos que não estão no backup e grava os do backup; no modo local troca `S` e grava no `localStorage`.
+- "Copiar dados" usa a área de transferência; se o navegador recusar (como no Claude), abre o texto para copiar à mão. "Salvar arquivo" só aparece no modo local (downloads são bloqueados no Claude).
+
+## 8. Decisões e premissas (confirmar com o usuário se mudar)
+
+1. O limite de 70% considera a **renda do mês com extras**, e vale só para o período 1. Ainda não foi respondido se extras que chegam depois da segunda entrada devem entrar na base do limite (hoje entram).
+2. A regra 60/30/10 usa a renda do mês **com** extras; a sugestão de aporte usa só a renda **fixa**.
+3. "Pode gastar por dia" usa o menor entre margem do limite e caixa, para nunca prometer o que o caixa não cobre.
+4. "Disponível" em Gastos do dia = saldo no **fim** do dia, incluindo todos os lançamentos com data até ele.
+5. Alerta de 80% do limite fixo no código.
+
+## 9. Testes
+
+- `testes/bateria.py` (22 testes: cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
+- `testes/smoke.py` valida: migração `e1/e2 → fixas`, Painel de 06/12/2026 ("Sem folga", faltam R$ 59,64; realizado R$ 1.575,00; disponível hoje R$ 4.325,00; a pagar R$ 6.210,64) e ausência de erros JS.
+- Outros cenários já verificados manualmente em navegador simulado: criar/editar/excluir de 1 a 4 entradas; 4 períodos no Painel e no Fluxo; parcelamento em 3 vezes; "Salvar e lançar outro"; desfazer exclusão; balões dentro da tela em 390 px e 1200 px; ausência de rolagem horizontal.
+- Ao testar, normalize o espaço não separável (` `) que o `Intl` coloca depois de "R$".
+- O console mostra erro de rede do Google Fonts em ambientes sem internet; não é bug.
+- **Não verificado:** cliques na página publicada de verdade (os testes usam o banco simulado) e desempenho com milhares de lançamentos.
+
+## 10. Backlog sugerido (em ordem)
+
+1. Tela de primeiro uso (3 passos: entradas e dias, limite, aporte).
+2. Aviso "Salvo" e validação ao lado dos campos em Ajustes.
+3. Exportar e importar CSV/JSON (backup).
+4. Deslizar um item da lista para editar ou excluir; totais por forma de pagamento.
+5. Editar/excluir "este e os próximos" em lançamentos repetidos (hoje exigiria um campo `grupo` nos lançamentos).
+6. Configurar o limite de alerta (80%) e permitir escolher o período em que o limite vale.
+7. Mostrar valores ao tocar nos pontos do gráfico de saldo.
+8. Conferir contraste de textos secundários (`--ink-2`) em 12–13 px.
+9. Dividir `index.html` em módulos (`dados`, `calculo`, `telas`, `estilos`) com um bundler simples, mantendo a saída em arquivo único para o Artifact.
+
+## 11. Como continuar no Claude Code
+
+1. Abra a pasta `caixa-reserva/` no Claude Code; ele lê `CLAUDE.md` e este arquivo.
+2. Edite `index.html` (preferir mudanças pequenas e pontuais), rode `python testes/smoke.py` e, para telas novas, abra o arquivo no navegador (modo local) ou injete `testes/mock-db.js`.
+3. Mantenha: `esc()` em todo texto do usuário; cores só por variáveis CSS; novas explicações em balões (`tip`); novas ações via `data-act`; datas `AAAA-MM-DD`; dinheiro como número com 2 casas.
+4. **Publicar no Claude:** a ferramenta Artifact publica o mesmo caminho de arquivo e, com `url`, atualiza o mesmo link. Não é preciso redeclarar `capabilities` (a declaração do `db` é herdada). Novos campos nos documentos não exigem migração, mas leia-os com valor padrão (veja `mergeCfg`).
+5. Ao mudar o formato de `config/main`, acrescente a migração em `mergeCfg` (como foi feito para `e1/e2 → fixas`), pois o documento antigo continua no banco até a próxima gravação.
