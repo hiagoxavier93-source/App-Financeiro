@@ -1,0 +1,68 @@
+rules_version = '2';
+// Regras do Firestore do Caixa e Reserva (casa compartilhada).
+// Copie este arquivo inteiro em Firebase > Firestore Database > Regras > Publicar.
+//
+// Modelo:
+//   usuarios/{uid}               {casa}                      só o próprio usuário lê e grava
+//   casas/{id}                   {dono, membros[], emails[], pessoas{uid:{nome,email}}, criado}
+//   casas/{id}/config/main       configuração do app
+//   casas/{id}/lancamentos/{id}  gastos (campo "por" = uid de quem lançou)
+//   casas/{id}/entradas/{id}     entradas extras
+// Convite: o dono põe o e-mail em "emails"; a pessoa, com e-mail CONFIRMADO, se adiciona em "membros".
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function meuEmail() { return request.auth.token.email.lower(); }
+    function confirmado() { return request.auth.token.email_verified == true; }
+    function membroDe(id) {
+      return logado() && uid() in get(/databases/$(database)/documents/casas/$(id)).data.membros;
+    }
+
+    match /usuarios/{u} {
+      allow read, write: if logado() && uid() == u;
+    }
+
+    match /casas/{id} {
+      function antes() { return resource.data; }
+      function depois() { return request.resource.data; }
+      function mudou() { return depois().diff(antes()).affectedKeys(); }
+      function souMembro() { return logado() && uid() in antes().membros; }
+      function souDono() { return logado() && antes().dono == uid(); }
+      function convidado() { return logado() && confirmado() && meuEmail() in antes().emails; }
+      function soMinhaPessoa() { return depois().pessoas.diff(antes().pessoas).affectedKeys().hasOnly([uid()]); }
+
+      allow read: if souMembro() || convidado();
+
+      allow create: if logado()
+        && depois().dono == uid()
+        && depois().membros == [uid()]
+        && depois().emails is list && depois().emails.size() <= 10
+        && depois().pessoas is map && depois().pessoas.keys().hasOnly([uid()]);
+
+      allow update: if
+        // dono: convida, cancela convites, remove membros, edita nomes (não pode deixar de ser dono nem sair da lista)
+        (souDono() && depois().dono == antes().dono && uid() in depois().membros
+          && depois().emails is list && depois().emails.size() <= 10 && depois().pessoas is map)
+        // membro: muda só o próprio nome
+        || (souMembro() && mudou().hasOnly(['pessoas']) && soMinhaPessoa())
+        // convidado com e-mail confirmado: entra na casa (só se acrescenta)
+        || (convidado() && !(uid() in antes().membros)
+          && mudou().hasOnly(['membros', 'pessoas'])
+          && depois().membros == antes().membros.concat([uid()])
+          && soMinhaPessoa())
+        // membro que não é dono: sai da casa (só se retira)
+        || (souMembro() && !souDono()
+          && mudou().hasOnly(['membros', 'pessoas'])
+          && depois().membros.toSet() == antes().membros.toSet().difference([uid()].toSet())
+          && depois().membros.size() == antes().membros.size() - 1
+          && soMinhaPessoa());
+
+      allow delete: if souDono();
+
+      match /{colecao}/{doc} {
+        allow read, write: if colecao in ['config', 'lancamentos', 'entradas'] && membroDe(id);
+      }
+    }
+  }
+}

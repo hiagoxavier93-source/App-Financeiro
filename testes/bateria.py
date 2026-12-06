@@ -171,7 +171,7 @@ def xss_descricao_e_categoria(p):
     c = Ctx(p, seed(cfg=cfg, lanc=ls, ent=ent))
     for t in ["painel", "lancamentos", "fluxo", "analises", "padroes", "reserva", "ajustes"]:
         c.tab(t)
-    c.pg.click("#fab"); c.pg.wait_for_timeout(100)
+    c.tab("painel"); c.pg.click("#fab"); c.pg.wait_for_timeout(100)
     c.pg.wait_for_timeout(200)
     assert c.ev("window.__xss") is None, "XSS em descrição/categoria"
     c.close()
@@ -213,6 +213,20 @@ def porcentagem_vazia_nao_vira_zero(p):
     c.pg.dispatch_event("#lim", "change")
     c.pg.wait_for_timeout(50)
     assert c.ev("S.cfg.limite") == 0.7, f"limite virou {c.ev('S.cfg.limite')}"
+    c.close()
+
+
+@teste
+def trocar_de_campo_nao_perde_o_toque(p):
+    c = Ctx(p)
+    c.tab("ajustes")
+    assert not c.pg.is_visible("#fab"), "botão + não deve aparecer em Ajustes"
+    c.pg.click("#lim"); c.pg.fill("#lim", "65")
+    c.pg.click("#apo")          # o "change" do limite dispara aqui, com o foco em trânsito
+    c.pg.wait_for_timeout(100)
+    assert c.ev("document.activeElement.id") == "apo", "o campo tocado perdeu o foco (tela redesenhada)"
+    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("15"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
+    assert c.ev("[S.cfg.limite,S.cfg.aportePct]") == [0.65, 0.15]
     c.close()
 
 
@@ -467,6 +481,155 @@ def instala_e_abre_sem_internet(p):
         c.close()
     finally:
         srv.shutdown()
+
+
+# ---------------------------------------------------------------- nuvem (casal) com o emulador do Firebase
+# Só roda com os emuladores ligados:  npm run test:tudo   (ou firebase emulators:exec ... "python3 testes/bateria.py")
+import socket, urllib.request, contextlib, http.server, threading, functools
+FB_PROJ = "demo-caixa"
+FB_SDK = raiz / "node_modules/firebase"
+
+def emulador_ligado():
+    try:
+        socket.create_connection(("127.0.0.1", 8080), 0.5).close(); socket.create_connection(("127.0.0.1", 9099), 0.5).close(); return True
+    except OSError:
+        return False
+
+def req(metodo, url):
+    with urllib.request.urlopen(urllib.request.Request(url, method=metodo), timeout=10) as r:
+        return r.read()
+
+def limpar_emulador():
+    req("DELETE", f"http://127.0.0.1:8080/emulator/v1/projects/{FB_PROJ}/databases/(default)/documents")
+    req("DELETE", f"http://127.0.0.1:9099/emulator/v1/projects/{FB_PROJ}/accounts")
+
+def confirmar_email(email):
+    codes = json.loads(req("GET", f"http://127.0.0.1:9099/emulator/v1/projects/{FB_PROJ}/oobCodes"))["oobCodes"]
+    link = [c for c in codes if c["email"] == email and c["requestType"] == "VERIFY_EMAIL"][-1]["oobLink"]
+    req("GET", link)
+
+@contextlib.contextmanager
+def servidor():
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(raiz))
+    h.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try: yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    finally: srv.shutdown()
+
+class Nuvem:
+    """Um aparelho (contexto de navegador separado) com o app ligado ao emulador."""
+    def __init__(self, b, url, width=390):
+        self.c = b.new_context(viewport={"width": width, "height": 844}, service_workers="block")
+        self.pg = self.c.new_page(); self.erros = []
+        self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.pg.route(re.compile(r"https://fonts\.(googleapis|gstatic)\.com/.*"), lambda r: r.abort())
+        self.pg.route(re.compile(r"https://www\.gstatic\.com/firebasejs/[^/]+/(.+)"), lambda r: r.fulfill(
+            path=str(FB_SDK / r.request.url.rsplit("/", 1)[1]), headers={"content-type": "application/javascript", "access-control-allow-origin": "*"}))
+        self.pg.route("**/firebase-config.js", lambda r: r.fulfill(content_type="application/javascript",
+            body='window.FIREBASE_CONFIG={apiKey:"demo-key",authDomain:"demo-caixa.firebaseapp.com",projectId:"demo-caixa",appId:"1:1:web:1"};'))
+        self.pg.add_init_script('window.FIREBASE_EMULATOR={auth:"http://127.0.0.1:9099",host:"127.0.0.1",port:8080};')
+        self.pg.goto(url)
+    def ev(self, js, arg=None): return self.pg.evaluate(js, arg)
+    def txt(self, sel="#view"): return self.pg.inner_text(sel).replace("\n", " ").replace(NB, " ")
+    def esperar(self, js, ms=15000): self.pg.wait_for_function(js, timeout=ms)
+    def criar_conta(self, nome, email, senha="segredo123"):
+        self.esperar("NV.estado==='entrar'")
+        self.pg.click("[data-act=nv-tela]"); self.pg.fill("#nv-nome", nome); self.pg.fill("#nv-mail", email); self.pg.fill("#nv-senha", senha)
+        self.pg.click("#nvform [type=submit]"); self.esperar("NV.estado==='semcasa'")
+
+def nuvem_teste(f):
+    def w(p):
+        if not emulador_ligado():
+            print(f"pulado {f.__name__} (emuladores do Firebase desligados)"); return
+        if not FB_SDK.exists():
+            raise AssertionError("rode npm install para ter o SDK do Firebase em node_modules")
+        limpar_emulador()
+        with servidor() as url:
+            b = p.chromium.launch()
+            try: f(b, url)
+            finally: b.close()
+    w.__name__ = f.__name__
+    return teste(w)
+
+
+@nuvem_teste
+def nuvem_casal_em_tempo_real(b, url):
+    a = Nuvem(b, url)
+    assert a.ev("$('#tabbar').hidden") and not a.pg.is_visible("#fab"), "abas e botão + deveriam ficar escondidos antes de entrar"
+    a.pg.click("#nvform [type=submit]"); assert "e-mail válido" in a.txt("#nverr")
+    a.criar_conta("Hiago", "hiago@x.com")
+    assert "Olá, Hiago" in a.txt()
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    assert not a.ev("$('#tabbar').hidden")
+    a.ev("setTab('ajustes')")
+    a.pg.fill("#nv-convite", "Ana@X.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    assert "ana@x.com" in a.txt() and "aguardando" in a.txt()
+
+    bb = Nuvem(b, url)
+    bb.criar_conta("Ana", "ana@x.com")
+    assert "confirme seu e-mail" in bb.txt() and "Convite" not in bb.txt(), "convite não pode aparecer sem e-mail confirmado"
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.pg.wait_for_timeout(500)
+    assert bb.ev("NV.estado") == "semcasa"
+    confirmar_email("ana@x.com")
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    assert "Hiago convidou você" in bb.txt()
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready")
+    a.esperar("NV.casa.membros.length===2")
+    assert "Ana" in a.txt() and "aguardando" not in a.txt()
+
+    # Hiago lança; Ana vê em tempo real, com o nome de quem lançou
+    a.ev("setTab('painel')"); a.pg.click("#fab"); a.pg.fill("#f-valor", "123,45"); a.pg.fill("#f-desc", "Feira do casal"); a.pg.select_option("#f-cat", "mercado")
+    a.pg.click("#lform button[type=submit]:not([data-again])")
+    bb.esperar("S.lanc.some(l=>l.desc==='Feira do casal')", 5000)
+    l = bb.ev("S.lanc.find(l=>l.desc==='Feira do casal')")
+    assert l["valor"] == 123.45 and l["por"] == a.ev("NV.user.uid")
+    bb.ev("setTab('lancamentos')")
+    assert "por Hiago" in bb.txt(), bb.txt()
+    # Ana muda uma configuração; Hiago recebe
+    bb.ev("setTab('ajustes')"); bb.pg.fill("#lim", "55"); bb.pg.dispatch_event("#lim", "change")
+    a.esperar("S.cfg.limite===0.55", 5000)
+    # Ana muda o próprio nome
+    bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.dispatch_event("#nv-meunome", "change")
+    a.esperar("NV.casa.pessoas[Object.keys(NV.casa.pessoas).find(k=>k!==NV.user.uid)].nome==='Ana Paula'", 5000)
+    # Ana apaga o lançamento; some para Hiago
+    bb.ev("setTab('lancamentos')"); bb.pg.click("[data-act=edit]"); bb.pg.click("[data-act=del]")
+    a.esperar("!S.lanc.some(l=>l.desc==='Feira do casal')", 5000)
+    # Hiago remove Ana (dois toques); Ana volta para a tela sem casa e não vê mais os dados
+    a.ev("setTab('ajustes')")
+    a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
+    bb.esperar("NV.estado==='semcasa'", 10000)
+    assert bb.ev("S.lanc.length") == 0 and bb.ev("NV.convites.length") == 0
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
+    a = Nuvem(b, url)
+    a.esperar("NV.estado==='entrar'")
+    # dados já existentes no modo local deste aparelho
+    a.ev("d=>localStorage.setItem('caixa-reserva-v1',JSON.stringify(d))", {"cfg": CFG, "lanc": LANC, "ent": []})
+    a.criar_conta("Hiago", "hiago@x.com")
+    assert "Levar os 18 lançamentos" in a.txt()
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
+    assert a.ev("S.lanc.every(l=>l.por===NV.user.uid)")
+    # sai da conta: volta para a tela de entrada e não sobra nada na tela
+    a.ev("setTab('ajustes')"); a.pg.click("[data-act=nv-logout]")
+    a.esperar("S.mode==='nuvem'&&NV.estado==='entrar'", 15000)
+    assert a.ev("S.lanc.length") == 0
+    # entra de novo em outro "aparelho": a casa e os dados estão lá
+    c2 = Nuvem(b, url); c2.esperar("NV.estado==='entrar'")
+    c2.pg.fill("#nv-mail", "hiago@x.com"); c2.pg.fill("#nv-senha", "errada1"); c2.pg.click("#nvform [type=submit]")
+    c2.pg.wait_for_function("$('#nverr').textContent.length>0")
+    assert "incorretos" in c2.txt("#nverr")
+    c2.pg.fill("#nv-senha", "segredo123"); c2.pg.click("#nvform [type=submit]")
+    c2.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
+    # usar sem conta continua possível
+    c2.ev("setTab('ajustes')"); c2.pg.click("[data-act=nv-logout]"); c2.esperar("NV.estado==='entrar'", 15000)
+    c2.pg.click("[data-act=nv-local]"); c2.pg.wait_for_function("S.mode==='local'&&S.ready")
+    assert "Entrar ou criar conta" in c2.txt() if c2.ev("setTab('ajustes')") is None else True
+    assert not a.erros and not c2.erros, (a.erros, c2.erros)
 
 
 # ---------------------------------------------------------------- layout

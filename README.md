@@ -21,6 +21,32 @@ Os dados ficam **só no aparelho**, no armazenamento do navegador. Não vão par
   - **Colar dados** ou **Abrir arquivo** restauram um backup, substituindo os dados do aparelho.
 - Para levar os dados de um aparelho (ou da versão no Claude) para outro: **Copiar dados** num, **Colar dados** no outro.
 
+## Dividir as contas (casal em tempo real)
+
+Com o Firebase configurado, cada pessoa entra com e-mail e senha, e todos os membros da "casa" veem e lançam nas mesmas contas, com atualização ao vivo. Cada lançamento mostra quem lançou. Sem configuração, o app continua funcionando só no aparelho.
+
+### Configurar o Firebase (uma vez, uns 10 minutos, plano gratuito)
+
+1. Acesse https://console.firebase.google.com e clique em **Criar um projeto** (pode desativar o Google Analytics).
+2. **Authentication** → **Vamos começar** → **E-mail/senha** → ative a primeira opção → **Salvar**.
+3. **Authentication** → **Configurações** → **Domínios autorizados** → **Adicionar domínio** → `SEU-USUARIO.github.io`.
+4. **Firestore Database** → **Criar banco de dados** → local `southamerica-east1 (São Paulo)` → **modo de produção**.
+5. **Firestore Database** → aba **Regras** → apague tudo, cole o conteúdo de [`firestore.rules`](firestore.rules) → **Publicar**.
+6. **Configurações do projeto** (engrenagem) → **Seus apps** → ícone **</>** (Web) → apelido `Caixa` → **Registrar app** (sem Firebase Hosting).
+7. Copie o objeto `firebaseConfig` mostrado e cole em [`firebase-config.js`](firebase-config.js), no lugar de `null`:
+   ```js
+   window.FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
+   ```
+   Esses valores não são senha: quem protege os dados são as regras do passo 5.
+
+### Usar a dois
+
+1. Você abre o app, toca em **Criar conta**, depois em **Criar minha casa** (pode levar os dados que já estão no aparelho).
+2. Em **Ajustes → Casa compartilhada**, digite o e-mail da outra pessoa e toque em **Convidar**.
+3. A outra pessoa abre o app, cria a conta **com esse mesmo e-mail**, abre o link de confirmação que chega no e-mail, toca em **Já confirmei** e depois em **Entrar nesta casa**.
+
+Funciona sem internet: o que for lançado offline sincroniza quando a conexão voltar.
+
 ## Publicar no GitHub Pages
 
 1. Envie estes arquivos para um repositório público no GitHub.
@@ -36,6 +62,9 @@ Para publicar uma nova versão, basta enviar as mudanças para a branch `main`. 
 | `index.html` | O app inteiro (HTML, CSS e JavaScript). |
 | `manifest.webmanifest`, `icons/` | Nome, cores e ícones para instalar no celular. |
 | `sw.js` | Deixa o app abrir sem internet. |
+| `firebase-config.js` | Liga a casa compartilhada (deixe `null` para usar só no aparelho). |
+| `firestore.rules` | Regras de segurança do banco (quem pode ler e gravar). |
+| `package.json`, `firebase.json` | Só para os testes (emulador do Firebase). O app não precisa de build. |
 | `DOCUMENTACAO.md` | Documentação técnica e regras de cálculo. |
 | `testes/` | Testes automatizados (Playwright). |
 | `dados-exemplo/` | Dados fictícios usados nos testes. |
@@ -44,6 +73,7 @@ Para publicar uma nova versão, basta enviar as mudanças para a branch `main`. 
 
 ```bash
 pip install playwright && playwright install chromium
-python testes/bateria.py
-python testes/smoke.py
+npm install                 # emulador e SDK do Firebase (precisa de Java 11+)
+npm run test:tudo           # regras do banco + bateria completa + fumaça
 ```
+Sem o emulador, `python testes/bateria.py` roda tudo menos os testes da nuvem.

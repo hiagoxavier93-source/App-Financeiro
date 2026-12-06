@@ -26,6 +26,7 @@ App de controle financeiro pessoal em **um único arquivo HTML** (`index.html`, 
 ## 2. Como executar
 
 - **Dentro do Claude (Artifact):** o app usa o banco do Artifact (`db`). Os dados ficam no servidor, compartilhados entre aparelhos do dono.
+- **Nuvem (casa compartilhada):** fora do Claude, se `firebase-config.js` define `window.FIREBASE_CONFIG`, o app entra em `S.mode="nuvem"` (seção 4.3). A pessoa pode escolher "usar sem conta" (grava `caixa-reserva-modo=local` no `localStorage`).
 - **GitHub Pages / celular:** mesmo modo local abaixo; instalável pela tela inicial (manifesto, ícones e `sw.js`). Veja `README.md`.
 - **Fora do Claude (abrir `index.html` no navegador ou servir a pasta):** `window.claude` não existe, então o app entra em **modo local** e grava tudo em `localStorage` na chave `caixa-reserva-v1` (`{cfg, lanc, ent}`). Começa com dados vazios; os lançamentos de exemplo não são carregados sozinhos.
 - **Fontes:** Inter e Space Grotesk vêm do Google Fonts. Sem internet, cai para a fonte do sistema (sem erro funcional).
@@ -52,7 +53,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 
 ### Convenções
 
-- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza); `focusout` termina o adiamento.
+- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento.
 - **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `addecat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
@@ -73,6 +74,16 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 | `entradas/<id>` | Entrada **extra**: `{data, desc, cat, valor, rep, ate}` |
 
 `id` de lançamento: `uid()` (`"l"` + tempo + aleatório). O app assina (`onSnapshot`) as três coleções no `boot()`; as mudanças locais voltam pelo snapshot.
+
+### 4.3 Nuvem: Firebase (`bootNuvem`, `entrarNaCasa`, `ligarCasa`, `fbAdapter`)
+
+- SDK modular 10.14.1 carregado por `import()` de `www.gstatic.com/firebasejs/` só quando há configuração. Login por **e-mail e senha** (o login Google por popup/redirect falha em PWA instalado no iPhone com domínio github.io). Firestore com cache persistente: funciona offline e as gravações sincronizam depois.
+- Estrutura (ver `firestore.rules`): `usuarios/{uid}={casa}`; `casas/{id}={dono,membros[],emails[],pessoas{uid:{nome,email}},criado}`; dados em `casas/{id}/config/main`, `casas/{id}/lancamentos/{id}`, `casas/{id}/entradas/{id}`.
+- `fbAdapter(casaId)` expõe a mesma interface do banco do Claude (`doc().set/delete/onSnapshot`, `collection().onSnapshot`), então `assinar(db)`, `saveLanc` etc. são os mesmos nos dois modos. As gravações não esperam o servidor (resolvem na hora; erro vira aviso).
+- Estados (`NV.estado`): `carregando`, `entrar`, `semcasa`, `ok`, `erro`. Fora de `ok`, `viewConta()` substitui as telas e a navegação some.
+- Convite: o dono acrescenta o e-mail em `emails`; a pessoa só vê e aceita com **e-mail confirmado** (`email_verified`), acrescentando o próprio uid em `membros`. O dono remove membros (tira o uid e o e-mail); membro que não é dono pode sair. "Sair da conta" apaga o cache local do Firestore e recarrega.
+- Quem lançou: `lancamentos.por = uid`; nome em `casas.pessoas[uid].nome` (`quem(l)`), mostrado na lista, no Painel, na edição e em Padrões ("Por pessoa"), só quando a casa tem 2+ pessoas.
+- Testes: `testes/regras.mjs` (38 casos de permissão no emulador) e os testes `nuvem_*` de `testes/bateria.py` (dois aparelhos, convite, tempo real, remoção, levar dados, sair). Rodar com `npm run test:tudo`.
 
 ### 4.2 Configuração (`S.cfg`)
 

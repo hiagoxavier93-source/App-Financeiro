@@ -11,6 +11,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Caixa e Reserva</title>
+<script src="firebase-config.js"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -239,6 +240,17 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .field[hidden]{display:none}
 .field textarea{min-height:150px;resize:vertical;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
 label.btn{display:inline-flex;align-items:center;justify-content:center}
+#rail[hidden],#tabbar[hidden],#fab[hidden]{display:none!important}
+.conta{max-width:460px;width:100%;margin:0 auto;display:grid;gap:14px}
+.conta .marca{display:flex;align-items:center;gap:12px;margin:8px 0 4px}
+.conta .marca img{width:52px;height:52px;border-radius:14px}
+.conta .marca h1{font-size:24px}
+.conta form{display:grid;gap:12px}
+.conta .actions{display:flex;flex-wrap:wrap;gap:8px}.conta .actions .btn{flex:1 1 auto}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0}
+.pessoa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pessoa:last-child{border-bottom:0}.pessoa .t{font-weight:600;overflow-wrap:anywhere}.pessoa .s{grid-column:1;font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
+.pessoa .btn{grid-row:1/3;grid-column:2;min-height:36px;padding:6px 12px}
 #toast .undo{margin-left:12px;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:6px 4px}
 @media (min-width:900px){.gear{display:none}.hl{flex:0 1 auto}}
 </style>
@@ -430,7 +442,7 @@ function persistCfg(){
   }else lsWrite();
 }
 async function saveLanc(l){
-  const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};
+  const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};if(l.por)body.por=l.por;
   if(DB){try{await DB.doc("lancamentos/"+l.id).set(body)}catch{toast("Não foi possível salvar o lançamento.");return false}}
   else{const i=S.lanc.findIndex(x=>x.id===l.id);if(i>=0)S.lanc[i]=l;else S.lanc.push(l);lsWrite()}
   return true;
@@ -451,24 +463,246 @@ async function removeEnt(id){
   else{S.ent=S.ent.filter(x=>x.id!==id);lsWrite()}
   return true;
 }
+/* Assina as três coleções de um banco no formato do Claude (doc/collection/onSnapshot). Usado no Claude e na nuvem. */
+let unsubs=[];
+function assinar(db){
+  let gotCfg=false,gotLanc=false,gotEnt=false;
+  const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false}render()};
+  [db.collection("entradas").onSnapshot(s=>{S.ent=s.docs.map(d=>({id:d.id,...d.data()}));gotEnt=true;done()},()=>{gotEnt=true;done()}),
+   db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
+   db.collection("lancamentos").onSnapshot(s=>{S.lanc=s.docs.map(d=>({id:d.id,...d.data()}));gotLanc=true;done()},()=>{gotLanc=true;done()})
+  ].forEach(u=>{if(typeof u==="function")unsubs.push(u)});
+}
+function desligar(){unsubs.forEach(f=>{try{f()}catch{}});unsubs=[];DB=null}
+function registrarSW(){try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch{}}
 async function boot(){
   render();
   setTimeout(()=>{if(!S.ready){S.slow=true;render()}},10000);
   try{DB=window.claude?.use?await window.claude.use("db"):null}catch{DB=null}
-  if(DB){
-    S.mode="db";let gotCfg=false,gotLanc=false,gotEnt=false;
-    const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false}render()};
-    DB.collection("entradas").onSnapshot(s=>{S.ent=s.docs.map(d=>({id:d.id,...d.data()}));gotEnt=true;done()},()=>{gotEnt=true;done()});
-    DB.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()});
-    DB.collection("lancamentos").onSnapshot(s=>{S.lanc=s.docs.map(d=>({id:d.id,...d.data()}));gotLanc=true;done()},()=>{gotLanc=true;done()});
-  }else{
-    S.mode="local";const d=lsRead();
-    if(d){S.cfg=mergeCfg(d.cfg);S.lanc=d.lanc||[];S.ent=d.ent||[]}
-    applyTema(S.cfg.tema);S.ready=true;render();
-    try{navigator.storage?.persist?.().catch(()=>{})}catch{}
-    try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch{}
-  }
+  if(DB){S.mode="db";assinar(DB);return}
+  registrarSW();
+  let modo="";try{modo=localStorage.getItem(MODO_KEY)||""}catch{}
+  const fc=window.FIREBASE_CONFIG;
+  if(fc&&fc.apiKey&&modo!=="local")return bootNuvem(fc);
+  bootLocal();
 }
+function bootLocal(){
+  S.mode="local";const d=lsRead();
+  if(d){S.cfg=mergeCfg(d.cfg);S.lanc=d.lanc||[];S.ent=d.ent||[]}
+  applyTema(S.cfg.tema);S.ready=true;render();
+  try{navigator.storage?.persist?.().catch(()=>{})}catch{}
+}
+
+/* ============ nuvem: conta e casa compartilhada (Firebase) ============ */
+/* Fora do Claude, com firebase-config.js preenchido, os dados ficam no Firestore em casas/<id>/... e todos os
+   membros da casa veem e editam os mesmos dados em tempo real. Regras de acesso em firestore.rules. */
+const FB_URL="https://www.gstatic.com/firebasejs/10.14.1/",MODO_KEY="caixa-reserva-modo";
+let FB=null;
+const NV={user:null,casaId:null,casa:null,convites:[],estado:"carregando",tela:"entrar",armado:""};
+const meuUid=()=>S.mode==="nuvem"&&NV.user?NV.user.uid:"";
+const pessoasCasa=()=>NV.casa&&NV.casa.pessoas||{};
+const quem=l=>S.mode==="nuvem"&&l.por&&Object.keys(pessoasCasa()).length>1?(pessoasCasa()[l.por]?.nome||""):"";
+function fbAdapter(casaId){
+  const F=FB.F,base=`casas/${casaId}/`;
+  const falhou=()=>toast("Não foi possível salvar na nuvem. Verifique a conexão ou se você ainda faz parte da casa.");
+  const run=f=>{try{f().catch(falhou)}catch{falhou()}return Promise.resolve()}; /* grava no cache na hora; a nuvem sincroniza depois (funciona sem internet) */
+  return{
+    doc(p){const r=F.doc(FB.db,base+p);return{
+      set:d=>run(()=>F.setDoc(r,d)),delete:()=>run(()=>F.deleteDoc(r)),
+      onSnapshot:(n,e)=>F.onSnapshot(r,x=>n({id:x.id,exists:x.exists(),data:()=>x.data()}),e)}},
+    collection(c){return{onSnapshot:(n,e)=>F.onSnapshot(F.collection(FB.db,base+c),x=>n({docs:x.docs.map(d=>({id:d.id,data:()=>d.data()})),size:x.size}),e)}}
+  };
+}
+async function bootNuvem(conf){
+  S.mode="nuvem";NV.estado="carregando";render();
+  try{
+    const [A,U,F]=await Promise.all(["app","auth","firestore"].map(n=>import(FB_URL+"firebase-"+n+".js")));
+    const app=A.initializeApp(conf);
+    const auth=U.initializeAuth(app,{persistence:[U.indexedDBLocalPersistence,U.browserLocalPersistence]});
+    auth.languageCode="pt-BR";
+    let db;try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch{db=F.getFirestore(app)}
+    const em=window.FIREBASE_EMULATOR;
+    if(em){U.connectAuthEmulator(auth,em.auth,{disableWarnings:true});F.connectFirestoreEmulator(db,em.host,em.port)}
+    FB={app,auth,db,U,F};
+  }catch{NV.estado="erro";render();return}
+  FB.U.onAuthStateChanged(FB.auth,u=>{NV.user=u;entrarNaCasa()});
+}
+function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false;S.dia=null}
+let nvSeq=0;
+async function entrarNaCasa(){
+  const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
+  desligar();NV.casa=null;NV.casaId=null;limparDados();
+  const u=NV.user,F=FB.F;
+  if(!u){NV.estado="entrar";render();return}
+  NV.estado="carregando";render();
+  try{
+    const us=await F.getDoc(F.doc(FB.db,"usuarios",u.uid));
+    let id=us.exists()?us.data().casa:null;
+    if(id){const c=await F.getDoc(F.doc(FB.db,"casas",id)).catch(()=>null);if(!c||!c.exists()||!(c.data().membros||[]).includes(u.uid))id=null}
+    if(velho())return;
+    if(id)return ligarCasa(id);
+    NV.convites=[];
+    if(u.emailVerified){
+      const q=await F.getDocs(F.query(F.collection(FB.db,"casas"),F.where("emails","array-contains",(u.email||"").toLowerCase())));
+      NV.convites=q.docs.map(d=>({id:d.id,...d.data()}));
+    }
+    if(velho())return;
+    NV.estado="semcasa";render();
+  }catch{if(!velho()){NV.estado="erro";render()}}
+}
+function ligarCasa(id){
+  NV.casaId=id;NV.estado="ok";
+  unsubs.push(FB.F.onSnapshot(FB.F.doc(FB.db,"casas",id),x=>{
+    NV.casa=x.exists()?x.data():null;
+    if(!NV.casa||!(NV.casa.membros||[]).includes(NV.user.uid)){toast("Você não faz mais parte desta casa.");entrarNaCasa();return}
+    render();
+  },()=>{toast("Você não faz mais parte desta casa.");entrarNaCasa()}));
+  DB=fbAdapter(id);assinar(DB);render();
+}
+const meuNome=()=>{const u=NV.user;return (u.displayName||"").trim()||(u.email||"").split("@")[0]};
+async function criarCasa(levar){
+  const F=FB.F,u=NV.user;
+  if(!navigator.onLine){toast("Conecte-se à internet para criar a casa.");return}
+  try{
+    const ref=F.doc(F.collection(FB.db,"casas"));
+    await F.setDoc(ref,{dono:u.uid,membros:[u.uid],emails:[],pessoas:{[u.uid]:{nome:meuNome(),email:(u.email||"").toLowerCase()}},criado:F.serverTimestamp()});
+    await F.setDoc(F.doc(FB.db,"usuarios",u.uid),{casa:ref.id});
+    const d=levar?lsRead():null;
+    if(d){
+      const b=parseBackup(JSON.stringify({app:BK_APP,cfg:d.cfg,lancamentos:d.lanc||[],entradas:d.ent||[]}));
+      const ops=[[`config/main`,clone(b.cfg)],...b.lanc.map(({id,...x})=>["lancamentos/"+id,{...x,por:x.por||u.uid}]),...b.ent.map(({id,...x})=>["entradas/"+id,x])];
+      for(let i=0;i<ops.length;i+=400){const w=F.writeBatch(FB.db);ops.slice(i,i+400).forEach(([p,x])=>w.set(F.doc(FB.db,`casas/${ref.id}/${p}`),x));await w.commit()}
+    }
+    ligarCasa(ref.id);toast(d?"Casa criada com os dados deste aparelho.":"Casa criada.");
+  }catch{toast("Não foi possível criar a casa. Tente de novo.")}
+}
+async function aceitarConvite(id){
+  const F=FB.F,u=NV.user;
+  try{
+    await F.updateDoc(F.doc(FB.db,"casas",id),{membros:F.arrayUnion(u.uid),[`pessoas.${u.uid}`]:{nome:meuNome(),email:(u.email||"").toLowerCase()}});
+    await F.setDoc(F.doc(FB.db,"usuarios",u.uid),{casa:id});
+    ligarCasa(id);toast("Você entrou na casa.");
+  }catch{toast("Não foi possível aceitar o convite. Ele pode ter sido cancelado.");entrarNaCasa()}
+}
+async function sairDaConta(){
+  try{desligar();await FB.U.signOut(FB.auth);await FB.F.terminate(FB.db);await FB.F.clearIndexedDbPersistence(FB.db)}catch{}
+  location.reload();
+}
+function authMsg(e){
+  const c=e&&e.code||"";
+  return {"auth/invalid-credential":"E-mail ou senha incorretos.","auth/wrong-password":"E-mail ou senha incorretos.","auth/user-not-found":"E-mail ou senha incorretos.",
+    "auth/email-already-in-use":"Já existe uma conta com este e-mail. Use Entrar.","auth/weak-password":"Use uma senha com pelo menos 6 caracteres.",
+    "auth/invalid-email":"Informe um e-mail válido.","auth/too-many-requests":"Muitas tentativas. Espere alguns minutos e tente de novo.",
+    "auth/network-request-failed":"Sem conexão com a internet."}[c]||"Não foi possível continuar. Tente de novo.";
+}
+function viewConta(){
+  const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Caixa e Reserva</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
+  if(NV.estado==="carregando")return `<div class="conta">${marca}<div class="skeleton"></div><p class="hint">Conectando…</p></div>`;
+  if(NV.estado==="erro")return `<div class="conta">${marca}<div class="panel"><h2>Não foi possível conectar</h2><p class="hint">Verifique a internet. Na primeira vez o app precisa estar on-line.</p>
+    <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="nv-recarregar">Tentar de novo</button><button type="button" class="btn ghost" data-act="nv-local">Usar sem conta</button></div></div></div>`;
+  if(NV.estado==="entrar"){
+    const criar=NV.tela==="criar";
+    return `<div class="conta">${marca}
+    <form class="panel" id="nvform" novalidate><h2>${criar?"Criar conta":"Entrar"}</h2>
+      ${criar?`<div class="field"><label for="nv-nome">Seu nome</label><input id="nv-nome" autocomplete="given-name" placeholder="Como aparece para quem divide as contas"></div>`:""}
+      <div class="field"><label for="nv-mail">E-mail</label><input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off"></div>
+      <div class="field"><label for="nv-senha">Senha</label><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}" placeholder="${criar?"Pelo menos 6 caracteres":""}"></div>
+      <p class="hint" id="nverr" style="color:var(--bad)" role="alert"></p>
+      <div class="actions"><button type="submit" class="btn">${criar?"Criar conta":"Entrar"}</button><button type="button" class="btn ghost" data-act="nv-tela">${criar?"Já tenho conta":"Criar conta"}</button></div>
+      ${criar?"":`<button type="button" class="linkbtn" data-act="nv-esqueci" style="justify-self:start">Esqueci minha senha</button>`}
+    </form>
+    <p class="hint" style="text-align:center">Ou <button type="button" class="linkbtn" data-act="nv-local">use sem conta</button> (dados só neste aparelho).</p></div>`;
+  }
+  /* semcasa */
+  const u=NV.user,loc=lsRead(),nLoc=(loc?.lanc||[]).length;
+  return `<div class="conta">${marca}
+    <div class="panel"><h2>Olá, ${esc(meuNome())}</h2><p class="hint">${esc(u.email||"")} · <button type="button" class="linkbtn" data-act="nv-logout">Sair</button></p></div>
+    ${!u.emailVerified?`<div class="banner">Se alguém convidou você, confirme seu e-mail para ver o convite: enviamos um link para ${esc(u.email||"")}.
+      <div class="tools" style="margin-top:8px"><button type="button" class="btn ghost" data-act="nv-reenviar">Reenviar e-mail</button><button type="button" class="btn" data-act="nv-verifiquei">Já confirmei</button></div></div>`:""}
+    ${NV.convites.map(c=>`<div class="panel"><h2>Convite</h2><p style="margin:6px 0 12px">${esc(c.pessoas?.[c.dono]?.nome||"Alguém")} convidou você para dividir as contas da casa.</p>
+      <button type="button" class="btn" data-act="nv-aceitar" data-id="${esc(c.id)}">Entrar nesta casa</button></div>`).join("")}
+    <div class="panel"><h2>Começar uma casa nova</h2><p class="hint">Depois você convida quem divide as contas em Ajustes.</p>
+      ${nLoc?`<label class="check"><input type="checkbox" id="nv-levar" checked> Levar os ${nLoc} lançamentos e as configurações deste aparelho</label>`:""}
+      <button type="button" class="btn" data-act="nv-criar" style="margin-top:10px">Criar minha casa</button></div></div>`;
+}
+function painelCasa(){
+  const c=NV.casa;if(!c)return "";
+  const eu=NV.user.uid,dono=c.dono===eu,ps=c.pessoas||{},membros=c.membros||[];
+  const emailsMembros=new Set(membros.map(m=>(ps[m]?.email||"").toLowerCase()));
+  const pend=(c.emails||[]).filter(e=>!emailsMembros.has(e));
+  const arm=k=>NV.armado===k;
+  return `<section class="panel"><h2>Casa compartilhada${tip("Todos os membros veem e editam os mesmos dados, em tempo real. Para convidar, digite o e-mail da pessoa. Ela abre o app, cria a conta com esse e-mail, confirma o e-mail pelo link recebido e toca em Entrar nesta casa.")}</h2>
+    <div style="margin-top:8px">${membros.map(m=>`<div class="pessoa"><span class="t">${esc(ps[m]?.nome||"Membro")}${m===eu?" (você)":""}</span><span class="s">${esc(ps[m]?.email||"")}${m===c.dono?" · dono(a) da casa":""}</span>
+      ${dono&&m!==eu?`<button type="button" class="btn danger${arm("rm"+m)?" armed":""}" data-act="nv-remover" data-uid="${esc(m)}">${arm("rm"+m)?"Confirmar":"Remover"}</button>`:""}</div>`).join("")}
+    ${pend.map(e=>`<div class="pessoa"><span class="t">${esc(e)}</span><span class="s">Convite enviado · aguardando</span>${dono?`<button type="button" class="btn ghost" data-act="nv-cancelar" data-email="${esc(e)}">Cancelar</button>`:""}</div>`).join("")}</div>
+    ${dono?`<div class="tools" style="margin-top:12px"><div class="grow"><input id="nv-convite" type="email" inputmode="email" autocapitalize="off" placeholder="E-mail de quem divide as contas" aria-label="E-mail para convidar"></div><button type="button" class="btn" data-act="nv-convidar">Convidar</button></div>`:""}
+    <div class="form2"><div class="field"><label for="nv-meunome">Seu nome (aparece nos lançamentos)</label><input id="nv-meunome" value="${esc(ps[eu]?.nome||meuNome())}" autocomplete="given-name"></div></div>
+    <p class="hint" style="margin-top:12px">Conta: ${esc(NV.user.email||"")}</p>
+    <div class="actions" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost" data-act="nv-logout">Sair da conta</button>
+      ${dono?"":`<button type="button" class="btn danger${arm("sair")?" armed":""}" data-act="nv-sair">${arm("sair")?"Toque de novo para sair":"Sair da casa"}</button>`}</div></section>`;
+}
+function armar(k){if(NV.armado===k){NV.armado="";return true}NV.armado=k;clearTimeout(armar.t);armar.t=setTimeout(()=>{NV.armado="";render()},4000);render();return false}
+document.addEventListener("submit",async ev=>{
+  if(ev.target.id!=="nvform")return;ev.preventDefault();
+  const U=FB.U,email=$("#nv-mail").value.trim(),senha=$("#nv-senha").value,err=$("#nverr"),criar=NV.tela==="criar";
+  if(!/^\S+@\S+\.\S+$/.test(email)){err.textContent="Informe um e-mail válido.";return}
+  if(senha.length<6){err.textContent="A senha precisa de pelo menos 6 caracteres.";return}
+  const btn=ev.target.querySelector("[type=submit]");btn.disabled=true;err.textContent="";
+  try{
+    if(criar){
+      const nome=$("#nv-nome").value.trim(),c=await U.createUserWithEmailAndPassword(FB.auth,email,senha);
+      if(nome)await U.updateProfile(c.user,{displayName:nome});
+      U.sendEmailVerification(c.user).catch(()=>{});
+      render(); /* a tela segue pelo onAuthStateChanged; aqui só atualiza o nome mostrado */
+    }else await U.signInWithEmailAndPassword(FB.auth,email,senha);
+  }catch(e){err.textContent=authMsg(e);btn.disabled=false}
+});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-act^='nv-']");if(!t)return;
+  const a=t.dataset.act,F=FB&&FB.F;
+  if(a==="nv-local"){try{localStorage.setItem(MODO_KEY,"local")}catch{}location.reload();return}
+  if(a==="nv-nuvem"){try{localStorage.removeItem(MODO_KEY)}catch{}location.reload();return}
+  if(a==="nv-recarregar"){location.reload();return}
+  if(!FB)return;
+  if(a==="nv-tela"){NV.tela=NV.tela==="criar"?"entrar":"criar";doRender();return}
+  if(a==="nv-esqueci"){
+    const m=$("#nv-mail").value.trim();if(!m){$("#nverr").textContent="Digite seu e-mail acima e toque de novo em Esqueci minha senha.";return}
+    try{await FB.U.sendPasswordResetEmail(FB.auth,m);toast("Se houver conta com este e-mail, enviamos um link para criar outra senha.")}catch(x){$("#nverr").textContent=authMsg(x)}return;
+  }
+  if(a==="nv-logout")return sairDaConta();
+  if(a==="nv-reenviar"){try{await FB.U.sendEmailVerification(NV.user);toast("E-mail de confirmação enviado.")}catch(x){toast(authMsg(x))}return}
+  if(a==="nv-verifiquei"){
+    try{await NV.user.reload();await NV.user.getIdToken(true)}catch{}
+    if(!NV.user.emailVerified){toast("Ainda não confirmado. Abra o link do e-mail e tente de novo.");return}
+    return entrarNaCasa();
+  }
+  if(a==="nv-criar"){t.disabled=true;await criarCasa(!!$("#nv-levar")?.checked);t.disabled=false;return}
+  if(a==="nv-aceitar"){t.disabled=true;return aceitarConvite(t.dataset.id)}
+  const casa=NV.casaId&&F.doc(FB.db,"casas",NV.casaId),falha=()=>toast("Não foi possível salvar. Verifique a conexão.");
+  if(a==="nv-convidar"){
+    const m=($("#nv-convite")?.value||"").trim().toLowerCase();
+    if(!/^\S+@\S+\.\S+$/.test(m)){toast("Digite um e-mail válido para convidar.");return}
+    if((NV.casa.emails||[]).includes(m)){toast("Este e-mail já foi convidado.");return}
+    if((NV.casa.emails||[]).length>=10){toast("Limite de 10 convites.");return}
+    F.updateDoc(casa,{emails:F.arrayUnion(m)}).then(()=>toast("Convite registrado. Avise a pessoa para abrir o app e criar a conta com "+m+".")).catch(falha);return;
+  }
+  if(a==="nv-cancelar"){F.updateDoc(casa,{emails:F.arrayRemove(t.dataset.email)}).catch(falha);return}
+  if(a==="nv-remover"){
+    const id=t.dataset.uid;if(!armar("rm"+id))return;
+    const em=(NV.casa.pessoas?.[id]?.email||"").toLowerCase();
+    F.updateDoc(casa,{membros:F.arrayRemove(id),emails:F.arrayRemove(em)}).then(()=>toast("Pessoa removida da casa.")).catch(falha);return;
+  }
+  if(a==="nv-sair"){
+    if(!armar("sair"))return;
+    try{await F.updateDoc(casa,{membros:F.arrayRemove(NV.user.uid)});await F.setDoc(F.doc(FB.db,"usuarios",NV.user.uid),{casa:null})}catch{falha();return}
+    toast("Você saiu da casa.");entrarNaCasa();return;
+  }
+});
+document.addEventListener("change",e=>{
+  if(e.target.id!=="nv-meunome"||!FB||!NV.casaId)return;
+  const v=e.target.value.trim().slice(0,40);if(!v){e.target.value=pessoasCasa()[NV.user.uid]?.nome||"";return}
+  FB.F.updateDoc(FB.F.doc(FB.db,"casas",NV.casaId),{[`pessoas.${NV.user.uid}.nome`]:v}).catch(()=>toast("Não foi possível salvar o nome."));
+});
 
 /* ============ componentes ============ */
 const tip=t=>t?`<button type="button" class="info" data-t="${esc(t)}" aria-label="Ver explicação" aria-expanded="false">i</button>`:"";
@@ -600,7 +834,7 @@ function viewHome(){
     ${enHtml}
     <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
       <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}</span>
+      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>`;
@@ -685,7 +919,7 @@ function listHTML(){
     return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}${d>td?' <span class="pill">a pagar</span>':""}</span><span class="num">${brl(sum(g))}</span></h3>
     ${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
       <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}</span>
+      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div>`}).join("");
 }
 function viewLanc(){
@@ -766,6 +1000,12 @@ function barRows(items,total){
     <div class="track"><b style="width:${i.v/mx*100}%"></b></div>
     <div class="meta"><span class="num">${pct(total?i.v/total:0,1)} · ${i.c} ${i.c===1?"lançamento":"lançamentos"}</span></div></div>`).join("")}</div>`;
 }
+function porPessoa(all,total){
+  const ps=pessoasCasa();if(S.mode!=="nuvem"||Object.keys(ps).length<2)return "";
+  const it=Object.entries(ps).map(([id,p])=>({n:p.nome||"Membro",v:0,c:0,id}));
+  all.forEach(l=>{const x=it.find(i=>i.id===l.por);if(x){x.v+=l.valor;x.c++}});
+  return `<section class="panel"><h2>Por pessoa${tip("Quem lançou cada gasto do ano.")}</h2>${barRows(it,total)}</section>`;
+}
 function viewPadroes(){
   const {y}=S.ym,all=yearLanc(y).filter(l=>tipoOf(l)!=="Futuro"),total=sum(all);
   if(!all.length)return head("Análises",true)+`<section class="panel"><div class="empty"><strong>Sem dados em ${y}</strong></div></section>`;
@@ -795,6 +1035,7 @@ function viewPadroes(){
     <article class="panel"><h2>Por dia da semana</h2>${barRows(dow,total)}</article>
     <article class="panel"><h2>Por forma de pagamento</h2>${barRows(forma,total)}</article>
   </section>
+  ${porPessoa(all,total)}
   <section class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
   <section class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
     <div class="tablewrap"><table><thead><tr><th>Categoria</th>${MES3.map(x=>`<th>${x}</th>`).join("")}<th>Total</th><th>Média</th></tr></thead><tbody>
@@ -871,6 +1112,8 @@ function viewAjustes(){
   const repTxt=e=>{const p=parseYMD(e.data);return e.rep==="mes"?`Todo mês, desde ${fmtDM(e.data)}/${p.y}`:e.rep==="ano"?`Todo ano em ${pad(p.d)}/${pad(p.m+1)}`:`${fmtDM(e.data)}/${p.y}`};
   const tp=parseYMD(todayStr()),exMesAtual=sum(extrasDoMes(tp.y,tp.m));
   return `<div class="pagehead"><h1>Ajustes</h1></div>
+  ${S.mode==="nuvem"?painelCasa():""}
+  ${S.mode==="local"&&window.FIREBASE_CONFIG?.apiKey?`<section class="panel"><h2>Dividir as contas</h2><p class="hint" style="margin-top:4px">Entre com uma conta para ver as mesmas contas em vários aparelhos e com quem divide as despesas com você.</p><div style="margin-top:12px"><button type="button" class="btn" data-act="nv-nuvem">Entrar ou criar conta</button></div></section>`:""}
   ${S.mode==="local"?`<div class="banner">Dados salvos só neste aparelho. Faça um backup de vez em quando (fim da página).${tip("Os dados ficam no navegador deste aparelho. Instalado na tela inicial, o app não perde os dados sozinho, mas limpar os dados do navegador ou trocar de celular apaga tudo. Use Backup para guardar uma cópia ou levar para outro aparelho.")}</div>`:""}
   <section class="panel"><h2>Aparência${tip("Automático segue o tema claro ou escuro do aparelho. A escolha vale em todos os aparelhos em que você abrir o app.")}</h2>
     <div class="seg" role="group" aria-label="Fundo" style="margin-top:10px">${TEMAS.map(([k,n])=>`<button type="button" data-act="tema" data-v="${k}" aria-pressed="${(c.tema||"auto")===k}">${n}</button>`).join("")}</div></section>
@@ -906,12 +1149,13 @@ function viewAjustes(){
     <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></div></section>
   <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas extras) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
     <p class="hint" style="margin-top:6px">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} · ${S.ent.length} ${S.ent.length===1?"entrada extra":"entradas extras"}</p>
-    <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode==="local"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
+    <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode!=="db"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
       <button type="button" class="btn ghost" data-act="bkpaste">Colar dados</button><label class="btn ghost">Abrir arquivo<input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden></label></div></section>`;
 }
 
 /* ============ roteamento e render ============ */
 function currentView(){
+  if(S.mode==="nuvem"&&NV.estado!=="ok")return viewConta();
   if(!S.ready)return `<div class="pagehead"><h1>${TABS.find(t=>t[0]===S.tab)[1]}</h1></div>
     <div class="skeleton"></div><div class="skeleton" style="height:90px"></div>
     ${S.slow?`<div class="banner">Os dados ainda não responderam. Verifique a conexão; a página atualiza sozinha quando chegarem.</div>`:`<p class="hint">Carregando seus dados…</p>`}`;
@@ -919,9 +1163,12 @@ function currentView(){
 }
 function navHTML(short){return TABS.filter(t=>!short||t[0]!=="ajustes").map(([id,n,p,sh])=>`<button type="button" class="tab" data-act="tab" data-tab="${id}" aria-label="${n}" ${S.tab===id?'aria-current="page"':""}>${ICON(p)}<span>${short&&sh?sh:n}</span></button>`).join("")}
 let pending=false;
+const EDITANDO="#view input,#view select,#view textarea";
 function render(){
   const a=document.activeElement;
-  if(a&&a.matches&&a.matches("#view input,#view select")){pending=true;return}
+  if(a&&a.matches&&a.matches(EDITANDO)){pending=true;return}
+  /* foco em trânsito (ex.: "change" de um campo disparado ao tocar em outro): espera o foco chegar ao destino */
+  if(!a||a===document.body){pending=true;setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0);return}
   doRender();
 }
 function doRender(){
@@ -931,12 +1178,14 @@ function doRender(){
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   window.scrollTo(0,y);
-  $("#fab").hidden=S.tab==="ajustes"||!S.ready;
+  const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
+  $("#tabbar").hidden=$("#rail").hidden=semNav;
+  $("#fab").hidden=S.tab==="ajustes"||!S.ready||semNav;
 }
 function setTab(t){if(t==="resumo"||t==="padroes"){S.sub=t;t="analises"}S.tab=t;try{history.replaceState(null,"","#"+t)}catch{location.hash=t}window.scrollTo(0,0);doRender()}
 function routeHash(){let t=location.hash.slice(1);if(t==="resumo"||t==="padroes"){S.sub=t;t="analises"}if(TABS.some(x=>x[0]===t)&&t!==S.tab){S.tab=t;return true}return false}
 window.addEventListener("hashchange",()=>{if(routeHash())doRender()});
-document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.("#view input,#view select"))doRender()},0));
+document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0));
 let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
 
 /* ============ formulário de lançamento ============ */
@@ -951,7 +1200,7 @@ function openForm(l,pre){
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
-    <h2 id="ft">${novo?"Novo lançamento":"Editar lançamento"}</h2>
+    <h2 id="ft">${novo?"Novo lançamento":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
     <div class="form2">
       <div class="field"><label for="f-valor">Valor (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div>
       <div class="field"><div class="lab"><label for="f-data">Data</label><span class="dsc"><button type="button" class="linkbtn" data-act="dset" data-v="hoje">Hoje</button><button type="button" class="linkbtn" data-act="dset" data-v="ontem">Ontem</button></span></div><input id="f-data" type="date" value="${esc(l.data)}" required></div>
@@ -1045,7 +1294,7 @@ document.addEventListener("submit",async e=>{
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
   let ok=true;
   for(let k=0;k<n&&ok;k++){
-    ok=await saveLanc({id:k?uid():baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo});
+    ok=await saveLanc({id:k?uid():baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid()});
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
@@ -1078,7 +1327,7 @@ function parseBackup(txt){
   if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Caixa e Reserva."};
   const okD=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v),okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
   const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&Number(l.valor)>0)
-    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo)}));
+    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{})}));
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&Number(e.valor)>0)
     .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:""}));
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
