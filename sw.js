@@ -3,7 +3,7 @@
    O SDK do Firebase (endereço com versão fixa) e as fontes vêm do cache primeiro.
    Os dados da nuvem não passam por aqui: o próprio Firestore guarda uma cópia local.
    Ao mudar a lista de arquivos, troque a versão em CACHE. */
-const CACHE = "caixa-reserva-v2";
+const CACHE = "caixa-reserva-v3";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

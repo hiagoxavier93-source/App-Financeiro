@@ -31,7 +31,11 @@ class Ctx:
         self.pg.route(re.compile(r"https://fonts\.(googleapis|gstatic)\.com/.*"), lambda r: r.abort())
         if not local:
             self.pg.add_init_script("window.__SEED=%s;\n%s" % (json.dumps(data or seed()), MOCK))
+        else:
+            # modo local: a pessoa escolheu "usar só neste aparelho" (há firebase-config.js real)
+            self.pg.add_init_script('localStorage.setItem("caixa-reserva-modo","local");')
         if time: self.pg.clock.install(time=time)
+        if local and not url: url = url_http()  # localStorage em file:// some ao recarregar no Chromium
         self.pg.goto((url or URL) + hash)
         self.pg.wait_for_function("S.ready")
         self.pg.wait_for_timeout(100)
@@ -457,8 +461,7 @@ def backup_restaura_no_banco_e_rejeita_lixo(p):
 @teste
 def instala_e_abre_sem_internet(p):
     import http.server, threading, functools
-    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(raiz))
-    h.log_message = lambda *a: None
+    h = functools.partial(_Quieto, directory=str(raiz))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
@@ -508,10 +511,19 @@ def confirmar_email(email):
     link = [c for c in codes if c["email"] == email and c["requestType"] == "VERIFY_EMAIL"][-1]["oobLink"]
     req("GET", link)
 
+_SRV = []
+def url_http():
+    """Servidor http único (o app real roda em https; em file:// o localStorage não é confiável)."""
+    if not _SRV:
+        _SRV.append(servidor()); _SRV.append(_SRV[0].__enter__())
+    return _SRV[1]
+
+class _Quieto(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
 @contextlib.contextmanager
 def servidor():
-    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(raiz))
-    h.log_message = lambda *a: None
+    h = functools.partial(_Quieto, directory=str(raiz))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try: yield f"http://127.0.0.1:{srv.server_address[1]}/"
@@ -615,7 +627,8 @@ def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
     assert a.ev("S.lanc.every(l=>l.por===NV.user.uid)")
     # sai da conta: volta para a tela de entrada e não sobra nada na tela
-    a.ev("setTab('ajustes')"); a.pg.click("[data-act=nv-logout]")
+    a.ev("setTab('ajustes')")
+    with a.pg.expect_navigation(timeout=15000): a.pg.click("[data-act=nv-logout]")  # sair recarrega a página
     a.esperar("S.mode==='nuvem'&&NV.estado==='entrar'", 15000)
     assert a.ev("S.lanc.length") == 0
     # entra de novo em outro "aparelho": a casa e os dados estão lá
@@ -626,8 +639,11 @@ def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
     c2.pg.fill("#nv-senha", "segredo123"); c2.pg.click("#nvform [type=submit]")
     c2.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
     # usar sem conta continua possível
-    c2.ev("setTab('ajustes')"); c2.pg.click("[data-act=nv-logout]"); c2.esperar("NV.estado==='entrar'", 15000)
-    c2.pg.click("[data-act=nv-local]"); c2.pg.wait_for_function("S.mode==='local'&&S.ready")
+    c2.ev("setTab('ajustes')")
+    with c2.pg.expect_navigation(timeout=15000): c2.pg.click("[data-act=nv-logout]")
+    c2.esperar("NV.estado==='entrar'", 15000)
+    with c2.pg.expect_navigation(timeout=15000): c2.pg.click("[data-act=nv-local]")
+    c2.pg.wait_for_function("S.mode==='local'&&S.ready")
     assert "Entrar ou criar conta" in c2.txt() if c2.ev("setTab('ajustes')") is None else True
     assert not a.erros and not c2.erros, (a.erros, c2.erros)
 
