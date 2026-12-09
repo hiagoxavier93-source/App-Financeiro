@@ -306,6 +306,15 @@ function parseMoney(s){
   return Number(s);
 }
 const moneyIn=n=>(n??"")===""?"":String(Number(n).toFixed(2)).replace(".",",");
+/* Saneia lançamentos e entradas lidos do banco ou do aparelho: um item mal gravado (sem data, valor como texto)
+   não pode virar NaN nem deixar uma tela em branco. Item sem data ou valor válido fica de fora. */
+const okYMD=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v),txtOu=v=>v==null?"":String(v);
+const valorOk=v=>{const n=typeof v==="number"?v:parseMoney(v??"");return Number.isFinite(n)&&n>0?r2(n):null};
+function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.data)||valor==null)return null;
+  return{...l,id:String(l.id),desc:txtOu(l.desc),cat:txtOu(l.cat),forma:txtOu(l.forma),motivo:txtOu(l.motivo),valor}}
+function limpaEnt(e){const valor=valorOk(e?.valor);if(!e||e.id==null||!okYMD(e.data)||valor==null)return null;
+  return{...e,id:String(e.id),desc:txtOu(e.desc),cat:txtOu(e.cat),valor,rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okYMD(e.ate)?e.ate:""}}
+const limpaLista=(a,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean);
 const uid=()=>"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* Foca o primeiro campo do formulário só se a pessoa ainda não tocou em outro campo dele. */
 const focusFirst=(sel,select)=>setTimeout(()=>{const el=$(sel),o=$("#overlay");if(!el||(o.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea")))return;select?el.select():el.focus()},30);
@@ -494,9 +503,9 @@ let unsubs=[];
 function assinar(db){
   let gotCfg=false,gotLanc=false,gotEnt=false;
   const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false}render()};
-  [db.collection("entradas").onSnapshot(s=>{S.ent=s.docs.map(d=>({id:d.id,...d.data()}));gotEnt=true;done()},()=>{gotEnt=true;done()}),
+  [db.collection("entradas").onSnapshot(s=>{S.ent=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaEnt);gotEnt=true;done()},()=>{gotEnt=true;done()}),
    db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
-   db.collection("lancamentos").onSnapshot(s=>{S.lanc=s.docs.map(d=>({id:d.id,...d.data()}));gotLanc=true;done()},()=>{gotLanc=true;done()})
+   db.collection("lancamentos").onSnapshot(s=>{S.lanc=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaLanc);gotLanc=true;done()},()=>{gotLanc=true;done()})
   ].forEach(u=>{if(typeof u==="function")unsubs.push(u)});
 }
 function desligar(){unsubs.forEach(f=>{try{f()}catch{}});unsubs=[];DB=null}
@@ -514,7 +523,7 @@ async function boot(){
 }
 function bootLocal(){
   S.mode="local";const d=lsRead();
-  if(d){S.cfg=mergeCfg(d.cfg);S.lanc=d.lanc||[];S.ent=d.ent||[]}
+  if(d){S.cfg=mergeCfg(d.cfg);S.lanc=limpaLista(d.lanc,limpaLanc);S.ent=limpaLista(d.ent,limpaEnt)}
   applyTema(S.cfg.tema);S.ready=true;render();
   try{navigator.storage?.persist?.().catch(()=>{})}catch{}
 }
