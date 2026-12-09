@@ -181,6 +181,33 @@ def xss_descricao_e_categoria(p):
     c.close()
 
 
+@teste
+def item_estragado_no_banco_nao_quebra_telas(p):
+    """Um lançamento/entrada mal gravado (sem data, valor como texto) não pode virar NaN nem deixar Ajustes em branco."""
+    ls = [{"id": "x1", "data": "2026-12-06", "desc": "Mercado", "cat": "moradia", "valor": 100},
+          {"id": "x2", "data": "2026-12-06", "desc": "Texto", "cat": "moradia", "valor": "10,50"},
+          {"id": "x3", "desc": "Sem data", "cat": "moradia", "valor": 5},
+          {"id": "x4", "data": "2026-12-06", "desc": "Sem valor", "cat": "moradia", "valor": "abc"}]
+    ent = {"e1": {"desc": "Sem data", "cat": "e13", "valor": 50, "rep": "mes"},
+           "e2": {"data": "2026-12-01", "desc": "Valor ruim", "cat": "e13", "valor": "abc", "rep": "mes"}}
+    for local in (False, True):
+        if local:
+            c = Ctx(p, local=True)
+            c.ev("""([l,e])=>{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lanc:l,ent:e}))}""",
+                 [[dict(x) for x in ls], [dict(id=k, **v) for k, v in ent.items()]])
+            c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
+        else:
+            c = Ctx(p, seed(lanc=ls, ent=ent))
+        for t in ["painel", "lancamentos", "caixa", "resumo", "padroes", "reserva", "ajustes"]:
+            c.tab(t)
+            assert "NaN" not in c.txt(), f"NaN na aba {t} (local={local})"
+        assert c.ev("S.lanc.map(l=>l.id).sort().join()") == "x1,x2", c.ev("S.lanc")
+        assert c.ev("S.lanc.find(l=>l.id==='x2').valor") == 10.5
+        assert c.ev("S.ent.length") == 0
+        assert c.erros == [], c.erros
+        c.close()
+
+
 # ---------------------------------------------------------------- navegação
 @teste
 def rota_por_hash_ao_abrir(p):
