@@ -355,6 +355,20 @@ function mergeCfg(saved){
   c.fixas=(Array.isArray(c.fixas)?c.fixas:[]).filter(x=>x&&Number(x.valor)>=0&&Number(x.dia)>=1).slice(0,4).map((x,i)=>({id:String(x.id||"f"+(i+1)),nome:String(x.nome||"Entrada "+(i+1)),valor:Number(x.valor),dia:Math.min(31,Math.round(Number(x.dia)))}));
   if(!c.fixas.length)c.fixas=clone(DEFAULT_CFG.fixas);
   if(!TEMAS.some(([k])=>k===c.tema))c.tema="auto";
+  /* Um backup colado ou um documento mal gravado não pode deixar o app em branco: saneia listas e números. */
+  const D=DEFAULT_CFG,TIPOS=["Essencial","Desejo","Futuro"];
+  const lista=(v,pad,f)=>{const a=(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==="object"&&x.id!=null).map(f);return a.length?a:clone(pad)};
+  c.cats=lista(c.cats,D.cats,x=>({id:String(x.id),nome:String(x.nome||"Categoria"),tipo:TIPOS.includes(x.tipo)?x.tipo:"Desejo"}));
+  c.catsEntrada=lista(c.catsEntrada,D.catsEntrada,x=>({id:String(x.id),nome:String(x.nome||"Categoria")}));
+  const fr=(v,p)=>{v=Number(v);return v>=0&&v<=1?v:p};
+  c.limite=fr(c.limite,D.limite);c.aportePct=fr(c.aportePct,D.aportePct);
+  c.metas=c.metas&&typeof c.metas==="object"?c.metas:clone(D.metas);for(const k in D.metas)c.metas[k]=fr(c.metas[k],D.metas[k]);
+  c.reserva=c.reserva&&typeof c.reserva==="object"&&!Array.isArray(c.reserva)?{...clone(D.reserva),...c.reserva}:clone(D.reserva);
+  for(const k of ["guardado","aporte","colchao","pequeno"]){const v=Number(c.reserva[k]);c.reserva[k]=v>=0?r2(v):D.reserva[k]}
+  if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=v>=0?r2(v):null}
+  c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
+  if(typeof c.reserva.inicio!=="string")c.reserva.inicio=D.reserva.inicio;
+  if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
   return c;
 }
 
@@ -1050,7 +1064,7 @@ function saldoChart(f,y,m,H0){
   const t=new Date(),isNow=y===t.getFullYear()&&m===t.getMonth(),td=t.getDate();
   const hoje=isNow?`<line x1="${X(td)}" x2="${X(td)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink)" stroke-width="1.2"/><text x="${Math.min(X(td)+4,W-30)}" y="${H-pd.b-6}" style="fill:var(--ink);font-weight:600">hoje</text>`:"";
   const neg=S0.filter(p=>p.saldo<0).map(p=>`<circle cx="${X(p.d)}" cy="${Yv(p.saldo)}" r="3.5" fill="var(--bad)"/>`).join("");
-  const exm=f.ex.map(x=>{const dd=parseYMD(x.data).d,pt=S0[dd-1],yy=Yv(pt.saldo);return `<path d="M${X(dd)} ${yy-7} l5 7 l-5 7 l-5 -7 z" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(x.desc)}: ${brl(x.valor)}</title></path>`}).join("");
+  const exm=f.ex.map(x=>{const dd=parseYMD(x.data).d,pt=S0[dd-1],yy=Yv(pt.saldo);return `<path d="M${X(dd)} ${yy-7} l5 7 l-5 7 l-5 -7 z" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(x.desc||catEntOf(x.cat)?.nome||"Entrada extra")}: ${brl(x.valor)}</title></path>`}).join("");
   const last=S0[S0.length-1];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Saldo de caixa dia a dia em ${MESES[m]}. Saldo final ${brl(last.saldo)}.">
     ${grid}<line class="zero" x1="${pd.l}" x2="${W-pd.r}" y1="${Yv(0)}" y2="${Yv(0)}"/>
@@ -1437,11 +1451,13 @@ async function importBackup(b){
   if(DB){
     try{
       const keepL=new Set(b.lanc.map(l=>l.id)),keepE=new Set(b.ent.map(e=>e.id));
+      /* grava o backup antes de apagar o que sobra: se a conexão cair no meio, nada se perde */
+      const velhosL=S.lanc.filter(l=>!keepL.has(l.id)),velhosE=S.ent.filter(e=>!keepE.has(e.id));
       await DB.doc("config/main").set(clone(b.cfg));
-      await Promise.all(S.lanc.filter(l=>!keepL.has(l.id)).map(l=>DB.doc("lancamentos/"+l.id).delete()));
-      await Promise.all(S.ent.filter(e=>!keepE.has(e.id)).map(e=>DB.doc("entradas/"+e.id).delete()));
       await Promise.all(b.lanc.map(({id,...body})=>DB.doc("lancamentos/"+id).set(body)));
       await Promise.all(b.ent.map(({id,...body})=>DB.doc("entradas/"+id).set(body)));
+      await Promise.all(velhosL.map(l=>DB.doc("lancamentos/"+l.id).delete()));
+      await Promise.all(velhosE.map(e=>DB.doc("entradas/"+e.id).delete()));
     }catch{toast("Não foi possível restaurar tudo. Tente de novo.");return false}
   }else{S.cfg=b.cfg;S.lanc=b.lanc;S.ent=b.ent;lsWrite()}
   applyTema(b.cfg.tema);return true;
@@ -1621,8 +1637,8 @@ document.addEventListener("change",e=>{
   }
   if(t.dataset.cfg){
     let v=t.value;const kind=t.dataset.kind;
-    if(kind==="money"){v=parseMoney(v);if(!(v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}}
-    else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}}
+    if(kind==="money"){v=parseMoney(v);if(!(v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
+    else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
     else if(kind==="int"){v=Math.round(Number(v));if(!(v>=1&&v<=31)){toast("Informe um dia entre 1 e 31.");doRender();return}}
     else if(kind==="pct"){v=String(v).trim()===""?NaN:Number(v)/100;if(!(v>=0&&v<=1)){toast("Informe uma porcentagem entre 0 e 100.");doRender();return}}
     const path=t.dataset.cfg.split(".");let o=S.cfg;while(path.length>1)o=o[path.shift()];o[path[0]]=v;

@@ -502,6 +502,19 @@ def backup_restaura_no_banco_e_rejeita_lixo(p):
     c.close()
 
 
+@teste
+def configuracao_estragada_nao_quebra_o_app(p):
+    ruins = [dict(CFG, cats=None), dict(CFG, cats=[None, {"id": "mercado", "nome": "Mercado", "tipo": "x"}]),
+             dict(CFG, catsEntrada="x", reserva=None), dict(CFG, metas={"ess": "abc"}, limite="y", reserva={"aporte": -3})]
+    for cfg in ruins:
+        c = Ctx(p, seed(cfg=cfg))
+        for t in ["painel", "lancamentos", "fluxo", "reserva", "ajustes"]: c.tab(t)
+        assert not c.erros, (cfg, c.erros)
+        assert c.ev("S.cfg.cats.every(k=>k&&k.id&&['Essencial','Desejo','Futuro'].includes(k.tipo))")
+        assert c.ev("typeof S.cfg.reserva.aporte==='number'&&S.cfg.reserva.aporte>=0&&S.cfg.metas.ess>=0&&S.cfg.limite>=0")
+        c.close()
+
+
 # ---------------------------------------------------------------- importar lançamentos
 @teste
 def importar_lancamentos_da_planilha(p):
