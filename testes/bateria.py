@@ -860,6 +860,45 @@ def nuvem_senha_visivel_e_criterios(b, url):
 
 
 # ---------------------------------------------------------------- layout
+CONTRASTE_JS = r"""sel=>{
+  const rgb=c=>{const m=c.match(/[\d.]+/g).map(Number);return c.startsWith("color(")?m.slice(0,3).map(v=>v*255):m.slice(0,3)};
+  const L=c=>{const a=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};
+  const fundo=e=>{while(e){const c=getComputedStyle(e).backgroundColor;if(c!=="rgba(0, 0, 0, 0)"&&c!=="transparent")return rgb(c);e=e.parentElement}return[255,255,255]};
+  return [...document.querySelectorAll(sel)].filter(e=>e.innerText.trim()).map(e=>{
+    const a=L(rgb(getComputedStyle(e).color)),b=L(fundo(e));
+    return [e.innerText.trim().slice(0,30),+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)]})}"""
+
+
+@teste
+def contraste_textos_pequenos_nos_dois_temas(p):
+    """Selos (a pagar, caixa ok...) e células do mapa Mês a mês precisam de contraste 4,5:1 (texto pequeno)."""
+    for tema in ("claro", "escuro"):
+        c = Ctx(p)
+        c.ev("t=>{S.cfg.tema=t;applyTema(t)}", tema)
+        ruins = []
+        for t, sel in (("painel", "#view .chip"), ("lancamentos", "#view .pill"), ("resumo", "#view .chip"),
+                       ("padroes", "#view td.num[style*=color-mix]")):
+            c.tab(t)
+            achados = c.ev(CONTRASTE_JS, sel)
+            assert achados, f"nada encontrado para {sel} em {t}"
+            ruins += [(t, *x) for x in achados if x[1] < 4.5]
+        c.close()
+        assert not ruins, f"tema {tema}: contraste abaixo de 4,5: {ruins[:4]}"
+
+
+@teste
+def graficos_sem_texto_cortado(p):
+    """Rótulos dos gráficos (ex.: último mês da projeção da reserva) ficam inteiros dentro do desenho."""
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        for t in ("painel", "caixa", "resumo", "reserva"):
+            c.tab(t)
+            fora = c.ev("""[...document.querySelectorAll('#view svg.chart')].flatMap(s=>{const W=s.viewBox.baseVal.width;
+                return [...s.querySelectorAll('text')].filter(x=>{const b=x.getBBox();return b.x<-0.5||b.x+b.width>W+0.5}).map(x=>x.textContent)})""")
+            assert not fora, f"{t} @ {w}px: rótulo cortado {fora}"
+        c.close()
+
+
 @teste
 def layout_sem_rolagem_horizontal_e_sem_erros(p):
     ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
