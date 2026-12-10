@@ -77,7 +77,7 @@ Responda por número: "1 aprovo, 2 backlog, 3 descarto".
 
 ⏳ Esperando "pode publicar": <PRs ou "nenhum">
 ```
-No máximo ~12 linhas. Sem propostas no dia, tire o bloco 💡.
+No máximo ~12 linhas (este formato substitui o antigo limite de 6 linhas do texto da tarefa agendada). Sem propostas no dia, tire o bloco 💡.
 
 ## Quando o Hiago responder às propostas
 Ele responde na própria conversa do dia, por número (aceite variações: "aprova a 1", "1 ok", "manda a 2 pro backlog", "não quero a 3").
