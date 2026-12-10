@@ -291,6 +291,42 @@ def trocar_de_campo_nao_perde_o_toque(p):
 
 
 @teste
+def reserva_prazo_em_anos_e_meses(p):
+    c = Ctx(p)
+    assert c.ev("[prazo(1),prazo(9),prazo(12),prazo(13),prazo(129)]") == ["1 mês", "9 meses", "1 ano", "1 ano e 1 mês", "10 anos e 9 meses"]
+    c.tab("reserva")
+    t = c.txt()
+    assert "~10 anos e 9 meses" in t and "129 meses" not in t, t
+    c.close()
+
+
+@teste
+def reserva_um_numero_principal_e_numeros_recolhidos(p):
+    c = Ctx(p)
+    c.tab("reserva")
+    assert c.ev("document.querySelectorAll('#view .cards .card').length") == 1
+    t = c.txt()
+    assert "Faltam R$ 500,00 para primeiro colchão · ~2 meses" in t, t
+    assert t.count("6.485,64") == 2, t  # cartão (linha secundária) e marco de 1 mês; antes aparecia também em outro cartão
+    assert not c.pg.is_visible("#r-aporte") and "Aporte de R$ 300,00 por mês a partir de janeiro de 2027" in t, t
+    c.pg.click("[data-act=res-edit]")
+    c.pg.fill("#r-aporte", "500,00"); c.pg.press("#r-aporte", "Tab")
+    c.pg.wait_for_timeout(100)
+    assert c.ev("S.cfg.reserva.aporte") == 500 and c.pg.is_visible("#r-aporte")
+    c.pg.click("[data-act=res-edit]")
+    assert not c.pg.is_visible("#r-aporte") and "Aporte de R$ 500,00 por mês" in c.txt()
+    assert not c.erros, c.erros
+    c.close()
+    # sem gastos essenciais e colchão atingido: não pode dizer "reserva completa"
+    cfg = dict(CFG, reserva=dict(CFG["reserva"], guardado=2000))
+    c = Ctx(p, seed(cfg=cfg, lanc=[]))
+    c.tab("reserva")
+    t = c.txt()
+    assert "Reserva completa" not in t and "Informe o custo essencial" in t, t
+    c.close()
+
+
+@teste
 def dica_pague_se_primeiro_usa_nome(p):
     cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 5000, "dia": 5}]}
     c = Ctx(p, seed(cfg=cfg, lanc=[]))
