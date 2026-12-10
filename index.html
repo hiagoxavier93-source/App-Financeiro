@@ -22,7 +22,7 @@
   --bg:#EDF1F0; --surface:#FFFFFF; --surface-2:#F5F8F7; --ink:#12272B; --ink-2:#4B6166; --line:#D6DFDE;
   --accent:#1D6B73; --accent-ink:#FFFFFF; --accent-soft:#DCEBEC;
   --out:#E4EEF1; --in:#E3F0E6;
-  --good:#2C7A4B; --warn:#A8700F; --bad:#B03A2E; --bad-soft:#F6E1DE; --good-soft:#DDEFE3; --warn-soft:#F6EAD0;
+  --good:#287246; --warn:#8C5D0C; --bad:#B03A2E; --bad-soft:#F6E1DE; --good-soft:#DDEFE3; --warn-soft:#F6EAD0;
   --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
   --shadow:0 1px 2px rgba(18,39,43,.06),0 4px 14px rgba(18,39,43,.05);
@@ -1156,7 +1156,7 @@ function viewPadroes(){
   <section class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
   <section class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
     <div class="tablewrap"><table><thead><tr><th>Categoria</th>${MES3.map(x=>`<th>${x}</th>`).join("")}<th>Total</th><th>Média</th></tr></thead><tbody>
-    ${grid.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*52)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
+    ${grid.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
     </tbody><tfoot><tr><td>Total</td>${colTot.map(v=>`<td class="num">${v?brl(v):"–"}</td>`).join("")}<td class="num">${brl(colTot.reduce((a,b)=>a+b,0))}</td><td class="num">${brl(colTot.reduce((a,b)=>a+b,0)/ms)}</td></tr></tfoot></table></div></section>`;
 }
 
@@ -1178,7 +1178,7 @@ function projChart(R){
   let grid="";for(let v=0;v<=mx+1e-6;v+=st)grid+=`<line class="gl" x1="${pd.l}" x2="${W-pd.r}" y1="${Yv(v)}" y2="${Yv(v)}"/><text x="${pd.l-6}" y="${Yv(v)+4}" text-anchor="end">${shortBRL(v)}</text>`;
   const [iy,im]=(rs.inicio||"2027-01").split("-").map(Number);
   const lab=i=>{const d=new Date(iy,im-1+i,1);return MES3[d.getMonth()]+"/"+String(d.getFullYear()).slice(2)};
-  const xl=[0,8,16,24,35].map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${lab(i)}</text>`).join("");
+  const xl=[0,8,16,24,35].map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${i===35?"end":"middle"}">${lab(i)}</text>`).join("");
   const line=pts.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)} ${Yv(v).toFixed(1)}`).join(" ");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Projeção da reserva em 36 meses com aporte de ${brl(rs.aporte)} por mês, chegando a ${brl(pts[N-1])}.">
     ${grid}<line x1="${pd.l}" x2="${W-pd.r}" y1="${Yv(meta)}" y2="${Yv(meta)}" stroke="var(--good)" stroke-width="1.6" stroke-dasharray="5 4"/>
