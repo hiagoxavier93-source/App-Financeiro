@@ -430,6 +430,32 @@ def lancamento_criar_validar_editar_excluir(p):
 
 
 @teste
+def valor_que_vira_zero_ou_infinito_e_recusado(p):
+    # 0,004 arredonda para 0 e 1e999 vira infinito: antes eram salvos ("Lançamento salvo.") e sumiam da tela
+    c = Ctx(p)
+    for val in ["0,004", "1e999"]:
+        c.pg.click("#fab"); c.pg.fill("#f-valor", val); c.pg.select_option("#f-cat", "mercado"); c.pg.fill("#f-desc", "Z")
+        c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+        assert "maior que zero" in c.txt("#ferr"), f"lançamento {val} deveria ser recusado"
+        c.ev("closeForm()")
+    assert c.ev("Object.values(__store.lancamentos).every(l=>l.desc!=='Z')")
+    c.tab("ajustes"); c.pg.click("[data-act=newent]")
+    c.pg.fill("#e-valor", "1e999"); c.pg.select_option("#e-cat", "ebonus"); c.pg.click("#eform button[type=submit]")
+    assert "maior que zero" in c.txt("#eerr"); c.ev("closeForm()")
+    c.ev("openFixaForm(S.cfg.fixas[0])"); c.pg.fill("#x-valor", "0,001"); c.pg.click("#xform button[type=submit]")
+    assert "maior que zero" in c.txt("#xerr"); c.ev("closeForm()")
+    # campos de dinheiro da Reserva: infinito volta ao valor anterior
+    antes = c.ev("S.cfg.reserva.guardado")
+    c.ev("S.resEdit=true"); c.tab("reserva")
+    c.pg.fill("#r-guard", "1e999"); c.pg.press("#r-guard", "Tab"); c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.reserva.guardado") == antes
+    c.pg.fill("#r-custo", "1e999"); c.pg.press("#r-custo", "Tab"); c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.reserva.custo") != float("inf") and c.ev("Number.isFinite(S.cfg.reserva.custo??0)")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def lancamento_parcelado_fim_de_mes(p):
     c = Ctx(p, seed(lanc=[]))
     c.pg.click("#fab")

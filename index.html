@@ -305,6 +305,9 @@ function parseMoney(s){
   else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
   return Number(s);
 }
+/* Valor digitado num formulário: só vale se for finito e continuar maior que zero depois de arredondar a centavos
+   (0,004 viraria 0 e 1e999 viraria infinito; os dois eram salvos e sumiam da tela). */
+const valorForm=s=>{const n=r2(parseMoney(s));return Number.isFinite(n)&&n>0?n:null};
 const moneyIn=n=>(n??"")===""?"":String(Number(n).toFixed(2)).replace(".",",");
 /* Saneia lançamentos e entradas lidos do banco ou do aparelho: um item mal gravado (sem data, valor como texto)
    não pode virar NaN nem deixar uma tela em branco. Item sem data ou valor válido fica de fora. */
@@ -1388,8 +1391,8 @@ function openEntForm(e){
 }
 document.addEventListener("submit",ev=>{
   if(ev.target.id!=="xform")return;ev.preventDefault();
-  const v=parseMoney($("#x-valor").value),dia=Math.round(Number($("#x-dia").value)),nome=$("#x-nome").value.trim(),err=$("#xerr");
-  if(!(v>0)){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#x-valor").focus();return}
+  const v=valorForm($("#x-valor").value),dia=Math.round(Number($("#x-dia").value)),nome=$("#x-nome").value.trim(),err=$("#xerr");
+  if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#x-valor").focus();return}
   if(!(dia>=1&&dia<=31)){err.textContent="Informe um dia entre 1 e 31.";$("#x-dia").focus();return}
   const item={id:S.xform.id,nome:nome||"Entrada",valor:Math.round(v*100)/100,dia},i=S.cfg.fixas.findIndex(z=>z.id===item.id);
   if(i>=0)S.cfg.fixas[i]=item;else if(S.cfg.fixas.length<4)S.cfg.fixas.push(item);else{err.textContent="Máximo de 4 entradas por mês.";return}
@@ -1397,8 +1400,8 @@ document.addEventListener("submit",ev=>{
 });
 document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="eform")return;ev.preventDefault();
-  const v=parseMoney($("#e-valor").value),data=$("#e-data").value,cat=$("#e-cat").value,rep=$("#e-rep").value,ate=$("#e-ate").value,err=$("#eerr");
-  if(!(v>0)){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#e-valor").focus();return}
+  const v=valorForm($("#e-valor").value),data=$("#e-data").value,cat=$("#e-cat").value,rep=$("#e-rep").value,ate=$("#e-ate").value,err=$("#eerr");
+  if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#e-valor").focus();return}
   if(!data){err.textContent="Escolha a data em que a entrada cai.";return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
   if(rep!=="nao"&&ate&&ate<data){err.textContent="A data final precisa ser depois da data de entrada.";return}
@@ -1410,8 +1413,8 @@ document.addEventListener("submit",async ev=>{
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="lform")return;e.preventDefault();
   const again=!!e.submitter?.dataset.again;
-  const v=parseMoney($("#f-valor").value),data=$("#f-data").value,cat=$("#f-cat").value,err=$("#ferr");
-  if(!(v>0)){err.textContent="Informe um valor maior que zero. Exemplo: 49,90.";$("#f-valor").focus();return}
+  const v=valorForm($("#f-valor").value),data=$("#f-data").value,cat=$("#f-cat").value,err=$("#ferr");
+  if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 49,90.";$("#f-valor").focus();return}
   if(!data){err.textContent="Escolha a data do gasto.";return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
   const rep=$("#f-rep")?.value||"",n=rep?Math.round(Number($("#f-n").value)):1;
@@ -1651,8 +1654,8 @@ document.addEventListener("change",e=>{
   }
   if(t.dataset.cfg){
     let v=t.value;const kind=t.dataset.kind;
-    if(kind==="money"){v=parseMoney(v);if(!(v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
-    else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
+    if(kind==="money"){v=parseMoney(v);if(!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
+    else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
     else if(kind==="int"){v=Math.round(Number(v));if(!(v>=1&&v<=31)){toast("Informe um dia entre 1 e 31.");doRender();return}}
     else if(kind==="pct"){v=String(v).trim()===""?NaN:Number(v)/100;if(!(v>=0&&v<=1)){toast("Informe uma porcentagem entre 0 e 100.");doRender();return}}
     const path=t.dataset.cfg.split(".");let o=S.cfg;while(path.length>1)o=o[path.shift()];o[path[0]]=v;
