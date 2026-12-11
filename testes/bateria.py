@@ -543,6 +543,43 @@ def app_novo_sem_renda_pre_preenchida(p):
 
 # ---------------------------------------------------------------- backup
 @teste
+def primeiro_uso_mostra_tres_passos(p):
+    c = Ctx(p, local=True)
+    t = c.txt()
+    assert "passo 1 de 3" in t.lower() and "Lance o primeiro gasto" in t and "Confira sua reserva" in t, t
+    assert "realizado até hoje" not in t.lower() and "gastos do dia" not in t.lower(), "cartões zerados deveriam sumir no primeiro uso"
+    c.pg.click("[data-act=novo]"); assert c.ev("!!$('#lform')"); c.ev("closeForm()")
+    c.pg.click("#view [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
+    c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
+    t = c.txt()
+    assert "realizado até hoje" in t.lower() and "Lance o primeiro gasto" not in t, t
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def ajustes_categorias_recolhidas(p):
+    c = Ctx(p)
+    c.tab("ajustes")
+    assert c.ev("document.querySelectorAll('[data-cat],[data-ecat]').length") == 0
+    t = c.txt()
+    assert "Essencial · 7" in t and "Moradia" in t and "Bonificação" in t, t
+    c.pg.click("[data-act=cat-edit]")
+    assert c.ev("document.querySelectorAll('input[data-cat]').length") == c.ev("S.cfg.cats.length")
+    c.pg.fill("input[data-cat=moradia]", "Casa"); c.pg.press("input[data-cat=moradia]", "Tab")
+    c.pg.click("[data-act=cat-edit]")
+    assert "Casa" in c.txt() and c.ev("catOf('moradia').nome") == "Casa"
+    c.pg.click("[data-act=ecat-edit]")
+    assert c.ev("document.querySelectorAll('input[data-ecat]').length") == len(c.ev("S.cfg.catsEntrada"))
+    c.pg.click("[data-act=ecat-edit]")
+    # adicionar abre a edição
+    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    assert c.ev("document.activeElement.dataset.cat") and c.ev("S.catEdit")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def backup_copiar_e_restaurar(p):
     ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
     c = Ctx(p, seed(cfg=dict(CFG, tema="escuro"), ent=ent))
