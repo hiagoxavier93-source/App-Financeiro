@@ -981,6 +981,24 @@ def layout_sem_rolagem_horizontal_e_sem_erros(p):
         c.close()
 
 
+@teste
+def botao_mais_nao_cobre_o_fim_da_tela(p):
+    """Rolando até o fim, o botão + (fixo) não pode ficar por cima de texto da tela."""
+    for w in (390, 1000):
+        c = Ctx(p, width=w)
+        for t in ["painel", "lancamentos", "caixa", "resumo", "padroes", "reserva"]:
+            c.tab(t)
+            c.ev("window.scrollTo(0,1e6)")
+            c.pg.wait_for_timeout(50)
+            cobre = c.ev("""(()=>{const f=$('#fab').getBoundingClientRect(),out=[];
+              document.querySelectorAll('#view *').forEach(e=>{if(e.children.length||!e.textContent.trim())return;
+                const r=e.getBoundingClientRect();if(!r.width)return;
+                if(r.right>f.left&&r.left<f.right&&r.bottom>f.top&&r.top<f.bottom)out.push(e.textContent.trim().slice(0,40))});
+              return out})()""")
+            assert not cobre, f"{t} @ {w}px: botão + cobre {cobre}"
+        c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
