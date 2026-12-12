@@ -50,7 +50,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 96px}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:16px;padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))} /* espaço para a barra de abas e o botão + */
 h1,h2,h3{font-family:var(--font-head);margin:0;letter-spacing:-.01em;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -203,7 +203,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
   .form2{grid-template-columns:1fr 1fr}
 }
 @media (min-width:900px){
-  body{padding-block:24px 40px}
+  body{padding-block:24px 96px}
   #shell{grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
   #rail{display:grid;gap:4px;position:sticky;top:24px;align-content:start}
   #rail .brand{font-family:var(--font-head);font-weight:700;font-size:20px;letter-spacing:-.02em;padding:4px 12px 14px}
