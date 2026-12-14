@@ -643,6 +643,29 @@ def importar_lancamentos_da_planilha(p):
     c.close()
 
 
+@teste
+def importar_compras_iguais_no_mesmo_dia(p):
+    # duas compras iguais no mesmo dia (dois cafés) entram as duas; colar de novo não duplica
+    c = Ctx(p, seed(lanc=[]))
+    cafe = "06/12/2026;Café;Restaurantes e delivery;8,50;Pix;Hábito/rotina"
+    txt = "\n".join([cafe, cafe, "06/12/2026;Pão;Mercado;7,50;Pix;Necessidade"])
+    c.tab("ajustes"); c.pg.click("[data-act=impabrir]")
+    c.pg.fill("#i-txt", txt); c.pg.click("#igo")
+    soma = c.txt("#isum")
+    assert "3 lançamentos" in soma and "R$ 24,50" in soma and "já estava" not in soma, soma
+    c.pg.click("#igo"); c.pg.wait_for_timeout(200)
+    assert c.ev("S.lanc.filter(l=>l.desc==='Café').length") == 2
+    # a mesma planilha de novo: nada entra
+    c.pg.click("[data-act=impabrir]"); c.pg.fill("#i-txt", txt); c.pg.click("#igo")
+    assert "Todos os 3 lançamentos já estão no app" in c.txt("#isum"), c.txt("#isum")
+    # com um café a mais na planilha, só o novo entra
+    c.pg.fill("#i-txt", txt + "\n" + cafe); c.pg.click("#igo")
+    soma = c.txt("#isum")
+    assert "1 lançamento" in soma and "R$ 8,50" in soma and "3 já estavam" in soma, soma
+    assert not c.erros, c.erros
+    c.close()
+
+
 # ---------------------------------------------------------------- instalação (PWA)
 @teste
 def instala_e_abre_sem_internet(p):
