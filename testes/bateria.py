@@ -1067,7 +1067,7 @@ def graficos_sem_texto_cortado(p):
 def formulario_campos_lado_a_lado_alinhados(p):
     # 1200 px: Valor e Data ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
     c = Ctx(p, width=1200)
-    c.pg.click("#fab"); c.pg.wait_for_timeout(100)
+    c.pg.click("#rail [data-act=novo]"); c.pg.wait_for_timeout(100)  # no computador o + fica no menu lateral
     v, d = c.ev("['#f-valor','#f-data'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top))")
     assert abs(v - d) <= 1, f"Valor em {v}px e Data em {d}px"
     h = c.ev("document.querySelector('[data-act=dset]').getBoundingClientRect().height")
