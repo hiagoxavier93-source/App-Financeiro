@@ -543,6 +543,56 @@ def app_novo_sem_renda_pre_preenchida(p):
 
 # ---------------------------------------------------------------- backup
 @teste
+def primeiro_uso_mostra_tres_passos(p):
+    for w in (390, 1200):
+        c = Ctx(p, local=True, width=w)
+        t = c.txt()
+        assert "passo 1 de 3" in t.lower() and "Lance seus gastos" in t and "Monte sua reserva" in t, t
+        assert "realizado até hoje" not in t.lower() and "gastos do dia" not in t.lower(), "cartões zerados deveriam sumir no primeiro uso"
+        assert c.ev("document.documentElement.scrollWidth") <= w
+        btn = c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()")
+        # arrastar para o lado: passo 2, depois passo 3; o botão Informar renda não se mexe
+        for i in (1, 2):
+            c.ev("i=>{const tr=$('.passos');tr.scrollTo({left:i*tr.clientWidth})}", i); c.pg.wait_for_timeout(150)
+            assert c.ev("[...document.querySelectorAll('.pontos button')].map(b=>b.getAttribute('aria-current'))") == ["true" if k == i else "false" for k in range(3)]
+            vis = c.ev("(()=>{const tr=$('.passos').getBoundingClientRect();return[...document.querySelectorAll('.passo')].findIndex(s=>Math.abs(s.getBoundingClientRect().left-tr.left)<2)})()")
+            assert vis == i, f"passo visível {vis}, esperado {i}"
+            assert c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()") == btn
+        # tocar no primeiro ponto volta ao passo 1
+        c.pg.click(".pontos button[data-i='0']"); c.pg.wait_for_function("$('.passos').scrollLeft<2", timeout=5000)
+        assert c.ev("$('.passos').scrollLeft") < 2
+        assert c.ev("Math.min(...[...document.querySelectorAll('.pontos button')].map(b=>b.getBoundingClientRect().height))") >= 44
+        c.pg.click(".hero-pe [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
+        c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
+        t = c.txt()
+        assert "realizado até hoje" in t.lower() and "Monte sua reserva" not in t, t
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def ajustes_categorias_recolhidas(p):
+    c = Ctx(p)
+    c.tab("ajustes")
+    assert c.ev("document.querySelectorAll('[data-cat],[data-ecat]').length") == 0
+    t = c.txt()
+    assert "Essencial · 7" in t and "Moradia" in t and "Bonificação" in t, t
+    c.pg.click("[data-act=cat-edit]")
+    assert c.ev("document.querySelectorAll('input[data-cat]').length") == c.ev("S.cfg.cats.length")
+    c.pg.fill("input[data-cat=moradia]", "Casa"); c.pg.press("input[data-cat=moradia]", "Tab")
+    c.pg.click("[data-act=cat-edit]")
+    assert "Casa" in c.txt() and c.ev("catOf('moradia').nome") == "Casa"
+    c.pg.click("[data-act=ecat-edit]")
+    assert c.ev("document.querySelectorAll('input[data-ecat]').length") == len(c.ev("S.cfg.catsEntrada"))
+    c.pg.click("[data-act=ecat-edit]")
+    # adicionar abre a edição
+    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    assert c.ev("document.activeElement.dataset.cat") and c.ev("S.catEdit")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def backup_copiar_e_restaurar(p):
     ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
     c = Ctx(p, seed(cfg=dict(CFG, tema="escuro"), ent=ent))
