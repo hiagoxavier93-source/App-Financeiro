@@ -58,7 +58,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
 - **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
-- **Responsivo:** celular primeiro, barra inferior `#tabbar` (4 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. Botão `#fab` (+) abre novo lançamento.
+- **Responsivo:** celular primeiro, barra inferior `#tabbar` (4 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. No celular, o botão `#fab` (+) abre novo lançamento; no computador ele some e o botão "Novo lançamento" fica no topo da lateral (`data-act="novo"`). As abas usam nomes inteiros (sem abreviação).
 - **Gráficos:** SVG gerado à mão (`saldoChart`, `projChart`), largura via `chartW()`. Há um `ResizeObserver` que re-renderiza Painel, Fluxo e Reserva ao redimensionar.
 
 ## 4. Modelo de dados
