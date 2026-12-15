@@ -135,6 +135,15 @@ button{cursor:pointer}
 .daygroup h3{font-size:12.5px;font-family:var(--font-body);font-weight:600;color:var(--ink-2);letter-spacing:.04em;text-transform:uppercase;padding:6px 0;display:flex;justify-content:space-between;gap:8px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:6px}
 .item:hover{border-color:var(--accent)}
+.secao{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.secao:first-child{margin-top:4px}
+.secao h3{font-family:var(--font-head);font-size:16px;font-weight:600}
+.secao .num{font-weight:700}
+.dayc{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dayc .item{border:0;border-radius:0;margin:0}
+.dayc .item+.item{border-top:1px solid var(--line)}
+.dayc .item:hover{background:var(--surface-2)}
+.dayc .item:focus-visible{outline-offset:-3px}
 .item .t{font-weight:600;overflow-wrap:anywhere}
 .item .s{font-size:12.5px;color:var(--ink-2);grid-column:1}
 .item .v{font-weight:700;grid-row:1/3;grid-column:2;align-self:center;text-align:right}
@@ -180,6 +189,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:4px}
 .field small{display:block;color:var(--ink-2);font-size:12px;margin-top:3px}
 .catgrid{display:grid;gap:8px;margin-top:10px}
+.catres{margin-top:8px;line-height:1.5}.catres b{color:var(--ink-2);margin-right:4px}
 .catrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
 .steps{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:14px}
 
@@ -234,9 +244,18 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
 .hero .big{font-size:34px;margin:2px 0}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
 .hero.tight{background:var(--bad-soft);color:var(--bad)}
+/* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
+.passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
+.passos::-webkit-scrollbar{display:none}
+.passo{flex:0 0 100%;box-sizing:border-box;padding:0 18px;scroll-snap-align:start}
+.hero-pe{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.pontos{display:flex}
+.pontos button{width:26px;height:44px;border:0;background:none;color:inherit;padding:0;display:grid;place-items:center}
+.pontos button::before{content:"";width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.45;transition:width .2s,opacity .2s}
+.pontos button[aria-current="true"]::before{width:18px;opacity:1}
 .qcats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .qcats button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-.dsc{margin-left:auto;display:flex;gap:2px}
+.dsc{margin-left:auto;display:flex;gap:2px;margin-block:-6px} /* botões Hoje/Ontem não aumentam a linha do rótulo: campos lado a lado ficam alinhados */
 .linkbtn{border:0;background:none;color:var(--accent);font-size:12.5px;font-weight:600;padding:6px 6px}
 .field[hidden]{display:none}
 .field textarea{min-height:150px;resize:vertical;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -390,7 +409,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false
+  q:"",catF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false,ecatEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -901,12 +920,22 @@ function viewHome(){
   const enHtml=enDia.length?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}</p>`:"";
   const mini=(n,de,ate,ent,gas,sob)=>`<div class="mini"><p class="eyebrow">${n} · ${de} a ${ate}</p>
     <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd><dt>Gastos</dt><dd class="num">${brl(gas)}</dd><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd></dl></div>`;
+  /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
+  const inicio=r<=0&&!S.lanc.length;
   const pg=podeGastar(f,d),al=alertas(f,y,m,d,td),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
   const heroTip=pg.per===1&&f.temLimite
     ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.sobra1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`Caixa previsto ${pg.ate} (${brl(f.series[f.per[f.pIdx(d)].ate-1].saldo)}) dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pagehead"><div class="hl"><h1>Painel</h1>${gear()}</div><span class="hint">${fullDate(td)}</span></div>
-  ${rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
+  ${inicio?`<section class="hero" aria-label="Primeiros passos">
+    <div class="passos" tabindex="0" aria-label="Deslize para ver os próximos passos">${[
+      ["Informe sua renda","Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia."],
+      ["Lance seus gastos","Toque em + sempre que gastar. Leva segundos, e o Painel mostra quanto ainda dá para gastar."],
+      ["Monte sua reserva",`Comece por um colchão de ${brl(c.reserva.colchao)}, guardando ${brl(c.reserva.aporte)} por mês. Acompanhe na aba Reserva.`]
+    ].map(([t,x],i)=>`<div class="passo" role="group" aria-label="Passo ${i+1} de 3"><p class="eyebrow">Passo ${i+1} de 3</p><p class="big">${t}</p><p class="sub">${x}</p></div>`).join("")}</div>
+    <div class="hero-pe"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button>
+      <div class="pontos" role="group" aria-label="Passos">${[0,1,2].map(i=>`<button type="button" data-act="passo" data-i="${i}" aria-label="Ver passo ${i+1}" aria-current="${i===0}"></button>`).join("")}</div></div>
+  </section>`:rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
     <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
     <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
@@ -915,6 +944,7 @@ function viewHome(){
     ${pg.livre>0?`<p class="big num">${brl(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
       :`<p class="big num">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
   </section>`}
+  ${inicio?"":`
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
   <section aria-label="Realizado e disponível">
     <div class="cards">
@@ -959,7 +989,7 @@ function viewHome(){
       <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
-  </section>`;
+  </section>`}`;
 }
 
 /* ============ RESUMO (antigo painel) ============ */
@@ -1035,14 +1065,23 @@ function filteredLanc(){
 function listHTML(){
   const ls=filteredLanc().sort((a,b)=>b.data.localeCompare(a.data)||(b.valor-a.valor)),td=todayStr();
   if(!ls.length)return `<div class="empty"><strong>${S.q.trim()||S.catF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
-  const groups={};ls.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));
-  return Object.keys(groups).sort().reverse().map(d=>{
-    const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
-    return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}${d>td?' <span class="pill">a pagar</span>':""}</span><span class="num">${brl(sum(g))}</span></h3>
-    ${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
-      <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
-      <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div>`}).join("");
+  /* Dias como no extrato: um cartão por dia; total do dia só quando há 2 ou mais itens. */
+  const dias=(lista,asc)=>{
+    const groups={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));
+    const ks=Object.keys(groups).sort();if(!asc)ks.reverse();
+    return ks.map(d=>{
+      const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
+      return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}</span>${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
+      <div class="dayc">${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
+        <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
+        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
+        <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
+  };
+  /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
+  const fut=ls.filter(l=>l.data>td),pagos=ls.filter(l=>l.data<=td);
+  const secao=(id,titulo,lista,extra)=>`<div class="secao" id="${id}"><h3>${titulo}${extra||""}</h3><span class="num">${brl(sum(lista))}</span></div>`;
+  return (fut.length?secao("sec-apagar","A pagar",fut,` <span class="pill">${fut.length} ${fut.length===1?"conta":"contas"}</span>`)+dias(fut,true):"")
+    +(pagos.length?(fut.length?secao("sec-pagos","Já pagos",pagos):"")+dias(pagos,false):"");
 }
 function viewLanc(){
   const ls=filteredLanc();
@@ -1260,19 +1299,21 @@ function viewAjustes(){
       <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Nenhuma entrada extra</strong></div>`}</div>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="newent">Nova entrada extra</button></div>
-    <h3 style="margin-top:22px;font-size:15px">Categorias de entrada${tip("Renomear não perde cadastros.")}</h3>
-    <div class="catgrid">${c.catsEntrada.map(k=>`<input aria-label="Nome da categoria de entrada" data-ecat="${esc(k.id)}" value="${esc(k.nome)}">`).join("")}</div>
-    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="addecat">Adicionar categoria de entrada</button></div></section>
+    <div class="pagehead" style="margin-top:22px"><h3 style="font-size:15px">Categorias de entrada${tip("Renomear não perde cadastros.")}</h3><button type="button" class="today-btn" data-act="ecat-edit" aria-expanded="${!!S.ecatEdit}">${S.ecatEdit?"Pronto":"Editar"}</button></div>
+    ${S.ecatEdit?`<div class="catgrid">${c.catsEntrada.map(k=>`<input aria-label="Nome da categoria de entrada" data-ecat="${esc(k.id)}" value="${esc(k.nome)}">`).join("")}</div>
+    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="addecat">Adicionar categoria de entrada</button></div>`
+    :`<p class="hint catres">${c.catsEntrada.map(k=>esc(k.nome)).join(" · ")}</p>`}</section>
   <section class="panel"><h2>Metas da renda${tip("As três devem somar 100%.")} ${okSoma?`<span class="chip good">Soma 100%</span>`:`<span class="chip bad">Soma ${pct(soma)}</span>`}</h2>
     <div class="form2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="m1">Essencial (%)</label><input id="m1" type="number" min="0" max="100" data-cfg="metas.ess" data-kind="pct" value="${Math.round(c.metas.ess*100)}"></div>
       <div class="field"><label for="m2">Desejo (%)</label><input id="m2" type="number" min="0" max="100" data-cfg="metas.des" data-kind="pct" value="${Math.round(c.metas.des*100)}"></div>
       <div class="field"><label for="m3">Futuro (%)</label><input id="m3" type="number" min="0" max="100" data-cfg="metas.fut" data-kind="pct" value="${Math.round(c.metas.fut*100)}"></div>
     </div></section>
-  <section class="panel"><h2>Categorias${tip("Renomear não perde lançamentos. Essencial, Desejo e Futuro definem em qual grupo a categoria entra.")}</h2>
-    <div class="catgrid">${c.cats.map(k=>`<div class="catrow"><input aria-label="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}">
+  <section class="panel" aria-label="Categorias"><div class="pagehead"><h2>Categorias${tip("Renomear não perde lançamentos. Essencial, Desejo e Futuro definem em qual grupo a categoria entra.")}</h2><button type="button" class="today-btn" data-act="cat-edit" aria-expanded="${!!S.catEdit}">${S.catEdit?"Pronto":"Editar"}</button></div>
+    ${S.catEdit?`<div class="catgrid">${c.cats.map(k=>`<div class="catrow"><input aria-label="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}">
       <select aria-label="Tipo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${["Essencial","Desejo","Futuro"].map(t=>`<option ${k.tipo===t?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>
-    <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></div></section>
+    <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></div>`
+    :["Essencial","Desejo","Futuro"].map(t=>{const ks=c.cats.filter(k=>k.tipo===t);return ks.length?`<p class="hint catres"><b>${t} · ${ks.length}</b> ${ks.map(k=>esc(k.nome)).join(" · ")}</p>`:""}).join("")}</section>
   <section class="panel"><h2>Importar lançamentos${tip("Copie as linhas de uma planilha (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo, nesta ordem) e cole aqui. Os lançamentos são somados aos que já existem; os repetidos (mesma data, descrição e valor) são ignorados.")}</h2>
     <p class="hint" style="margin-top:6px">Traga os gastos de uma planilha sem digitar um por um.</p>
     <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="impabrir">Colar da planilha</button></div></section>
@@ -1538,7 +1579,9 @@ function parseImport(txt){
   const cats={};S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
   const achar=(lista,v,pad)=>{const n=semAcento(v);return n?lista.find(x=>semAcento(x)===n)||null:pad};
   const chave=l=>l.data+"|"+semAcento(l.desc)+"|"+l.valor.toFixed(2);
-  const existe=new Set(S.lanc.map(chave)),itens=[],erros=[];let dup=0;
+  /* Conta quantas vezes cada lançamento já existe no app: colar a mesma planilha de novo não duplica,
+     mas duas compras iguais no mesmo dia (dois cafés de R$ 8,50) entram as duas. */
+  const existe=new Map(),itens=[],erros=[];let dup=0;S.lanc.forEach(l=>{const k=chave(l);existe.set(k,(existe.get(k)||0)+1)});
   String(txt).split(/\r?\n/).forEach((linha,i)=>{
     if(!linha.trim())return;
     const c=(linha.includes("\t")?linha.split("\t"):linha.split(";")).map(x=>x.trim());
@@ -1548,8 +1591,8 @@ function parseImport(txt){
     const falta=[!data&&"data",!(valor>0)&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
     if(falta.length){erros.push(`Linha ${n}${desc?" ("+desc+")":""}: ${falta.join(", ")}`);return}
     const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l);
-    if(existe.has(k)){dup++;return}
-    existe.add(k);itens.push(l);
+    if(existe.get(k)>0){existe.set(k,existe.get(k)-1);dup++;return}
+    itens.push(l);
   });
   return{itens,erros,dup};
 }
@@ -1599,6 +1642,9 @@ document.addEventListener("click",async e=>{
   if(a==="novo")return openForm();
   if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
+  if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
+  if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
+  if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
   if(a==="prev"||a==="next"){
@@ -1625,17 +1671,21 @@ document.addEventListener("click",async e=>{
     const id=S.eform.id,old=S.ent.find(x=>x.id===id);closeForm();if(await removeEnt(id))toast("Entrada excluída.",old?()=>saveEnt({...old}):null);render();return;
   }
   if(a==="addecat"){
-    const id="e"+uid().slice(1);S.cfg.catsEntrada.push({id,nome:"Nova categoria de entrada"});persistCfg();doRender();
+    S.ecatEdit=true;const id="e"+uid().slice(1);S.cfg.catsEntrada.push({id,nome:"Nova categoria de entrada"});persistCfg();doRender();
     setTimeout(()=>document.querySelector(`[data-ecat="${id}"]`)?.select(),30);return;
   }
   if(a==="del"){
     const id=S.form.id,old=S.lanc.find(x=>x.id===id);closeForm();if(await removeLanc(id))toast("Lançamento excluído.",old?()=>saveLanc({...old}):null);render();return;
   }
   if(a==="addcat"){
-    const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();
+    S.catEdit=true;const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();
     setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),30);
   }
 });
+/* passos do primeiro uso: o ponto acompanha o passo visível */
+document.addEventListener("scroll",e=>{const tr=e.target;if(!tr.classList?.contains("passos"))return;
+  const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));
+  document.querySelectorAll(".pontos button").forEach((b,k)=>b.setAttribute("aria-current",String(k===i)))},true);
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){S.q=e.target.value;refreshList()}
   if(e.target.id==="nv-senha")critSenha(false);
