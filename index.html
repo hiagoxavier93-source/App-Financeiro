@@ -1559,7 +1559,9 @@ function parseImport(txt){
   const cats={};S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
   const achar=(lista,v,pad)=>{const n=semAcento(v);return n?lista.find(x=>semAcento(x)===n)||null:pad};
   const chave=l=>l.data+"|"+semAcento(l.desc)+"|"+l.valor.toFixed(2);
-  const existe=new Set(S.lanc.map(chave)),itens=[],erros=[];let dup=0;
+  /* Conta quantas vezes cada lançamento já existe no app: colar a mesma planilha de novo não duplica,
+     mas duas compras iguais no mesmo dia (dois cafés de R$ 8,50) entram as duas. */
+  const existe=new Map(),itens=[],erros=[];let dup=0;S.lanc.forEach(l=>{const k=chave(l);existe.set(k,(existe.get(k)||0)+1)});
   String(txt).split(/\r?\n/).forEach((linha,i)=>{
     if(!linha.trim())return;
     const c=(linha.includes("\t")?linha.split("\t"):linha.split(";")).map(x=>x.trim());
@@ -1569,8 +1571,8 @@ function parseImport(txt){
     const falta=[!data&&"data",!(valor>0)&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
     if(falta.length){erros.push(`Linha ${n}${desc?" ("+desc+")":""}: ${falta.join(", ")}`);return}
     const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l);
-    if(existe.has(k)){dup++;return}
-    existe.add(k);itens.push(l);
+    if(existe.get(k)>0){existe.set(k,existe.get(k)-1);dup++;return}
+    itens.push(l);
   });
   return{itens,erros,dup};
 }

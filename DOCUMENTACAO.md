@@ -177,7 +177,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 ### Importar lançamentos (`parseImport`, `openImportForm`, Ajustes)
 - Cola linhas de planilha: separadas por tabulação (copiadas do Excel/Google Planilhas) ou por `;`. Colunas na ordem **Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo** (forma e motivo opcionais: Pix e Necessidade). Uma linha de cabeçalho começando com "Data" é ignorada.
 - Data `DD/MM/AAAA`, `DD/MM/AA` ou `AAAA-MM-DD` (datas impossíveis são rejeitadas). Valor via `parseMoney` (aceita `R$ 1.400,50`). Categoria, forma e motivo comparados sem acento e sem diferença de maiúsculas, pelo nome (ou id) das categorias de **Ajustes**.
-- **Soma** aos lançamentos existentes (não substitui, ao contrário do backup). Repetidos (mesma data, descrição e valor, já no app ou na própria colagem) são ignorados, então colar de novo não duplica. Linhas inválidas são listadas e puladas.
+- **Soma** aos lançamentos existentes (não substitui, ao contrário do backup). Repetidos (mesma data, descrição e valor) já no app são ignorados, contando quantos existem: colar de novo não duplica, mas linhas iguais na própria colagem (dois cafés iguais no mesmo dia) entram todas, menos as que já estão no app. Linhas inválidas são listadas e puladas.
 - Dois passos: "Conferir" mostra quantidade, total e meses; "Adicionar N lançamentos" grava (`saveLanc`, com `por`), e o aviso tem "Desfazer" para remover só os importados.
 
 ### Backup (`backupJSON`, `parseBackup`, `importBackup`)
