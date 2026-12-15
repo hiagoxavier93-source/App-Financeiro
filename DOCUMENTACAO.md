@@ -170,7 +170,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 
 - **Balões "i"** (`tip(texto)`): todo texto explicativo longo fica num balão clicável; um único `#pop` flutuante, preso à tela, fecha com clique fora, `Esc`, rolagem ou redimensionamento.
 - **Desfazer:** excluir lançamento, entrada extra ou entrada do mês executa na hora e mostra "Desfazer" por 7 s (`toast(msg, fn)`).
-- **Lançamento rápido:** sugestões de descrição (`datalist` com as 40 mais usadas), preenchimento automático ao escolher uma descrição conhecida (categoria, forma, motivo e valor), atalhos das 5 categorias mais usadas, botões Hoje/Ontem, lembra a última forma e o último motivo, "Salvar e lançar outro".
+- **Lançamento rápido:** sugestões de descrição (`datalist` com as 40 mais usadas), preenchimento automático ao escolher uma descrição conhecida (categoria, forma, motivo e valor), atalhos das 5 categorias mais usadas, botões Hoje/Ontem, lembra a última forma e o último motivo, "Salvar e lançar outro". O valor fica em destaque no topo; forma, repetição e motivo ficam recolhidos em uma linha-resumo ("Pix · Necessidade · Não repetir") com "Alterar". Depois de salvar, o aviso mostra o novo "pode gastar por dia" de hoje (`efeitoHoje`), quando o lançamento cai no mês atual.
 - **Minimalismo:** textos longos foram movidos para balões; informação repetida entre telas foi removida.
 - **Acessibilidade:** botões reais, `aria-label`, `aria-pressed`, `aria-current`, `role="alert"` nos erros, estados nunca só por cor (ponto + texto nos chips).
 

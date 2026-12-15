@@ -489,11 +489,60 @@ def lancamento_parcelado_fim_de_mes(p):
     c = Ctx(p, seed(lanc=[]))
     c.pg.click("#fab")
     c.pg.fill("#f-valor", "100"); c.pg.fill("#f-data", "2027-01-31"); c.pg.fill("#f-desc", "TV")
-    c.pg.select_option("#f-cat", "compras"); c.pg.select_option("#f-rep", "parc"); c.pg.fill("#f-n", "3")
+    c.pg.select_option("#f-cat", "compras"); c.pg.click("[data-act=fmais]")
+    c.pg.select_option("#f-rep", "parc"); c.pg.fill("#f-n", "3"); c.pg.dispatch_event("#f-n", "change")
+    assert "Parcelado em 3x" in c.txt("#f-resumo"), c.txt("#f-resumo")
     c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
     ls = sorted((l["data"], l["desc"]) for l in c.ev("Object.values(__store.lancamentos)"))
     assert ls == [("2027-01-31", "TV (1/3)"), ("2027-02-28", "TV (2/3)"), ("2027-03-31", "TV (3/3)")], ls
     assert c.ev("S.ym") == {"y": 2027, "m": 0}
+    # parcelas só em 2027: o aviso não fala do "pode gastar" de hoje (dezembro/2026)
+    assert c.txt("#toast").startswith("3 lançamentos criados.") and "gastar" not in c.txt("#toast"), c.txt("#toast")
+    c.close()
+
+
+@teste
+def formulario_valor_em_destaque_e_opcoes_recolhidas(p):
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        c.pg.click("#fab" if w < 900 else "#rail [data-act=novo]"); c.pg.wait_for_timeout(100)
+        # valor grande no topo
+        fs = c.ev("parseFloat(getComputedStyle(document.querySelector('#f-valor')).fontSize)")
+        assert fs >= 32, f"{w}px: valor com fonte {fs}px"
+        assert c.ev("document.querySelector('#lform input,#lform select').id") == "f-valor"
+        # forma, repetir e motivo recolhidos em uma linha com Alterar
+        assert not c.pg.is_visible("#f-forma") and not c.pg.is_visible("#f-mot") and not c.pg.is_visible("#f-rep")
+        assert c.txt("#f-resumo") == "Pix · Necessidade · Não repetir", c.txt("#f-resumo")
+        alto = c.ev("document.querySelector('[data-act=fmais]').getBoundingClientRect().height")
+        assert alto >= 44, f"botão Alterar com {alto}px"
+        # no celular o formulário cabe sem rolar
+        assert c.ev("(()=>{const f=document.querySelector('#lform');return f.scrollHeight<=f.clientHeight+1})()"), f"{w}px: formulário rola"
+        c.pg.click("[data-act=fmais]")
+        assert c.pg.is_visible("#f-forma") and c.ev("document.querySelector('[data-act=fmais]').getAttribute('aria-expanded')") == "true"
+        c.pg.select_option("#f-forma", "Crédito")
+        assert c.txt("#f-resumo").startswith("Crédito · "), c.txt("#f-resumo")
+        c.close()
+    # editar: sem repetição no resumo
+    c = Ctx(p)
+    c.ev("openForm(S.lanc[0])"); c.pg.wait_for_timeout(50)
+    assert "repetir" not in c.txt("#f-resumo").lower(), c.txt("#f-resumo")
+    c.close()
+
+
+@teste
+def aviso_depois_de_salvar_mostra_o_efeito(p):
+    # sem gastos e renda de 5.000: o aviso traz o novo "pode gastar por dia", igual ao do Painel
+    c = Ctx(p, seed(lanc=[]))
+    c.pg.click("#fab")
+    c.pg.fill("#f-valor", "100"); c.pg.select_option("#f-cat", "compras")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
+    t = c.txt("#toast"); hero = c.txt(".hero .big")
+    assert t.startswith("Lançamento salvo. Agora pode gastar ") and t.endswith(" por dia."), t
+    assert hero in t, (hero, t)
+    # sem folga: o aviso diz até quando
+    c.ev("openForm()"); c.pg.fill("#f-valor", "99999"); c.pg.select_option("#f-cat", "compras")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
+    assert "Sem folga até" in c.txt("#toast"), c.txt("#toast")
     c.close()
 
 
@@ -1065,11 +1114,11 @@ def graficos_sem_texto_cortado(p):
 
 @teste
 def formulario_campos_lado_a_lado_alinhados(p):
-    # 1200 px: Valor e Data ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
+    # 1200 px: Data e Descrição ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
     c = Ctx(p, width=1200)
     c.pg.click("#rail [data-act=novo]"); c.pg.wait_for_timeout(100)  # no computador o + fica no menu lateral
-    v, d = c.ev("['#f-valor','#f-data'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top))")
-    assert abs(v - d) <= 1, f"Valor em {v}px e Data em {d}px"
+    d, v = c.ev("['#f-data','#f-desc'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top))")
+    assert abs(v - d) <= 1, f"Data em {d}px e Descrição em {v}px"
     h = c.ev("document.querySelector('[data-act=dset]').getBoundingClientRect().height")
     assert h >= 30, f"botão Hoje ficou pequeno: {h}px"
     c.close()
