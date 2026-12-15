@@ -235,7 +235,14 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero.tight{background:var(--bad-soft);color:var(--bad)}
 .qcats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .qcats button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-.dsc{margin-left:auto;display:flex;gap:2px}
+.dsc{margin-left:auto;display:flex;gap:2px;margin-block:-6px} /* botões Hoje/Ontem não aumentam a linha do rótulo: campos lado a lado ficam alinhados */
+/* formulário de lançamento: valor em destaque e opções recolhidas */
+.vbig{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid var(--line);padding:2px 2px 6px}.vbig:focus-within{border-color:var(--accent)}
+.vbig span{font-family:var(--font-head);font-weight:600;font-size:22px;color:var(--ink-2)}
+.field .vbig input{border:0;background:none;padding:0;min-height:0;border-radius:0;font-family:var(--font-head);font-weight:700;font-size:38px;line-height:1.15;letter-spacing:-.02em;outline:none}
+#f-mais[hidden]{display:none}
+.fmais{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);text-align:left;cursor:pointer}
+.fmais .t{flex:1;color:var(--ink-2);font-size:14px}.fmais .a{color:var(--accent);font-weight:600;font-size:13.5px}
 .linkbtn{border:0;background:none;color:var(--accent);font-size:12.5px;font-weight:600;padding:6px 6px}
 .field[hidden]{display:none}
 .field textarea{min-height:150px;resize:vertical;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -1320,6 +1327,17 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.a
 let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
 
 /* ============ formulário de lançamento ============ */
+/* Linha-resumo das opções recolhidas do formulário de lançamento (forma · motivo · repetição). */
+function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?`Todo mês, ${n}x`:rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
+function syncResumo(){const r=$("#f-resumo");if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)}
+/* Depois de salvar: efeito no "pode gastar por dia" de hoje, se o lançamento cai no mês atual. */
+function efeitoHoje(datas){
+  const td=todayStr(),{y,m,d}=parseYMD(td);
+  if(rendaMes(y,m)<=0||!datas.some(x=>x&&x.startsWith(td.slice(0,7))))return"";
+  const pg=podeGastar(flowInfo(y,m),d);
+  return pg.livre>0?` Agora pode gastar ${brl(pg.livre/pg.dias)} por dia.`:` Sem folga ${pg.ate}.`;
+}
+function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));b.querySelector(".a").textContent=abrir?"Recolher":"Alterar";if(abrir)$("#f-forma").focus()}
 function openForm(l,pre){
   const novo=!l;
   l=l||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",forma:S.lastForma||"Pix",motivo:S.lastMot||"Necessidade",...(pre||{})};
@@ -1333,15 +1351,18 @@ function openForm(l,pre){
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
     <h2 id="ft">${novo?"Novo lançamento":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
     <div class="form2">
-      <div class="field"><label for="f-valor">Valor (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div>
+      <div class="field" style="grid-column:1/-1"><label for="f-valor">Valor</label><div class="vbig"><span aria-hidden="true">R$</span><input id="f-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div></div>
       <div class="field"><div class="lab"><label for="f-data">Data</label><span class="dsc"><button type="button" class="linkbtn" data-act="dset" data-v="hoje">Hoje</button><button type="button" class="linkbtn" data-act="dset" data-v="ontem">Ontem</button></span></div><input id="f-data" type="date" value="${esc(l.data)}" required></div>
-      <div class="field" style="grid-column:1/-1"><label for="f-desc">Descrição</label><input id="f-desc" list="dl-desc" autocomplete="off" placeholder="Ex.: Mercado da semana" value="${esc(l.desc)}"><datalist id="dl-desc">${topDescs.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist></div>
-      <div class="field"><label for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select>
+      <div class="field"><label for="f-desc">Descrição</label><input id="f-desc" list="dl-desc" autocomplete="off" placeholder="Ex.: Mercado da semana" value="${esc(l.desc)}"><datalist id="dl-desc">${topDescs.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist></div>
+      <div class="field" style="grid-column:1/-1"><label for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select>
         ${topCats.length?`<div class="qcats" aria-label="Categorias mais usadas">${topCats.map(id=>`<button type="button" class="today-btn" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${esc(catOf(id).nome)}</button>`).join("")}</div>`:""}</div>
+      <div class="field" style="grid-column:1/-1"><button type="button" class="fmais" data-act="fmais" aria-expanded="false" aria-controls="f-mais"><span class="t" id="f-resumo">${esc(resumoForm(l.forma,l.motivo,novo?"":null))}</span><span class="a">Alterar</span></button></div>
+      <div class="form2" id="f-mais" hidden style="grid-column:1/-1;margin-top:0">
       <div class="field"><label for="f-forma">Forma de pagamento</label><select id="f-forma">${opt(FORMAS,l.forma)}</select></div>
       ${novo?`<div class="field">${lab("f-rep","Repetir","Cria um lançamento por mês, no mesmo dia e com o mesmo valor. Parcelado acrescenta (1/10) na descrição. Depois de criados, cada um pode ser editado ou excluído separadamente.")}<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select></div>
       <div class="field" id="f-nwrap" hidden><label for="f-n">Quantas vezes</label><input id="f-n" type="number" min="2" max="60" value="12" inputmode="numeric"></div>`:""}
       <div class="field" style="grid-column:1/-1">${lab("f-mot","Motivo do gasto","O motivo é o que mais ajuda a enxergar padrões de consumo: hábito, impulso, pressão social.")}<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select></div>
+      </div>
     </div>
     <p class="hint" id="ferr" style="color:var(--bad);margin-top:10px" role="alert"></p>
     <div class="actions"><button type="submit" class="btn">Salvar</button>${novo?`<button type="submit" class="btn ghost" data-again="1">Salvar e lançar outro</button>`:""}<button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
@@ -1418,10 +1439,10 @@ document.addEventListener("submit",async e=>{
   if(!data){err.textContent="Escolha a data do gasto.";return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
   const rep=$("#f-rep")?.value||"",n=rep?Math.round(Number($("#f-n").value)):1;
-  if(rep&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 vezes.";$("#f-n").focus();return}
+  if(rep&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 vezes.";abrirMais(true);$("#f-n").focus();return}
   const desc=$("#f-desc").value.trim()||catOf(cat).nome,valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
   S.lastForma=forma;S.lastMot=motivo;
-  const baseId=S.form.id;
+  const baseId=S.form.id,dataAntes=S.lanc.some(x=>x.id===baseId)?S.form.data:null; /* editar: o mês antigo também muda */
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
   let ok=true;
   for(let k=0;k<n&&ok;k++){
@@ -1429,13 +1450,14 @@ document.addEventListener("submit",async e=>{
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
-  toast(n>1?`${n} lançamentos criados.`:"Lançamento salvo.");
+  toast((n>1?`${n} lançamentos criados.`:"Lançamento salvo.")+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
   if(again){render();openForm(null,{data,forma,motivo});return}
   closeForm();render();
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="f-rep"){const w=$("#f-nwrap");w.hidden=!t.value;if(t.value&&$("#f-n"))$("#f-n").value=t.value==="parc"?"10":"12";return}
+  if(t.id==="f-rep"){const w=$("#f-nwrap");w.hidden=!t.value;if(t.value&&$("#f-n"))$("#f-n").value=t.value==="parc"?"10":"12";syncResumo();return}
+  if(["f-forma","f-mot","f-n"].includes(t.id)){syncResumo();return}
   if(t.id==="f-desc"&&S.form&&!S.lanc.some(x=>x.id===S.form.id)){
     const k=t.value.trim().toLowerCase();if(!k||$("#f-cat").value)return;
     const prev=S.lanc.filter(x=>(x.desc||"").trim().toLowerCase()===k).sort((a,b)=>b.data.localeCompare(a.data))[0];
@@ -1443,6 +1465,7 @@ document.addEventListener("change",e=>{
     $("#f-cat").value=prev.cat;$("#f-forma").value=prev.forma||$("#f-forma").value;$("#f-mot").value=prev.motivo||$("#f-mot").value;
     if(!$("#f-valor").value)$("#f-valor").value=moneyIn(prev.valor);
     document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cat===prev.cat)));
+    syncResumo();
   }
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
@@ -1597,6 +1620,7 @@ document.addEventListener("click",async e=>{
   if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
+  if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
   if(a==="prev"||a==="next"){
     const d=a==="next"?1:-1;
