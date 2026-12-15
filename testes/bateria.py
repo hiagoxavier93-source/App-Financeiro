@@ -1012,11 +1012,11 @@ def graficos_sem_texto_cortado(p):
 
 @teste
 def formulario_campos_lado_a_lado_alinhados(p):
-    # 1200 px: Valor e Data ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
+    # 1200 px: Data e Descrição ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
     c = Ctx(p, width=1200)
     c.pg.click("#fab"); c.pg.wait_for_timeout(100)
-    v, d = c.ev("['#f-valor','#f-data'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top))")
-    assert abs(v - d) <= 1, f"Valor em {v}px e Data em {d}px"
+    d, v = c.ev("['#f-data','#f-desc'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top))")
+    assert abs(v - d) <= 1, f"Data em {d}px e Descrição em {v}px"
     h = c.ev("document.querySelector('[data-act=dset]').getBoundingClientRect().height")
     assert h >= 30, f"botão Hoje ficou pequeno: {h}px"
     c.close()
