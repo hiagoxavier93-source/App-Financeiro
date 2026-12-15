@@ -544,17 +544,30 @@ def app_novo_sem_renda_pre_preenchida(p):
 # ---------------------------------------------------------------- backup
 @teste
 def primeiro_uso_mostra_tres_passos(p):
-    c = Ctx(p, local=True)
-    t = c.txt()
-    assert "passo 1 de 3" in t.lower() and "Lance o primeiro gasto" in t and "Confira sua reserva" in t, t
-    assert "realizado até hoje" not in t.lower() and "gastos do dia" not in t.lower(), "cartões zerados deveriam sumir no primeiro uso"
-    c.pg.click("[data-act=novo]"); assert c.ev("!!$('#lform')"); c.ev("closeForm()")
-    c.pg.click("#view [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
-    c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
-    t = c.txt()
-    assert "realizado até hoje" in t.lower() and "Lance o primeiro gasto" not in t, t
-    assert not c.erros, c.erros
-    c.close()
+    for w in (390, 1200):
+        c = Ctx(p, local=True, width=w)
+        t = c.txt()
+        assert "passo 1 de 3" in t.lower() and "Lance seus gastos" in t and "Monte sua reserva" in t, t
+        assert "realizado até hoje" not in t.lower() and "gastos do dia" not in t.lower(), "cartões zerados deveriam sumir no primeiro uso"
+        assert c.ev("document.documentElement.scrollWidth") <= w
+        btn = c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()")
+        # arrastar para o lado: passo 2, depois passo 3; o botão Informar renda não se mexe
+        for i in (1, 2):
+            c.ev("i=>{const tr=$('.passos');tr.scrollTo({left:i*tr.clientWidth})}", i); c.pg.wait_for_timeout(150)
+            assert c.ev("[...document.querySelectorAll('.pontos button')].map(b=>b.getAttribute('aria-current'))") == ["true" if k == i else "false" for k in range(3)]
+            vis = c.ev("(()=>{const tr=$('.passos').getBoundingClientRect();return[...document.querySelectorAll('.passo')].findIndex(s=>Math.abs(s.getBoundingClientRect().left-tr.left)<2)})()")
+            assert vis == i, f"passo visível {vis}, esperado {i}"
+            assert c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()") == btn
+        # tocar no primeiro ponto volta ao passo 1
+        c.pg.click(".pontos button[data-i='0']"); c.pg.wait_for_function("$('.passos').scrollLeft<2", timeout=5000)
+        assert c.ev("$('.passos').scrollLeft") < 2
+        assert c.ev("Math.min(...[...document.querySelectorAll('.pontos button')].map(b=>b.getBoundingClientRect().height))") >= 44
+        c.pg.click(".hero-pe [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
+        c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
+        t = c.txt()
+        assert "realizado até hoje" in t.lower() and "Monte sua reserva" not in t, t
+        assert not c.erros, c.erros
+        c.close()
 
 
 @teste

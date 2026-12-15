@@ -234,6 +234,15 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
 .hero .big{font-size:34px;margin:2px 0}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
 .hero.tight{background:var(--bad-soft);color:var(--bad)}
+/* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
+.passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
+.passos::-webkit-scrollbar{display:none}
+.passo{flex:0 0 100%;box-sizing:border-box;padding:0 18px;scroll-snap-align:start}
+.hero-pe{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.pontos{display:flex}
+.pontos button{width:26px;height:44px;border:0;background:none;color:inherit;padding:0;display:grid;place-items:center}
+.pontos button::before{content:"";width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.45;transition:width .2s,opacity .2s}
+.pontos button[aria-current="true"]::before{width:18px;opacity:1}
 .qcats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .qcats button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .dsc{margin-left:auto;display:flex;gap:2px}
@@ -907,8 +916,16 @@ function viewHome(){
     ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.sobra1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`Caixa previsto ${pg.ate} (${brl(f.series[f.per[f.pIdx(d)].ate-1].saldo)}) dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pagehead"><div class="hl"><h1>Painel</h1>${gear()}</div><span class="hint">${fullDate(td)}</span></div>
-  ${rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
-    <p class="eyebrow">${inicio?"Passo 1 de 3":"Primeiro passo"}</p><p class="big">Informe sua renda</p>
+  ${inicio?`<section class="hero" aria-label="Primeiros passos">
+    <div class="passos" tabindex="0" aria-label="Deslize para ver os próximos passos">${[
+      ["Informe sua renda","Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia."],
+      ["Lance seus gastos","Toque em + sempre que gastar. Leva segundos, e o Painel mostra quanto ainda dá para gastar."],
+      ["Monte sua reserva",`Comece por um colchão de ${brl(c.reserva.colchao)}, guardando ${brl(c.reserva.aporte)} por mês. Acompanhe na aba Reserva.`]
+    ].map(([t,x],i)=>`<div class="passo" role="group" aria-label="Passo ${i+1} de 3"><p class="eyebrow">Passo ${i+1} de 3</p><p class="big">${t}</p><p class="sub">${x}</p></div>`).join("")}</div>
+    <div class="hero-pe"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button>
+      <div class="pontos" role="group" aria-label="Passos">${[0,1,2].map(i=>`<button type="button" data-act="passo" data-i="${i}" aria-label="Ver passo ${i+1}" aria-current="${i===0}"></button>`).join("")}</div></div>
+  </section>`:rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
+    <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
     <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
   </section>`:`<section class="hero ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
@@ -916,11 +933,7 @@ function viewHome(){
     ${pg.livre>0?`<p class="big num">${brl(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
       :`<p class="big num">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
   </section>`}
-  ${inicio?`<section class="panel" aria-label="Próximos passos"><h2>Depois</h2>
-    <div class="list" style="margin-top:10px">
-      <button type="button" class="item" data-act="novo"><span class="t">2. Lance o primeiro gasto</span><span class="s">Toque em + sempre que gastar. Leva segundos.</span><span class="v" aria-hidden="true">›</span></button>
-      <button type="button" class="item" data-act="tab" data-tab="reserva"><span class="t">3. Confira sua reserva</span><span class="s">Primeiro colchão de ${brl(c.reserva.colchao)}, guardando ${brl(c.reserva.aporte)} por mês</span><span class="v" aria-hidden="true">›</span></button>
-    </div></section>`:`
+  ${inicio?"":`
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
   <section aria-label="Realizado e disponível">
     <div class="cards">
@@ -1606,7 +1619,7 @@ document.addEventListener("click",async e=>{
   if(a==="impabrir")return openImportForm();
   if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
-  if(a==="novo")return openForm();
+  if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
   if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
@@ -1646,6 +1659,10 @@ document.addEventListener("click",async e=>{
     setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),30);
   }
 });
+/* passos do primeiro uso: o ponto acompanha o passo visível */
+document.addEventListener("scroll",e=>{const tr=e.target;if(!tr.classList?.contains("passos"))return;
+  const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));
+  document.querySelectorAll(".pontos button").forEach((b,k)=>b.setAttribute("aria-current",String(k===i)))},true);
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){S.q=e.target.value;refreshList()}
   if(e.target.id==="nv-senha")critSenha(false);
