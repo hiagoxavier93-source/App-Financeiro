@@ -58,7 +58,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
 - **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
-- **Responsivo:** celular primeiro, barra inferior `#tabbar` (4 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. Botão `#fab` (+) abre novo lançamento.
+- **Responsivo:** celular primeiro, barra inferior `#tabbar` (4 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. No celular, o botão `#fab` (+) abre novo lançamento; no computador ele some e o botão "Novo lançamento" fica no topo da lateral (`data-act="novo"`). As abas usam nomes inteiros (sem abreviação).
 - **Gráficos:** SVG gerado à mão (`saldoChart`, `projChart`), largura via `chartW()`. Há um `ResizeObserver` que re-renderiza Painel, Fluxo e Reserva ao redimensionar.
 
 ## 4. Modelo de dados
@@ -156,13 +156,13 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 
 | Tela | O que mostra |
 |---|---|
-| **Painel** | "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
+| **Painel** | Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
 | **Lançamentos** | Busca por texto, filtro por categoria, lista agrupada por data (do mais recente ao mais antigo; "a pagar" para datas futuras). Toque no item abre a edição. |
 | **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas). |
 | **Reserva** | Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
 | **Fluxo > Resumo** | Gastos e disponível do mês, bloco "Antes de <2ª entrada>", regra 60/30/10, gastos por categoria vs. média. |
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
-| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). |
+| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
 
 Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
 
@@ -177,7 +177,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 ### Importar lançamentos (`parseImport`, `openImportForm`, Ajustes)
 - Cola linhas de planilha: separadas por tabulação (copiadas do Excel/Google Planilhas) ou por `;`. Colunas na ordem **Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo** (forma e motivo opcionais: Pix e Necessidade). Uma linha de cabeçalho começando com "Data" é ignorada.
 - Data `DD/MM/AAAA`, `DD/MM/AA` ou `AAAA-MM-DD` (datas impossíveis são rejeitadas). Valor via `parseMoney` (aceita `R$ 1.400,50`). Categoria, forma e motivo comparados sem acento e sem diferença de maiúsculas, pelo nome (ou id) das categorias de **Ajustes**.
-- **Soma** aos lançamentos existentes (não substitui, ao contrário do backup). Repetidos (mesma data, descrição e valor, já no app ou na própria colagem) são ignorados, então colar de novo não duplica. Linhas inválidas são listadas e puladas.
+- **Soma** aos lançamentos existentes (não substitui, ao contrário do backup). Repetidos (mesma data, descrição e valor) já no app são ignorados, contando quantos existem: colar de novo não duplica, mas linhas iguais na própria colagem (dois cafés iguais no mesmo dia) entram todas, menos as que já estão no app. Linhas inválidas são listadas e puladas.
 - Dois passos: "Conferir" mostra quantidade, total e meses; "Adicionar N lançamentos" grava (`saveLanc`, com `por`), e o aviso tem "Desfazer" para remover só os importados.
 
 ### Backup (`backupJSON`, `parseBackup`, `importBackup`)
