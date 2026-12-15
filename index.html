@@ -207,10 +207,11 @@ tfoot td{font-weight:700;background:var(--surface-2)}
   #shell{grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
   #rail{display:grid;gap:4px;position:sticky;top:24px;align-content:start}
   #rail .brand{font-family:var(--font-head);font-weight:700;font-size:20px;letter-spacing:-.02em;padding:4px 12px 14px}
-  #rail .brand small{display:block;font-family:var(--font-body);font-weight:400;font-size:12px;color:var(--ink-2);letter-spacing:0}
+  #rail .rail-novo{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;width:100%}
+  #rail .rail-novo svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
   #rail .tab{flex-direction:row;gap:10px;font-size:14px;padding:10px 12px;justify-content:flex-start}
   #tabbar{display:none}
-  #fab{bottom:28px}
+  #fab{display:none} /* no computador o botão fica no menu lateral */
   #toast{bottom:28px}
   #overlay{align-items:center}
   .sheet{border-radius:20px}
@@ -391,12 +392,14 @@ const S={
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
   q:"",catF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false
 };
+/* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
+const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
 const TABS=[
   ["painel","Painel",'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>'],
-  ["lancamentos","Lançamentos",'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>','Lanç.'],
+  ["lancamentos","Lançamentos",'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'],
   ["fluxo","Fluxo",'<path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/>'],
   ["reserva","Reserva",'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'],
-  ["ajustes","Ajustes",'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']
+  ["ajustes","Ajustes",AJ_ICON]
 ];
 const catOf=id=>S.cfg.cats.find(c=>c.id===id);
 const tipoOf=l=>catOf(l.cat)?.tipo||"Desejo";
@@ -852,7 +855,6 @@ function monthNav(yearOnly){
     <button type="button" class="rot" data-act="next" aria-label="Próximo">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div>
     ${isNow?"":`<button type="button" class="today-btn" data-act="today">${yearOnly?"Este ano":"Mês atual"}</button>`}</div>`;
 }
-const AJ_ICON='<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
 const gear=()=>`<button type="button" class="gear" data-act="tab" data-tab="ajustes" aria-label="Ajustes">${ICON(AJ_ICON)}</button>`;
 /* Fluxo junta três visões: Caixa (saldo e períodos do mês), Resumo (do mês) e Padrões (do ano). */
 const SUBS=[["caixa","Caixa"],["resumo","Resumo"],["padroes","Padrões"]];
@@ -1301,7 +1303,7 @@ function render(){
 function doRender(){
   pending=false;hidePop();
   $("#tabbar").innerHTML=navHTML(true);
-  $("#rail").innerHTML=`<div class="brand">Caixa e Reserva<small>${esc(MESES[S.ym.m])} de ${S.ym.y}</small></div>`+navHTML();
+  $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   window.scrollTo(0,y);
@@ -1594,6 +1596,7 @@ document.addEventListener("click",async e=>{
   if(a==="bksave")return saveBackupFile();
   if(a==="bkpaste")return openBackupForm();
   if(a==="impabrir")return openImportForm();
+  if(a==="novo")return openForm();
   if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}

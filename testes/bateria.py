@@ -981,6 +981,27 @@ def layout_sem_rolagem_horizontal_e_sem_erros(p):
         c.close()
 
 
+@teste
+def navegacao_nomes_inteiros_e_novo_no_menu(p):
+    # celular (até 320 px): "Lançamentos" por extenso, sem cortar; Ajustes com engrenagem
+    for w in (320, 390):
+        c = Ctx(p, width=w)
+        abas = c.ev("[...document.querySelectorAll('#tabbar .tab span')].map(s=>[s.textContent,s.scrollWidth<=s.clientWidth])")
+        assert [a[0] for a in abas] == ["Painel", "Lançamentos", "Fluxo", "Reserva"], abas
+        assert all(a[1] for a in abas), f"nome cortado em {w}px: {abas}"
+        assert c.ev("!!document.querySelector('#view .gear svg circle[r=\"3\"]')"), "Ajustes deveria usar a engrenagem"
+        assert c.pg.is_visible("#fab")
+        c.close()
+    # computador: "Novo lançamento" no menu lateral no lugar do + flutuante; sem o mês repetido
+    c = Ctx(p, width=1200)
+    assert not c.pg.is_visible("#fab"), "o + flutuante não deve aparecer no computador"
+    assert c.txt("#rail .brand") == "Caixa e Reserva"
+    c.pg.click("#rail [data-act=novo]"); c.pg.wait_for_timeout(100)
+    assert c.pg.is_visible("#f-valor"), "Novo lançamento deveria abrir o formulário"
+    assert not c.erros, c.erros
+    c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
