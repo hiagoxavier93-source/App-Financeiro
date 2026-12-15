@@ -257,6 +257,35 @@ def virada_de_dia_com_app_aberto(p):
 
 
 @teste
+def lista_separa_a_pagar_e_um_cartao_por_dia(p):
+    """Lançamentos: contas futuras num bloco "A pagar" (a mais próxima primeiro), depois "Já pagos";
+    um cartão por dia e total do dia só quando há 2 ou mais itens."""
+    c = Ctx(p)  # hoje = 06/12/2026
+    c.tab("lancamentos")
+    r = c.ev("""(()=>{const sec=[...document.querySelectorAll('#list .secao h3')].map(h=>h.childNodes[0].textContent.trim());
+      const ap=document.querySelector('#sec-apagar'),jp=document.querySelector('#sec-pagos');
+      const dias=[...document.querySelectorAll('#list .daygroup')].map(g=>[g.querySelector('h3 span').textContent,
+        g.querySelectorAll('.dayc .item').length,!!g.querySelector('h3 .num')]);
+      const antes=ap.compareDocumentPosition(jp)&Node.DOCUMENT_POSITION_FOLLOWING;
+      return{sec,dias,antes:!!antes,apv:ap.querySelector('.num').textContent,pill:ap.querySelector('.pill').textContent,
+        soltos:document.querySelectorAll('#list > .item, #list .daygroup > .item').length}})()""")
+    assert r["sec"] == ["A pagar", "Já pagos"], r["sec"]
+    assert r["antes"], "A pagar devia vir antes de Já pagos"
+    futuros = [l for l in LANC if l["data"] > "2026-12-06"]
+    assert r["pill"] == f"{len(futuros)} contas", r["pill"]
+    assert r["apv"].replace(NB, " ") == c.ev("v=>brl(v)", round(sum(l["valor"] for l in futuros), 2)).replace(NB, " ")
+    datas = [d[0] for d in r["dias"]]
+    assert datas[0].endswith("07/12") and datas[-1].endswith("03/12"), datas
+    for nome, n, tem_total in r["dias"]:
+        assert tem_total == (n > 1), f"{nome}: {n} itens, total do dia={tem_total}"
+    assert r["soltos"] == 0
+    # mês passado: tudo já aconteceu, sem cabeçalhos de bloco
+    c.ev("S.ym={y:2026,m:10}"); c.tab("lancamentos")
+    assert c.ev("document.querySelectorAll('#list .secao').length") == 0
+    c.close()
+
+
+@teste
 def mes_vazio_mostra_sem_lancamentos(p):
     c = Ctx(p)
     c.ev("S.ym={y:2026,m:5}"); c.tab("lancamentos")

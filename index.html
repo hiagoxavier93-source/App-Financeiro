@@ -135,6 +135,15 @@ button{cursor:pointer}
 .daygroup h3{font-size:12.5px;font-family:var(--font-body);font-weight:600;color:var(--ink-2);letter-spacing:.04em;text-transform:uppercase;padding:6px 0;display:flex;justify-content:space-between;gap:8px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:6px}
 .item:hover{border-color:var(--accent)}
+.secao{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.secao:first-child{margin-top:4px}
+.secao h3{font-family:var(--font-head);font-size:16px;font-weight:600}
+.secao .num{font-weight:700}
+.dayc{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dayc .item{border:0;border-radius:0;margin:0}
+.dayc .item+.item{border-top:1px solid var(--line)}
+.dayc .item:hover{background:var(--surface-2)}
+.dayc .item:focus-visible{outline-offset:-3px}
 .item .t{font-weight:600;overflow-wrap:anywhere}
 .item .s{font-size:12.5px;color:var(--ink-2);grid-column:1}
 .item .v{font-weight:700;grid-row:1/3;grid-column:2;align-self:center;text-align:right}
@@ -1054,14 +1063,23 @@ function filteredLanc(){
 function listHTML(){
   const ls=filteredLanc().sort((a,b)=>b.data.localeCompare(a.data)||(b.valor-a.valor)),td=todayStr();
   if(!ls.length)return `<div class="empty"><strong>${S.q.trim()||S.catF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
-  const groups={};ls.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));
-  return Object.keys(groups).sort().reverse().map(d=>{
-    const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
-    return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}${d>td?' <span class="pill">a pagar</span>':""}</span><span class="num">${brl(sum(g))}</span></h3>
-    ${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
-      <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
-      <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div>`}).join("");
+  /* Dias como no extrato: um cartão por dia; total do dia só quando há 2 ou mais itens. */
+  const dias=(lista,asc)=>{
+    const groups={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));
+    const ks=Object.keys(groups).sort();if(!asc)ks.reverse();
+    return ks.map(d=>{
+      const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
+      return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}</span>${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
+      <div class="dayc">${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
+        <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
+        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
+        <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
+  };
+  /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
+  const fut=ls.filter(l=>l.data>td),pagos=ls.filter(l=>l.data<=td);
+  const secao=(id,titulo,lista,extra)=>`<div class="secao" id="${id}"><h3>${titulo}${extra||""}</h3><span class="num">${brl(sum(lista))}</span></div>`;
+  return (fut.length?secao("sec-apagar","A pagar",fut,` <span class="pill">${fut.length} ${fut.length===1?"conta":"contas"}</span>`)+dias(fut,true):"")
+    +(pagos.length?(fut.length?secao("sec-pagos","Já pagos",pagos):"")+dias(pagos,false):"");
 }
 function viewLanc(){
   const ls=filteredLanc();
