@@ -104,7 +104,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 }
 ```
 
-**Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão: uma entrada "Salário" sem valor, no dia 5 (o app não traz renda pré-preenchida; o Painel pede para informar a renda enquanto ela for zero).
+**Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão: uma entrada "Salário" sem valor, no dia 5 (o app não traz renda pré-preenchida; o Painel pede para informar a renda enquanto ela for zero). `reserva.inicio` fora de `AAAA-MM` (mês 01–12) volta ao padrão; o campo "Primeiro aporte" recusa texto fora desse formato (`data-kind="ym"`).
 
 ### 4.3 Regras de repetição das entradas extras (`extrasDoMes`)
 
@@ -182,7 +182,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 
 ### Backup (`backupJSON`, `parseBackup`, `importBackup`)
 - Formato: `{app:"caixa-reserva", versao:1, criado, cfg, lancamentos:[{id,...}], entradas:[{id,...}]}`.
-- `parseBackup` valida e saneia: ids `[\w-]{1,64}`, datas `AAAA-MM-DD`, valor > 0 (itens inválidos são ignorados e contados); `cfg` passa por `mergeCfg`.
+- `parseBackup` valida e saneia: ids `[\w-]{1,64}`, datas `AAAA-MM-DD` que existem no calendário (`okYMD`: mês 1–12, dia até o fim do mês), valor > 0 (itens inválidos são ignorados e contados); `cfg` passa por `mergeCfg`.
 - `importBackup` substitui tudo: no banco grava `config/main`, apaga os documentos que não estão no backup e grava os do backup; no modo local troca `S` e grava no `localStorage`.
 - "Copiar dados" usa a área de transferência; se o navegador recusar (como no Claude), abre o texto para copiar à mão. "Salvar arquivo" só aparece no modo local (downloads são bloqueados no Claude).
 
