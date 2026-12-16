@@ -327,7 +327,9 @@ const valorForm=s=>{const n=r2(parseMoney(s));return Number.isFinite(n)&&n>0?n:n
 const moneyIn=n=>(n??"")===""?"":String(Number(n).toFixed(2)).replace(".",",");
 /* Saneia lançamentos e entradas lidos do banco ou do aparelho: um item mal gravado (sem data, valor como texto)
    não pode virar NaN nem deixar uma tela em branco. Item sem data ou valor válido fica de fora. */
-const okYMD=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v),txtOu=v=>v==null?"":String(v);
+/* Data AAAA-MM-DD que existe no calendário ("2026-02-30" e "2026-13-40" ficam de fora); mês AAAA-MM com mês 01 a 12. */
+const okYMD=v=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);return m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate()};
+const okYM=v=>typeof v==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v),txtOu=v=>v==null?"":String(v);
 const valorOk=v=>{const n=typeof v==="number"?v:parseMoney(v??"");return Number.isFinite(n)&&n>0?r2(n):null};
 function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.data)||valor==null)return null;
   return{...l,id:String(l.id),desc:txtOu(l.desc),cat:txtOu(l.cat),forma:txtOu(l.forma),motivo:txtOu(l.motivo),valor}}
@@ -395,7 +397,7 @@ function mergeCfg(saved){
   for(const k of ["guardado","aporte","colchao","pequeno"]){const v=Number(c.reserva[k]);c.reserva[k]=v>=0?r2(v):D.reserva[k]}
   if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=v>=0?r2(v):null}
   c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
-  if(typeof c.reserva.inicio!=="string")c.reserva.inicio=D.reserva.inicio;
+  if(!okYM(c.reserva.inicio))c.reserva.inicio=D.reserva.inicio;
   if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
   return c;
 }
@@ -1238,7 +1240,7 @@ function viewReserva(){
     ${S.resEdit?"":`<p class="hint" style="margin-top:6px">Aporte de <b class="num">${brl(rs.aporte)}</b> por mês a partir de ${MESES[Number((rs.inicio||"2027-01").split("-")[1])-1].toLowerCase()} de ${(rs.inicio||"2027-01").split("-")[0]} · já guardado <span class="num">${brl(rs.guardado||0)}</span></p>`}
     ${S.resEdit?`<div class="form2" style="margin-top:10px">
       <div class="field">${lab("r-aporte","Aporte mensal (R$)","Sugestão: "+brl(sug)+", "+pct(c.aportePct)+" da renda fixa.")}<input id="r-aporte" inputmode="decimal" data-cfg="reserva.aporte" data-kind="money" value="${moneyIn(rs.aporte)}"></div>
-      <div class="field"><label for="r-inicio">Primeiro aporte</label><input id="r-inicio" type="month" data-cfg="reserva.inicio" data-kind="text" value="${esc(rs.inicio)}"></div>
+      <div class="field"><label for="r-inicio">Primeiro aporte</label><input id="r-inicio" type="month" data-cfg="reserva.inicio" data-kind="ym" value="${esc(rs.inicio)}"></div>
       <div class="field">${lab("r-custo","Custo essencial (R$)","Opcional. Em branco, usa a média dos lançamentos ("+brl(R.calc)+").")}<input id="r-custo" inputmode="decimal" data-cfg="reserva.custo" data-kind="moneyopt" value="${rs.custo==null?"":moneyIn(rs.custo)}" placeholder="${moneyIn(R.calc)}"></div>
       <div class="field"><label for="r-guard">Já guardado (R$)</label><input id="r-guard" inputmode="decimal" data-cfg="reserva.guardado" data-kind="money" value="${moneyIn(rs.guardado)}"></div>
       <div class="field"><label for="r-col">Primeiro colchão (R$)</label><input id="r-col" inputmode="decimal" data-cfg="reserva.colchao" data-kind="money" value="${moneyIn(rs.colchao)}"></div>
@@ -1500,7 +1502,7 @@ const backupJSON=()=>JSON.stringify({app:BK_APP,versao:1,criado:new Date().toISO
 function parseBackup(txt){
   let d;try{d=JSON.parse(String(txt).trim())}catch{return{erro:"O texto não é um backup válido. Copie de novo, inteiro, em Ajustes > Backup."}}
   if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Caixa e Reserva."};
-  const okD=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v),okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
+  const okD=okYMD,okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
   const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&Number(l.valor)>0)
     .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{})}));
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&Number(e.valor)>0)
@@ -1712,6 +1714,7 @@ document.addEventListener("change",e=>{
     if(kind==="money"){v=parseMoney(v);if(!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
     else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
     else if(kind==="int"){v=Math.round(Number(v));if(!(v>=1&&v<=31)){toast("Informe um dia entre 1 e 31.");doRender();return}}
+    else if(kind==="ym"){v=String(v).trim();if(!okYM(v)){toast("Informe o mês como AAAA-MM, por exemplo 2027-01.");doRender();return}}
     else if(kind==="pct"){v=String(v).trim()===""?NaN:Number(v)/100;if(!(v>=0&&v<=1)){toast("Informe uma porcentagem entre 0 e 100.");doRender();return}}
     const path=t.dataset.cfg.split(".");let o=S.cfg;while(path.length>1)o=o[path.shift()];o[path[0]]=v;
     persistCfg();render();

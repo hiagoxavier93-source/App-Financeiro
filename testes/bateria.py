@@ -762,6 +762,28 @@ def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
 
 
 @teste
+def primeiro_aporte_fora_do_formato_nao_quebra_a_reserva(p):
+    # backup editado ou navegador sem seletor de mês (Firefox no computador) podiam gravar "janeiro" e a Reserva quebrava
+    for ruim in ["janeiro", "2027-13", "2027-1", ""]:
+        c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG.get("reserva") or {}, inicio=ruim))))
+        c.tab("reserva")
+        assert not c.erros, (ruim, c.erros)
+        assert c.ev("/^\\d{4}-(0[1-9]|1[0-2])$/.test(S.cfg.reserva.inicio)"), (ruim, c.ev("S.cfg.reserva.inicio"))
+        c.close()
+    c = Ctx(p)
+    c.tab("reserva"); c.ev("S.resEdit=true;render()")
+    antes = c.ev("S.cfg.reserva.inicio")
+    c.ev("""()=>{const i=document.querySelector('#r-inicio');i.type='text';i.value='março';
+        i.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    c.pg.wait_for_timeout(100)
+    assert c.ev("S.cfg.reserva.inicio") == antes, c.ev("S.cfg.reserva.inicio")
+    assert "AAAA-MM" in c.txt("#toast") or "mês" in c.txt("#toast"), c.txt("#toast")
+    c.tab("painel"); c.tab("reserva")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def resumo_mostra_media_quando_difere(p):
     # com gasto em novembro e dezembro, a média aparece onde é diferente do mês
     extra = [{"id": "nov1", "data": "2026-11-10", "desc": "Mercado nov", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"}]
@@ -769,6 +791,29 @@ def resumo_mostra_media_quando_difere(p):
     c.ev("s=>{S.tab='fluxo';S.sub=s;render()}", "resumo"); c.pg.wait_for_timeout(100)
     t = c.txt()
     assert "média R$ 700,00" in t and "vs. média" in t, t
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def backup_recusa_datas_impossiveis(p):
+    # o formato AAAA-MM-DD batia, mas o item ficava invisível em todas as telas
+    c = Ctx(p)
+    b = {"app": "caixa-reserva", "versao": 1, "cfg": {},
+         "lancamentos": [{"id": "ok1", "data": "2026-12-01", "desc": "Pão", "cat": "mercado", "valor": 10},
+                         {"id": "ok2", "data": "2028-02-29", "desc": "bissexto", "cat": "mercado", "valor": 10},
+                         {"id": "r1", "data": "2026-13-40", "desc": "mês 13", "cat": "mercado", "valor": 10},
+                         {"id": "r2", "data": "2026-02-30", "desc": "30 de fev", "cat": "mercado", "valor": 10},
+                         {"id": "r3", "data": "2026-00-10", "desc": "mês 0", "cat": "mercado", "valor": 10}],
+         "entradas": [{"id": "e1", "data": "2026-12-99", "desc": "Bônus", "cat": "outros", "valor": 50},
+                      {"id": "e2", "data": "2026-12-10", "desc": "Extra", "cat": "outros", "valor": 50, "ate": "2027-02-31"}]}
+    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.pg.fill("#b-txt", json.dumps(b)); c.pg.click("#bgo")
+    assert "4 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
+    c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
+    assert sorted(c.ev("Object.keys(__store.lancamentos)")) == ["ok1", "ok2"], c.ev("Object.keys(__store.lancamentos)")
+    assert c.ev("Object.keys(__store.entradas)") == ["e2"]
+    assert c.ev("__store.entradas.e2.ate") == "", "data final impossível devia virar sem fim"
     assert not c.erros, c.erros
     c.close()
 
