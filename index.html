@@ -97,17 +97,6 @@ button{cursor:pointer}
 .chip.mute{background:var(--accent-soft);color:var(--accent)}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 
-.meter{position:relative;height:14px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);margin:14px 0 10px}
-.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--accent);min-width:2px}
-.meter .fill.warn{background:var(--warn)}
-.meter .fill.bad{background:var(--bad)}
-.meter .tick{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px solid var(--ink)}
-.meter .tick.dash{border-left-style:dashed;border-left-color:var(--ink-2)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:0;height:14px;border-left:2px solid var(--ink);display:inline-block}
-.legend i.dash{border-left-style:dashed;border-left-color:var(--ink-2)}
-.legend i.sw{width:10px;height:10px;border:0;border-radius:3px;background:var(--accent)}
 .split{display:grid;gap:12px;grid-template-columns:1fr}
 .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 0;font-size:14px}
 .kv dt{color:var(--ink-2)}
@@ -1010,10 +999,6 @@ function viewResumo(){
   const cats=c.cats.map(k=>({...k,v:tot[k.id]||0,a:avg[k.id]||0}));
   const shown=cats.filter(k=>k.v>0||k.a>0).sort((a,b)=>b.v-a.v);
   const maxv=Math.max(1,...shown.map(k=>Math.max(k.v,k.a)));
-  const fillCls=!f.okCaixa||!f.okLimite?"bad":f.g1>Math.min(f.in1,f.limiteR)*0.9?"warn":"";
-  const scale=Math.max(f.g1,f.limiteR,f.in1,1)*1.06;
-  const ticks=[`<i class="tick" style="left:${f.limiteR/scale*100}%"></i>`,`<i class="tick dash" style="left:${f.in1/scale*100}%"></i>`].join("");
-  const dLim=f.d2-1;
   return head("Fluxo")+`
   <section class="cards" aria-label="Resumo do mês">
     <article class="card out">
@@ -1028,20 +1013,6 @@ function viewResumo(){
     </article>
   </section>
 
-  ${f.temLimite?`<section class="panel">
-    <h2>Antes de ${esc(f.n2)} (dia ${f.d2})${tip("Gastos de 1 a "+dLim+" de "+MES3[m].toLowerCase()+". Entram só os "+brl(f.in1)+" que chegam antes do dia "+f.d2+", e o limite é "+pct(c.limite)+" da renda total do mês"+(f.ex.length?" (com entradas extras)":"")+".")}</h2>
-    <div class="meter" role="img" aria-label="Gastos antes de ${esc(f.n2)}: ${brl(f.g1)}; limite ${brl(f.limiteR)}; caixa ${brl(f.in1)}">
-      <div class="fill ${fillCls}" style="width:${Math.min(100,f.g1/scale*100)}%"></div>${ticks}</div>
-    <div class="legend">
-      <span><i class="sw" style="background:${fillCls==="bad"?"var(--bad)":fillCls==="warn"?"var(--warn)":"var(--accent)"}"></i>Gasto <b class="num">${brl(f.g1)}</b></span>
-      <span><i></i>Limite ${pct(c.limite)} <b class="num">${brl(f.limiteR)}</b></span>
-      <span><i class="dash"></i>Caixa <b class="num">${brl(f.in1)}</b></span>
-    </div>
-    <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px">
-      ${chipFor(f.okLimite,`Dentro do limite · sobram ${brl(f.margem)}`,`Acima do limite em ${brl(-f.margem)}`)}
-      ${chipFor(f.okCaixa,"Caixa ok",`Faltam ${brl(-f.sobra1)} de caixa`)}
-    </p>
-  </section>`:""}
 
   <section class="panel">
     <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta.")}</h2>
@@ -1057,11 +1028,11 @@ function viewResumo(){
   <section class="panel">
     <h2>Gastos por categoria${tip("A barra é este mês; a marca é a sua média mensal em "+y+".")}</h2>
     ${shown.length?`<div class="rows">${shown.map(k=>{
-      const diff=k.v-k.a;
+      /* média e marca só quando diferem do mês: com um mês de dados repetiriam o mesmo valor em todas as linhas */
+      const diff=k.v-k.a,dif=k.a>0&&Math.abs(diff)>=0.01;
       return `<div class="row"><span class="name">${esc(k.nome)}</span><span class="val num">${brl(k.v)}</span>
-      <div class="track"><b style="width:${k.v/maxv*100}%"></b>${k.a>0?`<em style="left:${Math.min(99,k.a/maxv*100)}%"></em>`:""}</div>
-      <div class="meta"><span class="num">média ${brl(k.a)}</span>
-      ${Math.abs(diff)>=0.01?`<span class="num ${diff>0?"up":"down"}">${diff>0?"+":""}${brl(diff)} vs. média</span>`:""}</div></div>`}).join("")}</div>`
+      <div class="track"><b style="width:${k.v/maxv*100}%"></b>${dif?`<em style="left:${Math.min(99,k.a/maxv*100)}%"></em>`:""}</div>
+      ${dif?`<div class="meta"><span class="num">média ${brl(k.a)}</span><span class="num ${diff>0?"up":"down"}">${diff>0?"+":""}${brl(diff)} vs. média</span></div>`:""}</div>`}).join("")}</div>`
     :`<div class="empty"><strong>Nenhum gasto neste mês</strong></div>`}
   </section>`;
 }
@@ -1159,16 +1130,20 @@ function viewFluxo(){
       <dt>Limite · ${pct(c.limite)} de ${brl(f.renda)}</dt><dd class="num">${brl(f.limiteR)}</dd>
       <dt>Gasto no período 1 (${pct(f.usado,1)})</dt><dd class="num">${brl(f.g1)}</dd>
       <dt>Margem</dt><dd class="num ${f.margem<0?"up":""}">${brl(f.margem)}</dd></dl>
-    <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px">${chipFor(f.okLimite,"Dentro do limite","Acima do limite")}${chipFor(f.okCaixa,"Caixa ok no período 1","Falta caixa no período 1")}</p>
+    <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px" id="limsel">${/* um selo só, o mais grave: falta de caixa pesa mais que passar do limite */
+      !f.okCaixa?chipFor(false,"",`Falta ${brl(-f.sobra1)} de caixa no período 1`):chipFor(f.okLimite,"Dentro do limite","Acima do limite")}</p>
   </section>`:""}`;
 }
 
 /* ============ PADRÕES ============ */
+/* Linhas sem gasto ficam de fora; uma linha discreta diz quais são ("+ 2 sem gasto: Qua, Sex"). */
 function barRows(items,total){
+  const zero=items.filter(i=>!(i.v>0));items=items.filter(i=>i.v>0);
   const mx=Math.max(1,...items.map(i=>i.v));
+  const nada=zero.length?`<p class="hint semgasto">+ ${zero.length} sem gasto: ${zero.map(i=>esc(i.n)).join(", ")}</p>`:"";
   return `<div class="rows">${items.map(i=>`<div class="row"><span class="name">${esc(i.n)}</span><span class="val num">${brl(i.v)}</span>
     <div class="track"><b style="width:${i.v/mx*100}%"></b></div>
-    <div class="meta"><span class="num">${pct(total?i.v/total:0,1)} · ${i.c} ${i.c===1?"lançamento":"lançamentos"}</span></div></div>`).join("")}</div>`;
+    <div class="meta"><span class="num">${pct(total?i.v/total:0,1)} · ${i.c} ${i.c===1?"lançamento":"lançamentos"}</span></div></div>`).join("")}</div>${nada}`;
 }
 function porPessoa(all,total){
   const ps=pessoasCasa();if(S.mode!=="nuvem"||Object.keys(ps).length<2)return "";
@@ -1193,11 +1168,13 @@ function viewPadroes(){
   const tm=top(mot);if(tm.v>0){
     const disc=mot.filter(x=>x.n!=="Necessidade").reduce((s,x)=>s+x.v,0);
     ins.push(`Fora o que é necessidade, ${pct(total?disc/total:0)} do gasto veio de hábito, social, estresse, promoção ou pressa (${brl(disc)}).`)}
-  ins.push(`Gastos de até ${brl(lim)} somam <b>${brl(sp)}</b> em ${peq.length} ${peq.length===1?"lançamento":"lançamentos"} (${pct(total?sp/total:0,1)}).`);
+  if(peq.length)ins.push(`Gastos de até ${brl(lim)} somam <b>${brl(sp)}</b> em ${peq.length} ${peq.length===1?"lançamento":"lançamentos"} (${pct(total?sp/total:0,1)}).`);
   const ms=monthsWithData(y).length||1,tot=catTotals,heat={};
   const cats=S.cfg.cats;let mxCell=1;
   const grid=cats.map(k=>{const row=Array(12).fill(0);yearLanc(y).forEach(l=>{if(l.cat===k.id)row[parseYMD(l.data).m]+=l.valor});mxCell=Math.max(mxCell,...row);return{k,row}});
   const colTot=Array(12).fill(0);grid.forEach(g=>g.row.forEach((v,i)=>colTot[i]+=v));
+  /* Mês a mês só com categorias que tiveram gasto no ano; as outras viram uma linha abaixo da tabela. */
+  const comGasto=grid.filter(g=>g.row.some(v=>v>0)),semGasto=grid.length-comGasto.length;
   return head("Fluxo",true)+`
   <section class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
     <ul class="insights">${ins.map(t=>`<li>${t}</li>`).join("")}</ul></section>
@@ -1209,8 +1186,9 @@ function viewPadroes(){
   <section class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
   <section class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
     <div class="tablewrap"><table><thead><tr><th>Categoria</th>${MES3.map(x=>`<th>${x}</th>`).join("")}<th>Total</th><th>Média</th></tr></thead><tbody>
-    ${grid.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
-    </tbody><tfoot><tr><td>Total</td>${colTot.map(v=>`<td class="num">${v?brl(v):"–"}</td>`).join("")}<td class="num">${brl(colTot.reduce((a,b)=>a+b,0))}</td><td class="num">${brl(colTot.reduce((a,b)=>a+b,0)/ms)}</td></tr></tfoot></table></div></section>`;
+    ${comGasto.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
+    </tbody><tfoot><tr><td>Total</td>${colTot.map(v=>`<td class="num">${v?brl(v):"–"}</td>`).join("")}<td class="num">${brl(colTot.reduce((a,b)=>a+b,0))}</td><td class="num">${brl(colTot.reduce((a,b)=>a+b,0)/ms)}</td></tr></tfoot></table></div>
+    ${semGasto?`<p class="hint semgasto">+ ${semGasto} ${semGasto===1?"categoria":"categorias"} sem gasto em ${y}</p>`:""}</section>`;
 }
 
 /* ============ RESERVA ============ */

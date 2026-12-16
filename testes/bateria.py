@@ -733,6 +733,35 @@ def configuracao_estragada_nao_quebra_o_app(p):
 
 
 @teste
+def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
+    c = Ctx(p)
+    c.ev("s=>{S.tab='fluxo';S.sub=s;render()}", "padroes"); c.pg.wait_for_timeout(100)
+    t = c.txt()
+    # Padrões: nada de "R$ 0,00 0% · 0 lançamentos"; os sem gasto viram uma linha
+    assert "· 0 lançamentos" not in t and "R$ 0,00" not in t.replace(NB, " "), t
+    assert "+ 2 sem gasto: Qua, Sex" in t, t
+    assert "+ 4 sem gasto: Débito, Crédito, Dinheiro, Boleto" in t, t
+    linhas = c.ev("[...document.querySelectorAll('.tablewrap tbody tr')].map(r=>r.cells[0].textContent)")
+    assert "Moradia" in linhas and "Viagens" not in linhas, linhas
+    assert re.search(r"\+ \d+ categorias sem gasto em 2026", t), t
+    # Resumo: sem o bloco do limite (fica só em Caixa) e sem "média" igual ao valor do mês
+    c.ev("s=>{S.sub=s;render()}", "resumo"); c.pg.wait_for_timeout(100)
+    t = c.txt()
+    assert "Antes de" not in t and "Dentro do limite" not in t, t
+    assert "média" not in t, "com um mês só, a média repetia o valor de cada categoria"
+    # Caixa: um selo só; aqui falta caixa no período 1, então ele é o que aparece
+    c.ev("s=>{S.sub=s;render()}", "caixa"); c.pg.wait_for_timeout(100)
+    selos = c.ev("[...document.querySelectorAll('#limsel .chip')].map(x=>x.textContent)")
+    assert [x.replace(NB, " ") for x in selos] == ["Falta R$ 959,64 de caixa no período 1"], selos
+    # com caixa sobrando o selo diz se está dentro do limite
+    c.ev("()=>{S.lanc=S.lanc.filter(l=>l.valor<500);render()}"); c.pg.wait_for_timeout(100)
+    selos = c.ev("[...document.querySelectorAll('#limsel .chip')].map(x=>x.textContent)")
+    assert selos == ["Dentro do limite"], selos
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def primeiro_aporte_fora_do_formato_nao_quebra_a_reserva(p):
     # backup editado ou navegador sem seletor de mês (Firefox no computador) podiam gravar "janeiro" e a Reserva quebrava
     for ruim in ["janeiro", "2027-13", "2027-1", ""]:
@@ -750,6 +779,18 @@ def primeiro_aporte_fora_do_formato_nao_quebra_a_reserva(p):
     assert c.ev("S.cfg.reserva.inicio") == antes, c.ev("S.cfg.reserva.inicio")
     assert "AAAA-MM" in c.txt("#toast") or "mês" in c.txt("#toast"), c.txt("#toast")
     c.tab("painel"); c.tab("reserva")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def resumo_mostra_media_quando_difere(p):
+    # com gasto em novembro e dezembro, a média aparece onde é diferente do mês
+    extra = [{"id": "nov1", "data": "2026-11-10", "desc": "Mercado nov", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"}]
+    c = Ctx(p, seed(lanc=LANC + extra))
+    c.ev("s=>{S.tab='fluxo';S.sub=s;render()}", "resumo"); c.pg.wait_for_timeout(100)
+    t = c.txt()
+    assert "média R$ 700,00" in t and "vs. média" in t, t
     assert not c.erros, c.erros
     c.close()
 
@@ -1134,7 +1175,7 @@ def contraste_textos_pequenos_nos_dois_temas(p):
         c = Ctx(p)
         c.ev("t=>{S.cfg.tema=t;applyTema(t)}", tema)
         ruins = []
-        for t, sel in (("painel", "#view .chip"), ("lancamentos", "#view .pill"), ("resumo", "#view .chip"),
+        for t, sel in (("painel", "#view .chip"), ("lancamentos", "#view .pill"), ("caixa", "#view .chip"),  # o limite saiu do Resumo e ficou só em Caixa
                        ("padroes", "#view td.num[style*=color-mix]")):
             c.tab(t)
             achados = c.ev(CONTRASTE_JS, sel)
