@@ -140,7 +140,7 @@ Caixa negativo previsto (primeiro dia ≥ hoje com saldo < 0); limite do períod
 Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso.
 
 ### 5.6 Padrões (Fluxo > Padrões, por ano)
-Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por dia da semana, forma de pagamento, motivo, e uma tabela mês a mês com mapa de calor. "Gasto pequeno" usa `reserva.pequeno`.
+Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por dia da semana, forma de pagamento, motivo, e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias com gasto no ano e "+ N categorias sem gasto"). "Gasto pequeno" usa `reserva.pequeno`.
 
 ### 5.7 Reserva (`reservaInfo`)
 - `guard = reserva.guardado + soma dos lançamentos da categoria reservaCat com data até hoje` (aportes futuros, ex.: repetidos, não contam).
@@ -158,9 +158,9 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 |---|---|
 | **Painel** | Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
 | **Lançamentos** | Busca por texto, filtro por categoria, lista agrupada por data (do mais recente ao mais antigo; "a pagar" para datas futuras). Toque no item abre a edição. |
-| **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas). |
+| **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas), com um selo só: falta de caixa no período 1, senão acima/dentro do limite. É o único lugar do Fluxo com o limite. |
 | **Reserva** | Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
-| **Fluxo > Resumo** | Gastos e disponível do mês, bloco "Antes de <2ª entrada>", regra 60/30/10, gastos por categoria vs. média. |
+| **Fluxo > Resumo** | Gastos e disponível do mês, regra 60/30/10, gastos por categoria vs. média (média e marca só quando diferem do valor do mês). |
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
 | **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
 
