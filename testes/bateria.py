@@ -530,6 +530,28 @@ def formulario_valor_em_destaque_e_opcoes_recolhidas(p):
 
 
 @teste
+def formulario_prende_o_foco_e_devolve_ao_fechar(p):
+    """Com o formulário aberto, Tab não pode levar o foco para a tela de trás; ao fechar, o foco volta ao botão +."""
+    c = Ctx(p)
+    c.pg.focus("#fab"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(150)
+    for i in range(40):
+        c.pg.keyboard.press("Tab")
+        # passar do último campo pode ir para a barra do navegador (body), mas nunca para um botão de trás
+        fora = c.ev("(a=>a!==document.body&&!a.closest('#overlay'))(document.activeElement)")
+        assert not fora, f"Tab {i+1} saiu do formulário: " + c.ev("document.activeElement.outerHTML.slice(0,80)")
+    c.pg.keyboard.press("Escape"); c.pg.wait_for_timeout(100)
+    assert c.ev("document.activeElement.id") == "fab", "o foco deveria voltar ao botão +"
+    assert not c.ev("$('#shell').inert||$('#tabbar').inert||$('#fab').inert"), "a tela deveria voltar a responder"
+    c.tab("lancamentos")
+    c.pg.locator("#view .item").first.click(); c.pg.wait_for_timeout(100)
+    assert c.pg.is_visible("#f-valor") and c.ev("$('#shell').inert")
+    c.pg.click("[data-act=closeform]"); c.pg.wait_for_timeout(100)
+    assert c.ev("!!document.activeElement.closest('#view .item')"), "o foco deveria voltar ao lançamento aberto"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def aviso_depois_de_salvar_mostra_o_efeito(p):
     # sem gastos e renda de 5.000: o aviso traz o novo "pode gastar por dia", igual ao do Painel
     c = Ctx(p, seed(lanc=[]))
