@@ -672,6 +672,28 @@ def app_novo_sem_renda_pre_preenchida(p):
     c.close()
 
 
+
+@teste
+def ajustes_renda_sem_valor_e_extras_vazias(p):
+    """Entrada do mês sem valor mostra "Informe o valor" (não "+R$ 0,00" verde); sem entradas extras, uma linha só."""
+    cfg = dict(CFG); cfg["fixas"] = [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
+    c = Ctx(p, seed(cfg=cfg, lanc=[]))
+    c.tab("ajustes"); t = c.txt()
+    assert "Informe o valor" in t and "+R$ 0,00" not in t and "Renda fixa: R$ 0,00" not in t, t
+    assert "Nenhuma entrada extra cadastrada." in t and "Em dezembro" not in t, t
+    assert c.ev("!document.querySelector('#view .empty')")
+    assert c.ev("document.querySelector('[data-act=newent]').classList.contains('ghost')")
+    c.pg.click("#view [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
+    c.pg.wait_for_timeout(100); t = c.txt()
+    assert "+R$ 3.000,00" in t and "Renda fixa: R$ 3.000,00" in t and "Informe o valor" not in t, t
+    # com uma entrada extra, volta o total do mês e a lista
+    c.pg.click("[data-act=newent]"); c.pg.fill("#e-valor", "500"); c.pg.fill("#e-data", "2026-12-20")
+    c.pg.select_option("#e-cat", "ebonus"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    t = c.txt()
+    assert "Em dezembro: R$ 500,00" in t and "Nenhuma entrada extra" not in t, t
+    assert not c.erros, c.erros
+    c.close()
+
 # ---------------------------------------------------------------- backup
 @teste
 def primeiro_uso_mostra_tres_passos(p):
