@@ -1271,21 +1271,20 @@ function viewAjustes(){
     <div class="seg" role="group" aria-label="Fundo" style="margin-top:10px">${TEMAS.map(([k,n])=>`<button type="button" data-act="tema" data-v="${k}" aria-pressed="${(c.tema||"auto")===k}">${n}</button>`).join("")}</div></section>
   <section class="panel"><h2>Entradas do mês${tip("Até 4 entradas fixas por mês, cada uma com valor e dia. A renda fixa é a soma delas, e cada período do fluxo começa no dia de uma entrada.")}</h2>
     <div class="list" style="margin-top:10px">${fixas().map(x=>`<button type="button" class="item" data-act="editfixa" data-id="${esc(x.id)}">
-      <span class="t">${esc(x.nome)}</span><span class="s">Todo dia ${x.dia}</span><span class="v num" style="color:var(--good)">+${brl(x.valor)}</span></button>`).join("")}</div>
-    <p class="hint" style="margin-top:8px">Renda fixa: <b class="num">${brl(renda())}</b> · ${c.fixas.length} de 4 entradas</p>
+      <span class="t">${esc(x.nome)}</span><span class="s">Todo dia ${x.dia}</span>${x.valor>0?`<span class="v num" style="color:var(--good)">+${brl(x.valor)}</span>`:`<span class="v" style="color:var(--accent)">Informe o valor</span>`}</button>`).join("")}</div>
+    <p class="hint" style="margin-top:8px">${renda()>0?`Renda fixa: <b class="num">${brl(renda())}</b> · ${c.fixas.length} de 4 entradas`:"Toque na entrada para informar quanto entra."}</p>
     ${c.fixas.length<4?`<div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newfixa">Nova entrada do mês</button></div>`:""}
     <div class="form2">
       ${c.fixas.length>=2?`<div class="field">${lab("lim","Limite antes de "+esc(fixas()[1].nome)+" (%)","= "+brl(c.limite*renda())+" de "+brl(renda())+" de renda fixa. Em meses com entradas extras, o limite sobe junto com a renda do mês.")}<input id="lim" type="number" min="0" max="100" step="1" data-cfg="limite" data-kind="pct" value="${Math.round(c.limite*100)}"></div>`:""}
       <div class="field"><label for="apo">Aporte sugerido (% da renda)</label><input id="apo" type="number" min="0" max="100" step="1" data-cfg="aportePct" data-kind="pct" value="${Math.round(c.aportePct*100)}"></div>
     </div></section>
   <section class="panel"><h2>Entradas extras${tip("13º, bonificação, PPR, presente, herança e outras entradas fora do salário. Elas somam na renda do mês, no caixa e no fluxo, no dia cadastrado.")}</h2>
-    <p class="hint" style="margin-top:6px">Em ${MESES[tp.m].toLowerCase()}: <b class="num">${brl(exMesAtual)}</b></p>
-    <div class="list" style="margin-top:10px">${lista.length?lista.map(e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
+    <p class="hint" style="margin-top:6px">${lista.length?`Em ${MESES[tp.m].toLowerCase()}: <b class="num">${brl(exMesAtual)}</b>`:"Nenhuma entrada extra cadastrada."}</p>
+    ${lista.length?`<div class="list" style="margin-top:10px">${lista.map(e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
       <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada extra")}</span>
       <span class="s">${esc(catEntOf(e.cat)?.nome||"Sem categoria")} · ${repTxt(e)}${e.ate?` · até ${fmtDM(e.ate)}/${parseYMD(e.ate).y}`:""}</span>
-      <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`).join("")
-      :`<div class="empty"><strong>Nenhuma entrada extra</strong></div>`}</div>
-    <div style="margin-top:12px"><button type="button" class="btn" data-act="newent">Nova entrada extra</button></div>
+      <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`).join("")}</div>`:""}
+    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newent">Nova entrada extra</button></div>
     <div class="pagehead" style="margin-top:22px"><h3 style="font-size:15px">Categorias de entrada${tip("Renomear não perde cadastros.")}</h3><button type="button" class="today-btn" data-act="ecat-edit" aria-expanded="${!!S.ecatEdit}">${S.ecatEdit?"Pronto":"Editar"}</button></div>
     ${S.ecatEdit?`<div class="catgrid">${c.catsEntrada.map(k=>`<input aria-label="Nome da categoria de entrada" data-ecat="${esc(k.id)}" value="${esc(k.nome)}">`).join("")}</div>
     <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="addecat">Adicionar categoria de entrada</button></div>`
