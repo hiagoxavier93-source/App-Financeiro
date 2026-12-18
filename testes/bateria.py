@@ -530,6 +530,28 @@ def formulario_valor_em_destaque_e_opcoes_recolhidas(p):
 
 
 @teste
+def formulario_prende_o_foco_e_devolve_ao_fechar(p):
+    """Com o formulário aberto, Tab não pode levar o foco para a tela de trás; ao fechar, o foco volta ao botão +."""
+    c = Ctx(p)
+    c.pg.focus("#fab"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(150)
+    for i in range(40):
+        c.pg.keyboard.press("Tab")
+        # passar do último campo pode ir para a barra do navegador (body), mas nunca para um botão de trás
+        fora = c.ev("(a=>a!==document.body&&!a.closest('#overlay'))(document.activeElement)")
+        assert not fora, f"Tab {i+1} saiu do formulário: " + c.ev("document.activeElement.outerHTML.slice(0,80)")
+    c.pg.keyboard.press("Escape"); c.pg.wait_for_timeout(100)
+    assert c.ev("document.activeElement.id") == "fab", "o foco deveria voltar ao botão +"
+    assert not c.ev("$('#shell').inert||$('#tabbar').inert||$('#fab').inert"), "a tela deveria voltar a responder"
+    c.tab("lancamentos")
+    c.pg.locator("#view .item").first.click(); c.pg.wait_for_timeout(100)
+    assert c.pg.is_visible("#f-valor") and c.ev("$('#shell').inert")
+    c.pg.click("[data-act=closeform]"); c.pg.wait_for_timeout(100)
+    assert c.ev("!!document.activeElement.closest('#view .item')"), "o foco deveria voltar ao lançamento aberto"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def aviso_depois_de_salvar_mostra_o_efeito(p):
     # sem gastos e renda de 5.000: o aviso traz o novo "pode gastar por dia", igual ao do Painel
     c = Ctx(p, seed(lanc=[]))
@@ -589,6 +611,37 @@ def entrada_extra_repeticao(p):
     assert "depois" in c.txt("#eerr")
     c.close()
 
+
+
+@teste
+def data_com_ano_errado_e_recusada(p):
+    """O campo de data do computador deixa digitar 5 dígitos no ano ("20266-12-18") ou ano curto ("0226").
+    Antes o lançamento era salvo, ficava invisível em todas as telas e o app pulava para o ano 20266."""
+    c = Ctx(p, seed(lanc=[]), width=1200)
+    def digita_data(sel, digitos):
+        c.pg.click(sel); c.pg.locator(sel).press_sequentially(digitos, delay=10)
+    c.pg.click("#rail [data-act=novo]"); c.pg.fill("#f-valor", "50"); c.pg.select_option("#f-cat", "mercado")
+    digita_data("#f-data", "181220266")
+    assert c.ev("$('#f-data').value").startswith("20266-"), c.ev("$('#f-data').value")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    assert "ano" in c.txt("#ferr"), c.txt("#ferr")
+    assert c.ev("Object.keys(__store.lancamentos).length") == 0 and c.ev("S.ym.y") == 2026
+    c.pg.fill("#f-data", "0226-12-18"); c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    assert "ano" in c.txt("#ferr") and c.ev("Object.keys(__store.lancamentos).length") == 0
+    c.pg.fill("#f-data", "2026-12-18"); c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    assert c.ev("Object.values(__store.lancamentos).map(l=>l.data)") == ["2026-12-18"]
+    # entrada extra: data e data final
+    c.tab("ajustes"); c.pg.click("[data-act=newent]")
+    c.pg.fill("#e-valor", "100"); c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "mes")
+    digita_data("#e-data", "181220266")
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert "ano" in c.txt("#eerr"), c.txt("#eerr")
+    c.pg.fill("#e-data", "2026-12-18"); digita_data("#e-ate", "181220266")
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert "data final" in c.txt("#eerr"), c.txt("#eerr")
+    assert c.ev("Object.keys(__store.entradas).length") == 0
+    assert not c.erros, c.erros
+    c.close()
 
 # ---------------------------------------------------------------- modo local
 @teste

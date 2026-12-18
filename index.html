@@ -329,6 +329,9 @@ const moneyIn=n=>(n??"")===""?"":String(Number(n).toFixed(2)).replace(".",",");
    não pode virar NaN nem deixar uma tela em branco. Item sem data ou valor válido fica de fora. */
 /* Data AAAA-MM-DD que existe no calendário ("2026-02-30" e "2026-13-40" ficam de fora); mês AAAA-MM com mês 01 a 12. */
 const okYMD=v=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);return m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate()};
+/* Data digitada num formulário: existe no calendário e tem ano de 4 dígitos plausível. O campo de data do computador
+   deixa digitar "20266" ou "0226" no ano; o item era salvo, sumia de todas as telas e o app pulava para esse ano. */
+const dataForm=s=>okYMD(s)&&+s.slice(0,4)>=1900;
 const okYM=v=>typeof v==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v),txtOu=v=>v==null?"":String(v);
 const valorOk=v=>{const n=typeof v==="number"?v:parseMoney(v??"");return Number.isFinite(n)&&n>0?r2(n):null};
 function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.data)||valor==null)return null;
@@ -1446,7 +1449,9 @@ document.addEventListener("submit",async ev=>{
   const v=valorForm($("#e-valor").value),data=$("#e-data").value,cat=$("#e-cat").value,rep=$("#e-rep").value,ate=$("#e-ate").value,err=$("#eerr");
   if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#e-valor").focus();return}
   if(!data){err.textContent="Escolha a data em que a entrada cai.";return}
+  if(!dataForm(data)){err.textContent="Confira a data: o ano parece errado.";$("#e-data").focus();return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
+  if(rep!=="nao"&&ate&&!dataForm(ate)){err.textContent="Confira a data final: o ano parece errado.";$("#e-ate").focus();return}
   if(rep!=="nao"&&ate&&ate<data){err.textContent="A data final precisa ser depois da data de entrada.";return}
   const e={id:S.eform.id,data,desc:$("#e-desc").value.trim()||catEntOf(cat).nome,cat,valor:Math.round(v*100)/100,rep,ate:rep==="nao"?"":ate};
   closeForm();
@@ -1459,6 +1464,7 @@ document.addEventListener("submit",async e=>{
   const v=valorForm($("#f-valor").value),data=$("#f-data").value,cat=$("#f-cat").value,err=$("#ferr");
   if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 49,90.";$("#f-valor").focus();return}
   if(!data){err.textContent="Escolha a data do gasto.";return}
+  if(!dataForm(data)){err.textContent="Confira a data: o ano parece errado.";$("#f-data").focus();return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
   const rep=$("#f-rep")?.value||"",n=rep?Math.round(Number($("#f-n").value)):1;
   if(rep&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 vezes.";abrirMais(true);$("#f-n").focus();return}
@@ -1492,6 +1498,13 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeForm()});
+/* janela aberta: o resto da tela fica inerte (Tab não sai do formulário) e, ao fechar, o foco volta a quem abriu */
+let overlayDe=null;
+new MutationObserver(()=>{const aberto=!$("#overlay").hidden;
+  if(aberto&&!overlayDe)overlayDe=document.activeElement;
+  ["#shell","#tabbar","#fab"].forEach(s=>{const e=$(s);if(e)e.inert=aberto});
+  if(!aberto){const d=overlayDe;overlayDe=null;if(d&&d.isConnected&&d!==document.body&&!document.activeElement?.closest?.("#toast"))d.focus({preventScroll:true})}
+}).observe($("#overlay"),{attributes:true,attributeFilter:["hidden"]});
 $("#fab").addEventListener("click",()=>openForm());
 
 /* ============ backup ============ */
