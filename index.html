@@ -1493,6 +1493,13 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeForm()});
+/* janela aberta: o resto da tela fica inerte (Tab não sai do formulário) e, ao fechar, o foco volta a quem abriu */
+let overlayDe=null;
+new MutationObserver(()=>{const aberto=!$("#overlay").hidden;
+  if(aberto&&!overlayDe)overlayDe=document.activeElement;
+  ["#shell","#tabbar","#fab"].forEach(s=>{const e=$(s);if(e)e.inert=aberto});
+  if(!aberto){const d=overlayDe;overlayDe=null;if(d&&d.isConnected&&d!==document.body&&!document.activeElement?.closest?.("#toast"))d.focus({preventScroll:true})}
+}).observe($("#overlay"),{attributes:true,attributeFilter:["hidden"]});
 $("#fab").addEventListener("click",()=>openForm());
 
 /* ============ backup ============ */
