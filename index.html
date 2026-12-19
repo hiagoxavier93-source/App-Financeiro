@@ -385,7 +385,7 @@ function mergeCfg(saved){
     c.fixas=[{id:"f1",nome:"Entrada 1",valor:Number(a.valor)||0,dia:Number(a.dia)||1},{id:"f2",nome:"Entrada 2",valor:Number(b.valor)||0,dia:Number(b.dia)||1}];
   }
   delete c.e1;delete c.e2;
-  c.fixas=(Array.isArray(c.fixas)?c.fixas:[]).filter(x=>x&&Number(x.valor)>=0&&Number(x.dia)>=1).slice(0,4).map((x,i)=>({id:String(x.id||"f"+(i+1)),nome:String(x.nome||"Entrada "+(i+1)),valor:Number(x.valor),dia:Math.min(31,Math.round(Number(x.dia)))}));
+  c.fixas=(Array.isArray(c.fixas)?c.fixas:[]).filter(x=>x&&Number.isFinite(Number(x.valor))&&Number(x.valor)>=0&&Number(x.dia)>=1).slice(0,4).map((x,i)=>({id:String(x.id||"f"+(i+1)),nome:String(x.nome||"Entrada "+(i+1)),valor:Number(x.valor),dia:Math.min(31,Math.round(Number(x.dia)))}));
   if(!c.fixas.length)c.fixas=clone(DEFAULT_CFG.fixas);
   if(!TEMAS.some(([k])=>k===c.tema))c.tema="auto";
   /* Um backup colado ou um documento mal gravado não pode deixar o app em branco: saneia listas e números. */
@@ -397,8 +397,8 @@ function mergeCfg(saved){
   c.limite=fr(c.limite,D.limite);c.aportePct=fr(c.aportePct,D.aportePct);
   c.metas=c.metas&&typeof c.metas==="object"?c.metas:clone(D.metas);for(const k in D.metas)c.metas[k]=fr(c.metas[k],D.metas[k]);
   c.reserva=c.reserva&&typeof c.reserva==="object"&&!Array.isArray(c.reserva)?{...clone(D.reserva),...c.reserva}:clone(D.reserva);
-  for(const k of ["guardado","aporte","colchao","pequeno"]){const v=Number(c.reserva[k]);c.reserva[k]=v>=0?r2(v):D.reserva[k]}
-  if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=v>=0?r2(v):null}
+  for(const k of ["guardado","aporte","colchao","pequeno"]){const v=Number(c.reserva[k]);c.reserva[k]=Number.isFinite(v)&&v>=0?r2(v):D.reserva[k]}
+  if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=Number.isFinite(v)&&v>=0?r2(v):null}
   c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
   if(!okYM(c.reserva.inicio))c.reserva.inicio=D.reserva.inicio;
   if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
@@ -1515,9 +1515,11 @@ function parseBackup(txt){
   let d;try{d=JSON.parse(String(txt).trim())}catch{return{erro:"O texto não é um backup válido. Copie de novo, inteiro, em Ajustes > Backup."}}
   if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Caixa e Reserva."};
   const okD=okYMD,okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
-  const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&Number(l.valor)>0)
+  /* 1e999 no JSON vira Infinity: passava como válido e era gravado como null (item sumia) */
+  const okV=v=>Number.isFinite(Number(v))&&Number(v)>0;
+  const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&okV(l.valor))
     .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{})}));
-  const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&Number(e.valor)>0)
+  const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&okV(e.valor))
     .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:""}));
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
 }
