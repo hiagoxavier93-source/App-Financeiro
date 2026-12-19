@@ -893,6 +893,29 @@ def backup_recusa_datas_impossiveis(p):
     c.close()
 
 
+@teste
+def backup_recusa_valor_infinito(p):
+    # 1e999 no JSON vira Infinity: o backup dizia "1 lançamento" e o item era gravado com valor null e sumia
+    c = Ctx(p)
+    txt = ('{"app":"caixa-reserva","versao":1,'
+           '"cfg":{"fixas":[{"id":"a","nome":"Salário","valor":1e999,"dia":5},{"id":"b","nome":"Extra","valor":100,"dia":20}],'
+           '"reserva":{"aporte":1e999,"guardado":-1e999,"custo":1e999}},'
+           '"lancamentos":[{"id":"ok1","data":"2026-12-01","desc":"Pão","cat":"mercado","valor":10},'
+           '{"id":"x1","data":"2026-12-02","desc":"Infinito","cat":"mercado","valor":1e999}],'
+           '"entradas":[{"id":"e1","data":"2026-12-03","desc":"Bônus","cat":"outros","valor":1e999}]}')
+    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.pg.fill("#b-txt", txt); c.pg.click("#bgo")
+    assert "2 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
+    c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
+    assert c.ev("Object.keys(__store.lancamentos)") == ["ok1"], c.ev("Object.keys(__store.lancamentos)")
+    assert c.ev("Object.keys(__store.entradas)") == []
+    cfg = c.ev("__store.config.main")
+    assert [f["nome"] for f in cfg["fixas"]] == ["Extra"], cfg["fixas"]
+    assert cfg["reserva"]["aporte"] == c.ev("DEFAULT_CFG.reserva.aporte") and cfg["reserva"]["guardado"] == 0 and cfg["reserva"]["custo"] is None, cfg["reserva"]
+    assert not c.erros, c.erros
+    c.close()
+
+
 # ---------------------------------------------------------------- importar lançamentos
 @teste
 def importar_lancamentos_da_planilha(p):
