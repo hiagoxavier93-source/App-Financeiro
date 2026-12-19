@@ -1367,6 +1367,31 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
         c.close()
 
 
+
+@teste
+def painel_cartoes_neutros_e_mais_na_barra(p):
+    # UX-20261219-1/2: Realizado e Disponível com o fundo dos outros cartões; no celular o + fica no meio da barra de abas
+    for tema in ("claro", "escuro"):
+        c = Ctx(p)
+        c.ev("t=>{S.cfg.tema=t;applyTema(t)}", tema); c.tab("painel")
+        fundos = c.ev("""[...document.querySelectorAll('#view .card')].filter(e=>/Realizado|Disponível/.test(e.textContent))
+          .map(e=>getComputedStyle(e).backgroundColor)""")
+        sup = c.ev("(()=>{const d=document.createElement('div');d.style.background='var(--surface)';document.body.append(d);const v=getComputedStyle(d).backgroundColor;d.remove();return v})()")
+        assert len(fundos) == 2 and all(f == sup for f in fundos), (tema, fundos, sup)
+        c.close()
+    c = Ctx(p)
+    for t in ["painel", "lancamentos", "fluxo", "reserva"]:
+        c.tab(t)
+        r = c.ev("""(()=>{const f=$('#fab').getBoundingClientRect(),b=$('#tabbar').getBoundingClientRect();
+          const tabs=[...document.querySelectorAll('#tabbar .tab')].map(e=>e.getBoundingClientRect());
+          return {dentro:f.top>=b.top&&f.bottom<=b.bottom,centro:Math.abs((f.left+f.right)/2-innerWidth/2),
+            cobre:tabs.some(x=>x.right>f.left&&x.left<f.right),abas:tabs.length}})()""")
+        assert r["dentro"] and r["centro"] < 2 and not r["cobre"] and r["abas"] == 4, (t, r)
+    c.tab("ajustes")
+    assert c.ev("document.querySelectorAll('#tabbar .tab-vao').length") == 0, "sem o +, a barra não deve ter vão"
+    assert not c.erros, c.erros
+    c.close()
+
 def main():
     so = sys.argv[1:]
     falhas = 0
