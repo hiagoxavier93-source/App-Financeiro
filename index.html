@@ -50,7 +50,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:16px;padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))} /* espaço para a barra de abas e o botão + */
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:16px;padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))} /* espaço para a barra de abas (o + fica dentro dela) */
 h1,h2,h3{font-family:var(--font-head);margin:0;letter-spacing:-.01em;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -67,6 +67,7 @@ button{cursor:pointer}
 .tab span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.tab-vao{flex:0 0 60px}
 #main{min-width:0;display:grid;gap:16px;align-content:start}
 .pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .pagehead h1{font-size:24px}
@@ -83,7 +84,7 @@ button{cursor:pointer}
 .hint{color:var(--ink-2);font-size:13px;margin:0}
 .eyebrow{margin:0;font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
 .cards{display:grid;gap:12px;grid-template-columns:1fr}
-.card{border-radius:16px;padding:18px 18px 16px;border:1px solid var(--line);min-width:0;box-shadow:var(--shadow)}
+.card{border-radius:16px;padding:18px 18px 16px;border:1px solid var(--line);background:var(--surface);min-width:0;box-shadow:var(--shadow)}
 .card.out{background:var(--out)}
 .card.in{background:var(--in)}
 .card .big{font-family:var(--font-head);font-weight:700;font-size:clamp(28px,7vw,38px);line-height:1.1;margin:6px 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -144,9 +145,11 @@ button{cursor:pointer}
 .btn.danger{border-color:var(--bad);background:transparent;color:var(--bad)}
 .btn.danger.armed{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-#fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:19;
-  width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+/* celular: o + fica no meio da barra de abas, sem cobrir a tela (o espaço é o .tab-vao) */
+#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(9px + env(safe-area-inset-bottom,0px));z-index:21;
+  width:52px;height:46px;border-radius:15px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #fab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+@media (max-width:359px){#tabbar{gap:0;padding-inline:4px}.tab-vao{flex-basis:52px}#fab{width:46px}.tab{font-size:10px;padding-inline:0}} /* telas estreitas: "Lançamentos" inteiro */
 
 .pagehead h2{font-size:16px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -188,7 +191,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .sheet h2{font-size:19px;margin-bottom:4px}
 .sheet .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .sheet .actions .btn{flex:1 1 auto}
-#toast{position:fixed;left:50%;bottom:calc(144px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:12px;font-size:14px;width:max-content;max-width:min(92vw,420px);text-align:center}
 #toast[hidden]{display:none!important}
 .banner{border-radius:12px;padding:10px 14px;font-size:13.5px;background:var(--warn-soft);color:var(--warn)}
@@ -949,9 +952,9 @@ function viewHome(){
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
   <section aria-label="Realizado e disponível">
     <div class="cards">
-      <article class="card out"><p class="eyebrow">Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}</p><p class="big num">${brl(real)}</p>
+      <article class="card"><p class="eyebrow">Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}</p><p class="big num">${brl(real)}</p>
         <p class="sub">${feitos.length} ${feitos.length===1?"lançamento":"lançamentos"}</p></article>
-      <article class="card in"><p class="eyebrow">Disponível hoje${tip("Entradas já recebidas menos o realizado."+(exRec?" Inclui "+brl(exRec)+" de entradas extras.":""))}</p><p class="big num ${disp<0?"neg":""}">${brl(disp)}</p>
+      <article class="card"><p class="eyebrow">Disponível hoje${tip("Entradas já recebidas menos o realizado."+(exRec?" Inclui "+brl(exRec)+" de entradas extras.":""))}</p><p class="big num ${disp<0?"neg":""}">${brl(disp)}</p>
         <p class="sub">Recebido: ${brl(entradas)}</p></article>
     </div>
     <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px">
@@ -1320,7 +1323,11 @@ function currentView(){
     ${S.slow?`<div class="banner">Os dados ainda não responderam. Verifique a conexão; a página atualiza sozinha quando chegarem.</div>`:`<p class="hint">Carregando seus dados…</p>`}`;
   return{painel:viewHome,lancamentos:viewLanc,fluxo:()=>S.sub==="padroes"?viewPadroes():S.sub==="resumo"?viewResumo():viewFluxo(),reserva:viewReserva,ajustes:viewAjustes}[S.tab]();
 }
-function navHTML(short){return TABS.filter(t=>!short||t[0]!=="ajustes").map(([id,n,p,sh])=>`<button type="button" class="tab" data-act="tab" data-tab="${id}" aria-label="${n}" ${S.tab===id?'aria-current="page"':""}>${ICON(p)}<span>${short&&sh?sh:n}</span></button>`).join("")}
+const fabVisivel=()=>S.tab!=="ajustes"&&S.ready&&!(S.mode==="nuvem"&&NV.estado!=="ok");
+function navHTML(short){const b=TABS.filter(t=>!short||t[0]!=="ajustes").map(([id,n,p,sh])=>`<button type="button" class="tab" data-act="tab" data-tab="${id}" aria-label="${n}" ${S.tab===id?'aria-current="page"':""}>${ICON(p)}<span>${short&&sh?sh:n}</span></button>`);
+  /* na barra do celular, um vão no meio para o botão + */
+  if(short&&fabVisivel())b.splice(Math.ceil(b.length/2),0,'<span class="tab-vao" aria-hidden="true"></span>');
+  return b.join("")}
 let pending=false;
 const EDITANDO="#view input,#view select,#view textarea";
 function render(){
@@ -1339,7 +1346,7 @@ function doRender(){
   window.scrollTo(0,y);
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
   $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
-  $("#fab").hidden=S.tab==="ajustes"||!S.ready||semNav;
+  $("#fab").hidden=!fabVisivel();
 }
 /* Rotas: #caixa, #resumo e #padroes abrem Fluxo na visão certa; #analises (rota antiga) abre o Resumo. */
 function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
