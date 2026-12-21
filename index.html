@@ -120,9 +120,14 @@ button{cursor:pointer}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
 .tools input,.tools select,.field input,.field select,.field textarea,.catgrid input,.catgrid select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:40px}
 .tools .grow{flex:1 1 180px;min-width:0}
+.tools.uma{flex-wrap:nowrap}.tools.uma .grow{flex:1 1 0}.tools.uma .catf{flex:0 1 150px}
+@media (min-width:640px){.tools.uma .catf{flex-basis:260px}}
 .list{display:grid;gap:0;margin-top:8px}
 .daygroup{margin-top:10px}
 .daygroup h3{font-size:12.5px;font-family:var(--font-body);font-weight:600;color:var(--ink-2);letter-spacing:.04em;text-transform:uppercase;padding:6px 0;display:flex;justify-content:space-between;gap:8px}
+.daygroup h3 .quando{color:var(--ink)}.daygroup h3 small{font-size:inherit;font-weight:500;margin-left:6px;text-transform:none;letter-spacing:0}
+.pagohoje{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.pagohoje span{font-size:13px;color:var(--ink-2)}.pagohoje .btn{min-height:44px;flex:0 0 auto}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:6px}
 .item:hover{border-color:var(--accent)}
 .secao{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-bottom:2px;border-bottom:1px solid var(--line)}
@@ -889,6 +894,10 @@ function niceStep(range,n){const raw=range/n,p=Math.pow(10,Math.floor(Math.log10
 function shortBRL(v){const a=Math.abs(v);const s=a>=1000?(a/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":Math.round(a).toString();return(v<0?"-":"")+s}
 
 /* ============ PAINEL (tela inicial) ============ */
+/* dias entre duas datas AAAA-MM-DD (b − a), sem erro de horário de verão */
+const diasEntre=(a,b)=>{const x=parseYMD(a),y=parseYMD(b);return Math.round((Date.UTC(y.y,y.m,y.d)-Date.UTC(x.y,x.m,x.d))/864e5)};
+/* "Amanhã" / "Em 4 dias" para contas a pagar */
+const quandoVence=d=>{const n=diasEntre(todayStr(),d);return n<=0?"Hoje":n===1?"Amanhã":`Em ${n} dias`};
 const dateAdd=(s,n)=>{const p=parseYMD(s),t=new Date(p.y,p.m,p.d+n);return ymd(t.getFullYear(),t.getMonth(),t.getDate())};
 const fullDate=s=>{const p=parseYMD(s),t=new Date(p.y,p.m,p.d).toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const addMonths=(s,k)=>{const p=parseYMD(s),t=new Date(p.y,p.m+k,1),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();return ymd(t.getFullYear(),t.getMonth(),Math.min(p.d,dim))};
@@ -1057,7 +1066,8 @@ function listHTML(){
     const ks=Object.keys(groups).sort();if(!asc)ks.reverse();
     return ks.map(d=>{
       const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
-      return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}</span>${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
+      const dt=`${dow}, ${pad(p.d)}/${pad(p.m+1)}`;
+      return `<div class="daygroup"><h3>${asc?`<span><span class="quando">${quandoVence(d)}</span><small>${dt}</small></span>`:`<span>${dt}</span>`}${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
       <div class="dayc">${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
         <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
         <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
@@ -1073,9 +1083,9 @@ function viewLanc(){
   const ls=filteredLanc();
   return head("Lançamentos")+`
   <section class="panel">
-    <div class="tools">
-      <div class="grow"><input id="q" type="search" placeholder="Buscar por descrição ou categoria" value="${esc(S.q)}" aria-label="Buscar"></div>
-      <div class="grow"><select id="catf" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option>
+    <div class="tools uma">
+      <div class="grow"><input id="q" type="search" placeholder="Buscar" value="${esc(S.q)}" aria-label="Buscar por descrição ou categoria"></div>
+      <div class="catf"><select id="catf" aria-label="Filtrar por categoria"><option value="">Categorias</option>
         ${S.cfg.cats.map(k=>`<option value="${esc(k.id)}" ${S.catF===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
     </div>
     <p class="hint" id="lsum" style="margin-top:10px">${ls.length} ${ls.length===1?"lançamento":"lançamentos"} · <b class="num">${brl(sum(ls))}</b></p>
@@ -1382,6 +1392,7 @@ function openForm(l,pre){
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
     <h2 id="ft">${novo?"Novo lançamento":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
+    ${!novo&&l.data>todayStr()?`<div class="pagohoje"><span>A pagar · vence ${quandoVence(l.data).toLowerCase()}, ${fmtDM(l.data)}</span><button type="button" class="btn" data-act="pagohoje">Paguei hoje</button></div>`:""}
     <div class="form2">
       <div class="field" style="grid-column:1/-1"><label for="f-valor">Valor</label><div class="vbig"><span aria-hidden="true">R$</span><input id="f-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div></div>
       <div class="field"><div class="lab"><label for="f-data">Data</label><span class="dsc"><button type="button" class="linkbtn" data-act="dset" data-v="hoje">Hoje</button><button type="button" class="linkbtn" data-act="dset" data-v="ontem">Ontem</button></span></div><input id="f-data" type="date" value="${esc(l.data)}" required></div>
@@ -1485,7 +1496,7 @@ document.addEventListener("submit",async e=>{
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
-  toast((n>1?`${n} lançamentos criados.`:"Lançamento salvo.")+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
+  toast((n>1?`${n} lançamentos criados.`:S.form.pagoHoje?`${desc} marcado como pago hoje.`:"Lançamento salvo.")+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
   if(again){render();openForm(null,{data,forma,motivo});return}
   closeForm();render();
 });
@@ -1671,6 +1682,7 @@ document.addEventListener("click",async e=>{
   if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
+  if(a==="pagohoje"){const d=$("#f-data"),f=$("#lform");if(d&&f){d.value=todayStr();S.form.pagoHoje=true;f.requestSubmit()}return}
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
   if(a==="prev"||a==="next"){
     const d=a==="next"?1:-1;
