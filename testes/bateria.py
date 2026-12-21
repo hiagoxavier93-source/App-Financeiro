@@ -1414,6 +1414,17 @@ def centavos_somados_nao_deixam_resto(p):
     assert not c.erros, c.erros
     c.close()
 
+@teste
+def barra_da_reserva_aparece(p):
+    # o estilo .meter saiu junto com a barra do Fluxo (PR 18) e a barra da reserva ficou com 0 px no Painel e na Reserva
+    for t in ["painel", "reserva"]:
+        c = Ctx(p)
+        c.tab(t)
+        r = c.ev("""(()=>{const m=document.querySelector('.meter'),f=m.querySelector('.fill');
+          return {h:m.getBoundingClientRect().height,fh:f.getBoundingClientRect().height,fw:f.getBoundingClientRect().width,w:m.getBoundingClientRect().width}})()""")
+        assert r["h"] >= 8 and r["fh"] >= 6 and 0 < r["fw"] < r["w"], (t, r)
+        c.close()
+
 
 def main():
     so = sys.argv[1:]
