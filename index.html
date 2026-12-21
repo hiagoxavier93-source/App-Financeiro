@@ -910,9 +910,10 @@ function alertas(f,y,m,d,td){
 }
 function viewHome(){
   const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),ls=monthLanc(y,m),r=rendaMes(y,m);
-  const feitos=ls.filter(l=>l.data<=td),real=sum(feitos),aPagar=sum(ls.filter(l=>l.data>td));
-  const exRec=sum(f.ex.filter(x=>x.data<=td));
-  const entradas=f.fixAte(d)+exRec,disp=entradas-real,fim=f.acum;
+  /* somas arredondadas a centavos: 450,30+300,10+249,60 dá 1000,0000000000001 e o "Disponível" ficava vermelho em R$ 0,00 */
+  const feitos=ls.filter(l=>l.data<=td),real=r2(sum(feitos)),aPagar=r2(sum(ls.filter(l=>l.data>td)));
+  const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
+  const entradas=r2(f.fixAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
   const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
   const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
   const strip=[...Array(7)].map((_,i)=>{
@@ -1202,10 +1203,11 @@ function reservaInfo(y=S.ym.y){
   const c=S.cfg,rs=c.reserva,ms=monthsWithData(y).length||1;
   const ess=yearLanc(y).filter(l=>tipoOf(l)==="Essencial");
   const calc=sum(ess)/ms,custo=rs.custo!=null&&rs.custo!==""?Number(rs.custo):calc;
-  const td=todayStr(),aportes=S.lanc.filter(l=>l.cat===c.reservaCat&&l.data&&l.data<=td),guard=(rs.guardado||0)+sum(aportes);
+  /* guardado e metas em centavos: aportes de 106,85+298,34+594,81 somam 999,9999999999999 e o colchão de R$ 1.000 aparecia como "faltam R$ 0,00 · ~1 mês" */
+  const td=todayStr(),aportes=S.lanc.filter(l=>l.cat===c.reservaCat&&l.data&&l.data<=td),guard=r2((rs.guardado||0)+sum(aportes));
   const marcos=[["Primeiro colchão",null,rs.colchao],["Um mês de despesas essenciais",1,custo],["Três meses de despesas",3,custo*3],["Seis meses (reserva completa)",6,custo*6]]
-    .map(([n,k,meta])=>{const falta=Math.max(0,meta-guard);return{n,k,meta,falta,p:meta>0?Math.min(1,guard/meta):1,meses:falta===0?0:rs.aporte>0?Math.ceil(falta/rs.aporte):null}});
-  return{calc,custo,guard,aportes:sum(aportes),marcos};
+    .map(([n,k,meta])=>{meta=r2(meta);const falta=r2(Math.max(0,meta-guard));return{n,k,meta,falta,p:meta>0?Math.min(1,guard/meta):1,meses:falta===0?0:rs.aporte>0?Math.ceil(falta/rs.aporte):null}});
+  return{calc,custo,guard,aportes:r2(sum(aportes)),marcos};
 }
 /* prazo legível: 9 → "9 meses", 129 → "10 anos e 9 meses" */
 function prazo(n){const a=Math.floor(n/12),m=n%12,M=k=>k+" "+(k===1?"mês":"meses"),A=k=>k+" "+(k===1?"ano":"anos");return a?A(a)+(m?" e "+M(m):""):M(m)}
