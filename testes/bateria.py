@@ -1392,6 +1392,42 @@ def painel_cartoes_neutros_e_mais_na_barra(p):
     assert not c.erros, c.erros
     c.close()
 
+
+@teste
+def a_pagar_paguei_hoje_e_busca_em_uma_linha(p):
+    # UX-20261220-1/2/3: "Paguei hoje" numa conta a pagar; dias de A pagar como "Amanhã"/"Em N dias"; busca e filtro numa linha
+    c = Ctx(p)  # hoje = 06/12/2026 (domingo)
+    c.tab("lancamentos")
+    q = c.ev("(()=>{const a=$('#q').getBoundingClientRect(),b=$('#catf').getBoundingClientRect();return[a.top,b.top,b.right<=innerWidth]})()")
+    assert abs(q[0] - q[1]) < 1 and q[2], f"busca e filtro deviam ficar na mesma linha: {q}"
+    quando = c.ev("[...document.querySelectorAll('#list .daygroup h3 .quando')].map(e=>e.textContent)")
+    assert quando[:3] == ["Amanhã", "Em 2 dias", "Em 4 dias"], quando
+    assert c.ev("document.querySelectorAll('#list .daygroup').length") > len(quando), "Já pagos não leva 'Em N dias'"
+    assert c.ev("diasEntre('2027-02-28','2027-03-01')") == 1 and c.ev("diasEntre('2026-12-31','2027-01-01')") == 1
+    # conta futura: botão "Paguei hoje" leva a conta para hoje com um toque
+    antes = c.ev("document.querySelector('#sec-apagar .pill').textContent")
+    c.pg.click("#sec-apagar ~ .daygroup .item >> nth=0")
+    assert "vence amanhã" in c.txt("#overlay"), c.txt("#overlay")
+    id_ = c.ev("S.form.id")
+    c.pg.click("[data-act=pagohoje]"); c.pg.wait_for_timeout(300)
+    assert c.ev("$('#overlay').hidden")
+    assert c.ev("i=>S.lanc.find(x=>x.id===i).data", id_) == "2026-12-06"
+    assert c.txt("#toast").startswith("Aluguel marcado como pago hoje."), c.txt("#toast")
+    depois = c.ev("document.querySelector('#sec-apagar .pill').textContent")
+    assert int(depois.split()[0]) == int(antes.split()[0]) - 1, (antes, depois)
+    # conta que já passou e lançamento novo: sem o botão
+    c.pg.click("#sec-pagos ~ .daygroup .item >> nth=-1")
+    assert c.ev("document.querySelectorAll('[data-act=pagohoje]').length") == 0
+    c.ev("closeForm()"); c.ev("openForm()")
+    assert c.ev("document.querySelectorAll('[data-act=pagohoje]').length") == 0
+    assert not c.erros, c.erros
+    c.close()
+    c = Ctx(p, width=1200); c.tab("lancamentos")
+    q = c.ev("(()=>{const a=$('#q').getBoundingClientRect(),b=$('#catf').getBoundingClientRect();return[a.top,b.top]})()")
+    assert abs(q[0] - q[1]) < 1, q
+    c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
