@@ -137,6 +137,8 @@ button{cursor:pointer}
 .item .t{font-weight:600;overflow-wrap:anywhere}
 .item .s{font-size:12.5px;color:var(--ink-2);grid-column:1}
 .item .v{font-weight:700;grid-row:1/3;grid-column:2;align-self:center;text-align:right}
+.item.obj .meter{display:block;grid-column:1/-1;height:6px;margin-top:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.item.obj .meter .fill{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .pill{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;background:var(--warn-soft);color:var(--warn);margin-left:6px;vertical-align:1px}
 .empty{padding:28px 16px;text-align:center;color:var(--ink-2)}
 .empty strong{display:block;color:var(--ink);font-family:var(--font-head);font-size:17px;margin-bottom:4px}
@@ -338,7 +340,9 @@ const dataForm=s=>okYMD(s)&&+s.slice(0,4)>=1900;
 const okYM=v=>typeof v==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v),txtOu=v=>v==null?"":String(v);
 const valorOk=v=>{const n=typeof v==="number"?v:parseMoney(v??"");return Number.isFinite(n)&&n>0?r2(n):null};
 function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.data)||valor==null)return null;
-  return{...l,id:String(l.id),desc:txtOu(l.desc),cat:txtOu(l.cat),forma:txtOu(l.forma),motivo:txtOu(l.motivo),valor}}
+  const r={...l,id:String(l.id),desc:txtOu(l.desc),cat:txtOu(l.cat),forma:txtOu(l.forma),motivo:txtOu(l.motivo),valor};
+  if(typeof r.obj!=="string"||!/^[\w-]{1,64}$/.test(r.obj))delete r.obj; /* objetivo ligado (guardar para ele ou pago com ele) */
+  return r}
 function limpaEnt(e){const valor=valorOk(e?.valor);if(!e||e.id==null||!okYMD(e.data)||valor==null)return null;
   return{...e,id:String(e.id),desc:txtOu(e.desc),cat:txtOu(e.cat),valor,rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okYMD(e.ate)?e.ate:""}}
 const limpaLista=(a,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean);
@@ -358,9 +362,15 @@ const DEFAULT_CFG={
     {id:"lazer",nome:"Lazer e saídas",tipo:"Desejo"},{id:"compras",nome:"Compras pessoais",tipo:"Desejo"},
     {id:"assinaturas",nome:"Assinaturas",tipo:"Desejo"},{id:"cuidados",nome:"Cuidados pessoais",tipo:"Desejo"},
     {id:"viagens",nome:"Viagens",tipo:"Desejo"},{id:"presentes",nome:"Presentes e outros",tipo:"Desejo"},
-    {id:"reserva",nome:"Reserva de emergência",tipo:"Futuro"},{id:"dividas",nome:"Dívidas e parcelas",tipo:"Futuro"}
+    {id:"reserva",nome:"Reserva de emergência",tipo:"Futuro"},{id:"dividas",nome:"Dívidas e parcelas",tipo:"Futuro"},
+    {id:"objetivos",nome:"Guardar para objetivos",tipo:"Futuro"}
   ],
   reservaCat:"reserva",
+  /* Objetivos de curto prazo (provisões): dinheiro separado para um gasto planejado, como o quarto das crianças.
+     Guardar = lançamento na categoria objCat com obj=<id> (sai do caixa). Pagar com o objetivo = lançamento em
+     outra categoria com obj=<id>: conta como gasto da categoria, mas não sai do caixa de novo. */
+  objCat:"objetivos",
+  objetivos:[], /* {id,nome,meta,prazo:"AAAA-MM"|"",guardado} */
   catsEntrada:[{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
     {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"eoutros",nome:"Outras entradas"}],
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
@@ -405,6 +415,12 @@ function mergeCfg(saved){
   c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
   if(!okYM(c.reserva.inicio))c.reserva.inicio=D.reserva.inicio;
   if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
+  if(typeof c.objCat!=="string"||!c.objCat)c.objCat=D.objCat;
+  /* configurações de antes dos objetivos não têm a categoria: acrescenta no fim do grupo Futuro */
+  if(!c.cats.some(k=>k.id===c.objCat))c.cats.push({id:c.objCat,nome:"Guardar para objetivos",tipo:"Futuro"});
+  const vObj=v=>{v=Number(v);return Number.isFinite(v)&&v>=0?r2(v):0};
+  c.objetivos=(Array.isArray(c.objetivos)?c.objetivos:[]).filter(o=>o&&typeof o==="object"&&/^[\w-]{1,64}$/.test(String(o.id??""))).slice(0,20)
+    .map(o=>({id:String(o.id),nome:String(o.nome||"Objetivo").slice(0,60),meta:vObj(o.meta),prazo:okYM(o.prazo)?o.prazo:"",guardado:vObj(o.guardado)}));
   return c;
 }
 
@@ -426,6 +442,10 @@ const TABS=[
 ];
 const catOf=id=>S.cfg.cats.find(c=>c.id===id);
 const tipoOf=l=>catOf(l.cat)?.tipo||"Desejo";
+const objOf=id=>S.cfg.objetivos.find(o=>o.id===id);
+/* Pago com um objetivo: o dinheiro já saiu do caixa quando foi guardado, então não sai de novo. */
+const pagoObj=l=>!!l.obj&&l.cat!==S.cfg.objCat;
+const doCaixa=ls=>ls.filter(l=>!pagoObj(l));
 const renda=()=>S.cfg.fixas.reduce((t,x)=>t+x.valor,0); /* renda fixa: soma das entradas do mês (até 4) */
 const fixas=()=>S.cfg.fixas.slice().sort((a,b)=>a.dia-b.dia);
 const catEntOf=id=>S.cfg.catsEntrada.find(c=>c.id===id);
@@ -463,7 +483,7 @@ function flowInfo(y,m){
   /* Um período por dia distinto: entradas no mesmo dia (ou que caem no mesmo dia em meses curtos) dividem o período. */
   const days=[...new Set(E.map(e=>e.d))];
   const K=days.length,bounds=days.slice(1),pIdx=d=>bounds.filter(b=>b<=d).length;
-  const ls=monthLanc(y,m),ex=extrasDoMes(y,m),r=rendaMes(y,m);
+  const ls=doCaixa(monthLanc(y,m)),ex=extrasDoMes(y,m),r=rendaMes(y,m);
   const per=days.map((d0,i)=>({i,n:"Período "+(i+1),de:i===0?1:bounds[i-1],ate:i===K-1?last:bounds[i]-1,nome:E.filter(e=>e.d===d0).map(e=>e.nome).join(" + "),ent:0,ex:0,g:0}));
   E.forEach(e=>{per[pIdx(e.d)].ent+=e.valor});
   ex.forEach(x=>{per[pIdx(parseYMD(x.data).d)].ex+=x.valor});
@@ -506,7 +526,7 @@ function persistCfg(){
   }else lsWrite();
 }
 async function saveLanc(l){
-  const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};if(l.por)body.por=l.por;
+  const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};if(l.por)body.por=l.por;if(l.obj)body.obj=l.obj;
   if(DB){try{await DB.doc("lancamentos/"+l.id).set(body)}catch{toast("Não foi possível salvar o lançamento.");return false}}
   else{const i=S.lanc.findIndex(x=>x.id===l.id);if(i>=0)S.lanc[i]=l;else S.lanc.push(l);lsWrite()}
   return true;
@@ -909,14 +929,14 @@ function alertas(f,y,m,d,td){
   return out;
 }
 function viewHome(){
-  const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),ls=monthLanc(y,m),r=rendaMes(y,m);
+  const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),ls=doCaixa(monthLanc(y,m)),r=rendaMes(y,m);
   const feitos=ls.filter(l=>l.data<=td),real=sum(feitos),aPagar=sum(ls.filter(l=>l.data>td));
   const exRec=sum(f.ex.filter(x=>x.data<=td));
   const entradas=f.fixAte(d)+exRec,disp=entradas-real,fim=f.acum;
   const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
   const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
   const strip=[...Array(7)].map((_,i)=>{
-    const ds=dateAdd(td,i),p=parseYMD(ds),t=sum(S.lanc.filter(l=>l.data===ds)),temIn=entradasEm(ds).length>0;
+    const ds=dateAdd(td,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
     return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${i===0?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
   const prox=S.lanc.filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
@@ -974,6 +994,7 @@ function viewHome(){
     <div class="pagehead"><h2>Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}</h2><button type="button" class="today-btn" data-act="tab" data-tab="reserva">Abrir</button></div>
     <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
     <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
+    ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
   </section>
 
   <section class="panel" aria-label="Gastos do dia">
@@ -984,13 +1005,13 @@ function viewHome(){
         <span class="lbl" style="min-width:150px">${fullDate(dia)}</span>
         <button type="button" class="rot" data-act="dianext" aria-label="Próximo dia">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div>
       ${dia!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
-      <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(diaLs))}</span>
+      <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
       <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>${tip("Saldo estimado em conta ao fim deste dia: entradas até a data menos todos os gastos lançados até a data.")}
     </div>
     ${enHtml}
     <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
       <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
+      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>`}`;
@@ -998,7 +1019,8 @@ function viewHome(){
 
 /* ============ RESUMO (antigo painel) ============ */
 function viewResumo(){
-  const {y,m}=S.ym,c=S.cfg,ls=monthLanc(y,m),r=rendaMes(y,m),g=sum(ls),disp=r-g,f=flowInfo(y,m);
+  const {y,m}=S.ym,c=S.cfg,ls=doCaixa(monthLanc(y,m)),r=rendaMes(y,m),g=sum(ls),disp=r-g,f=flowInfo(y,m);
+  const usoObj=sum(monthLanc(y,m).filter(pagoObj));
   const tipos={Essencial:0,Desejo:0,Futuro:0};ls.forEach(l=>{tipos[tipoOf(l)]+=l.valor});
   const metas=[["Essencial",c.metas.ess,"max"],["Desejo",c.metas.des,"max"],["Futuro",c.metas.fut,"min"]];
   const tot=catTotals(y,m),avg=catAvg(y);
@@ -1008,7 +1030,7 @@ function viewResumo(){
   return head("Fluxo")+`
   <section class="cards" aria-label="Resumo do mês">
     <article class="card out">
-      <p class="eyebrow">Gastos em ${MESES[m].toLowerCase()}${tip("Soma de tudo que foi lançado no mês, inclusive reserva e dívidas.")}</p>
+      <p class="eyebrow">Gastos em ${MESES[m].toLowerCase()}${tip("Soma de tudo que foi lançado no mês, inclusive reserva, dívidas e dinheiro guardado para objetivos."+(usoObj?" Não inclui "+brl(usoObj)+" pagos com objetivos: esse dinheiro saiu do caixa quando foi guardado.":""))}</p>
       <p class="big num">${brl(g)}</p>
       <p class="sub">${ls.length} ${ls.length===1?"lançamento":"lançamentos"} · ${pct(r?g/r:0)} da renda</p>
     </article>
@@ -1021,7 +1043,7 @@ function viewResumo(){
 
 
   <section class="panel">
-    <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta.")}</h2>
+    <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta. Dinheiro guardado para objetivos conta em Futuro no mês em que foi guardado; o que depois é pago com ele não conta de novo.")}</h2>
     <div class="rows">${metas.map(([t,meta,kind])=>{
       const v=tipos[t],p=r?v/r:0,ok=kind==="max"?p<=meta:p>=meta;
       const sc=Math.max(p,meta,.01)*1.08,cls=kind==="max"?(ok?"good":"bad"):(ok?"good":"warn");
@@ -1060,7 +1082,7 @@ function listHTML(){
       return `<div class="daygroup"><h3><span>${dow}, ${pad(p.d)}/${pad(p.m+1)}</span>${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
       <div class="dayc">${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
         <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
+        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
         <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
   };
   /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
@@ -1112,7 +1134,7 @@ function saldoChart(f,y,m,H0){
 }
 function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),td=todayStr(),tp=parseYMD(td),isNow=y===tp.y&&m===tp.m;
-  const ls=monthLanc(y,m),pagos=ls.filter(l=>l.data<=td),aPagar=ls.filter(l=>l.data>td);
+  const ls=doCaixa(monthLanc(y,m)),pagos=ls.filter(l=>l.data<=td),aPagar=ls.filter(l=>l.data>td);
   const entHoje=(isNow?f.fixAte(tp.d)+sum(f.ex.filter(x=>parseYMD(x.data).d<=tp.d)):0);
   const minP=f.series.reduce((a,p)=>p.saldo<a.saldo?p:a,f.series[0]);
   const per=(n,de,ate,ent,gas,sob,extra,exv)=>`<article class="panel"><h2>${n}</h2><p class="hint">Dias ${de} a ${ate}</p>
@@ -1207,6 +1229,68 @@ function reservaInfo(y=S.ym.y){
     .map(([n,k,meta])=>{const falta=Math.max(0,meta-guard);return{n,k,meta,falta,p:meta>0?Math.min(1,guard/meta):1,meses:falta===0?0:rs.aporte>0?Math.ceil(falta/rs.aporte):null}});
   return{calc,custo,guard,aportes:sum(aportes),marcos};
 }
+/* ============ OBJETIVOS (provisões de curto prazo) ============ */
+/* Saldo de um objetivo: já guardado + guardado até hoje − pago com ele até hoje. Lançamentos futuros entram só no previsto. */
+function objInfo(o,td=todayStr()){
+  const ls=S.lanc.filter(l=>l.obj===o.id&&l.data),ap=ls.filter(l=>!pagoObj(l)),us=ls.filter(pagoObj);
+  const ate=a=>sum(a.filter(l=>l.data<=td)),saldo=r2(o.guardado+ate(ap)-ate(us)),usado=r2(ate(us));
+  const previsto=r2(o.guardado+sum(ap)-sum(us)),falta=o.meta>0?r2(Math.max(0,o.meta-saldo-usado)):0;
+  let meses=null;if(o.prazo){const [py,pm]=o.prazo.split("-").map(Number),t=parseYMD(td);meses=(py*12+pm-1)-(t.y*12+t.m)+1}
+  const porMes=falta>0&&meses>0?r2(falta/meses):null;
+  return{saldo,usado,previsto,falta,meses,porMes,n:ls.length,p:o.meta>0?Math.min(1,(saldo+usado)/o.meta):0,
+    concluido:o.meta>0&&usado>0&&saldo<=0};
+}
+const objTag=l=>{if(!l.obj)return"";const o=objOf(l.obj);return o?(pagoObj(l)?" · pago com "+esc(o.nome):" · para "+esc(o.nome)):""};
+const ymTxt=v=>{const [a,b]=v.split("-");return MES3[Number(b)-1].toLowerCase()+"/"+a.slice(2)};
+function objetivosHTML(){
+  const os=S.cfg.objetivos,td=todayStr();
+  const total=r2(sum(os.map(o=>({valor:objInfo(o,td).saldo}))));
+  return `<section class="panel" aria-label="Objetivos">
+    <div class="pagehead"><h2>Objetivos${tip("Dinheiro separado para um gasto planejado (quarto das crianças, viagem, IPVA). Não é investimento nem reserva de emergência. Guardar sai do caixa do mês; quando comprar, lance o gasto na categoria certa e escolha \"Pago com\" o objetivo: ele conta como gasto, mas não sai do caixa de novo.")}</h2>
+      <button type="button" class="today-btn" data-act="newobj">Novo objetivo</button></div>
+    ${os.length?`<p class="hint" style="margin-top:6px">Separado hoje: <b class="num">${brl(total)}</b></p>
+    <div class="list" style="margin-top:10px">${os.map(o=>{const I=objInfo(o,td);
+      const linha=I.concluido?"Concluído · usado "+brl(I.usado)
+        :o.meta>0?(I.falta>0?`Faltam ${brl(I.falta)}${I.porMes?" · "+brl(I.porMes)+"/mês até "+ymTxt(o.prazo):I.meses!=null&&I.meses<=0?" · prazo passou":""}`:"Meta atingida")
+        :(I.usado?"Usado "+brl(I.usado):"Sem meta");
+      return `<button type="button" class="item obj" data-act="editobj" data-id="${esc(o.id)}">
+      <span class="t">${esc(o.nome)}</span><span class="s">${linha}</span><span class="v num">${brl(I.saldo)}</span>
+      ${o.meta>0?`<span class="meter" role="img" aria-label="${pct(I.p,1)} da meta de ${brl(o.meta)}"><span class="fill" style="width:${I.p*100}%"></span></span>`:""}</button>`}).join("")}</div>`
+    :`<p class="hint" style="margin-top:6px">Nenhum objetivo ainda. Crie um para separar dinheiro de um gasto planejado sem contar como gasto do mês.</p>`}
+  </section>`;
+}
+function openObjForm(o){
+  const novo=!o;
+  o=o||{id:"o"+uid().slice(1),nome:"",meta:0,prazo:"",guardado:0};
+  S.oform=o;S.form=null;S.eform=null;S.xform=null;S.confirmDel=false;
+  const I=novo?null:objInfo(o);
+  $("#overlay").innerHTML=`<form class="sheet" id="oform" role="dialog" aria-modal="true" aria-labelledby="ot" novalidate>
+    <div class="lab"><h2 id="ot">${novo?"Novo objetivo":"Editar objetivo"}</h2>${tip("Para guardar, lance na categoria \"Guardar para objetivos\" e escolha este objetivo. Para usar, lance a compra na categoria dela e escolha \"Pago com\" este objetivo.")}</div>
+    ${I?`<p class="hint">Hoje: <b class="num">${brl(I.saldo)}</b>${I.usado?" · usado "+brl(I.usado):""}${I.previsto!==I.saldo?" · previsto "+brl(I.previsto):""}</p>`:""}
+    <div class="form2">
+      <div class="field" style="grid-column:1/-1"><label for="o-nome">Nome</label><input id="o-nome" autocomplete="off" maxlength="60" placeholder="Ex.: Quarto das crianças" value="${esc(o.nome)}" required></div>
+      <div class="field">${lab("o-meta","Meta (R$, opcional)","Quanto você quer juntar. Em branco, o app só acompanha o saldo.")}<input id="o-meta" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${o.meta>0?moneyIn(o.meta):""}"></div>
+      <div class="field">${lab("o-prazo","Até quando (opcional)","Com meta e prazo, o app mostra quanto guardar por mês.")}<input id="o-prazo" type="month" value="${esc(o.prazo)}"></div>
+      <div class="field" style="grid-column:1/-1">${lab("o-guard","Já tinha guardado (R$)","Dinheiro que já estava separado antes de usar o app. Não sai do caixa. O que você guardar daqui para frente, lance como gasto na categoria Guardar para objetivos.")}<input id="o-guard" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${o.guardado>0?moneyIn(o.guardado):""}"></div>
+    </div>
+    <p class="hint" id="oerr" style="color:var(--bad);margin-top:10px" role="alert"></p>
+    <div class="actions"><button type="submit" class="btn">Salvar</button>${novo?"":`<button type="button" class="btn ghost" data-act="objguardar">Guardar dinheiro</button>`}<button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
+      ${novo?"":`<button type="button" class="btn danger" data-act="delobj">Excluir</button>`}</div></form>`;
+  $("#overlay").hidden=false;
+  focusFirst("#o-nome");
+}
+document.addEventListener("submit",ev=>{
+  if(ev.target.id!=="oform")return;ev.preventDefault();
+  const nome=$("#o-nome").value.trim(),err=$("#oerr"),mt=$("#o-meta").value.trim(),gd=$("#o-guard").value.trim(),prazo=$("#o-prazo").value;
+  if(!nome){err.textContent="Dê um nome ao objetivo. Exemplo: Quarto das crianças.";$("#o-nome").focus();return}
+  const meta=mt?valorForm(mt):0,guardado=gd?parseMoney(gd):0;
+  if(meta==null){err.textContent="Confira a meta. Exemplo: 5.000,00.";$("#o-meta").focus();return}
+  if(!(Number.isFinite(guardado)&&guardado>=0)){err.textContent="Confira o valor já guardado. Exemplo: 2.000,00.";$("#o-guard").focus();return}
+  if(prazo&&!okYM(prazo)){err.textContent="Confira o prazo: use mês e ano.";$("#o-prazo").focus();return}
+  const o={id:S.oform.id,nome:nome.slice(0,60),meta:r2(meta),prazo:prazo||"",guardado:r2(guardado)},os=S.cfg.objetivos,i=os.findIndex(x=>x.id===o.id);
+  if(i>=0)os[i]=o;else if(os.length<20)os.push(o);else{err.textContent="Máximo de 20 objetivos.";return}
+  persistCfg();closeForm();toast("Objetivo salvo.");render();
+});
 /* prazo legível: 9 → "9 meses", 129 → "10 anos e 9 meses" */
 function prazo(n){const a=Math.floor(n/12),m=n%12,M=k=>k+" "+(k===1?"mês":"meses"),A=k=>k+" "+(k===1?"ano":"anos");return a?A(a)+(m?" e "+M(m):""):M(m)}
 function projChart(R){
@@ -1229,13 +1313,14 @@ function viewReserva(){
   const c=S.cfg,rs=c.reserva,R=reservaInfo(),sug=renda()*c.aportePct,nx=R.marcos.find(k=>k.p<1)||R.marcos[3];
   const ms=monthsWithData(S.ym.y).length||1;
   const desAvg=sum(yearLanc(S.ym.y).filter(l=>tipoOf(l)==="Desejo"))/ms,corte=desAvg*rs.redirecionar,exAno=[...Array(12)].reduce((s,_,i)=>s+sum(extrasDoMes(S.ym.y,i)),0);
-  return head("Reserva de emergência",true)+`
+  return head("Reserva e objetivos",true)+`
   <section class="cards" style="grid-template-columns:1fr">
     <article class="card in"><p class="eyebrow">Na reserva hoje${tip(brl(rs.guardado||0)+" que você já tinha + "+brl(R.aportes)+" lançados em "+(catOf(c.reservaCat)?.nome||"Reserva")+".")}</p><p class="big num">${brl(R.guard)}</p>
       <div class="meter" role="img" aria-label="${pct(nx.p,1)} de ${esc(nx.n)}"><div class="fill" style="width:${nx.p*100}%"></div></div>
       <p class="sub">${nx.p>=1?(R.custo>0?"Reserva completa: seis meses de despesas essenciais guardados.":"Primeiro colchão atingido. Informe o custo essencial para ver os próximos marcos."):`Faltam <b class="num">${brl(nx.falta)}</b> para ${esc(nx.n.charAt(0).toLowerCase()+nx.n.slice(1))}${nx.meses?" · ~"+prazo(nx.meses):""}`}</p>
       <p class="note">Custo essencial: <span class="num">${brl(R.custo)}</span> por mês (${rs.custo!=null&&rs.custo!==""?"informado por você":"média dos lançamentos"})${tip("Base para as metas de 1, 3 e 6 meses. Para mudar, use Editar em Seus números da reserva.")}</p></article>
   </section>
+  ${objetivosHTML()}
   <section class="panel"><h2>Marcos${tip("Metas pequenas primeiro. Chegar no colchão cria o hábito.")}</h2>
     <div class="rows">${R.marcos.map(k=>`<div class="row"><span class="name">${k.n}</span><span class="val num">${brl(k.meta)}</span>
       <div class="track"><b class="${k.p>=1?"good":""}" style="width:${k.p*100}%"></b></div>
@@ -1361,7 +1446,15 @@ let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width
 /* ============ formulário de lançamento ============ */
 /* Linha-resumo das opções recolhidas do formulário de lançamento (forma · motivo · repetição). */
 function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?`Todo mês, ${n}x`:rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
-function syncResumo(){const r=$("#f-resumo");if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)}
+function syncResumo(){const r=$("#f-resumo"),pg=$("#f-pag"),o=pg&&!$("#f-pagwrap").hidden&&pg.value?objOf(pg.value):null;
+  if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)+(o?" · Pago com "+o.nome:"")}
+/* Categoria "Guardar para objetivos" pede o objetivo; as outras oferecem "Pago com" (recolhido). */
+function syncObjForm(){
+  const cat=$("#f-cat")?.value,g=cat&&cat===S.cfg.objCat,w=$("#f-objwrap"),pw=$("#f-pagwrap");
+  if(w)w.hidden=!g;if(pw)pw.hidden=g;
+  const sel=$("#f-obj"),nm=$("#f-objnome");if(nm&&sel)nm.hidden=sel.value!=="__novo";
+  syncResumo();
+}
 /* Depois de salvar: efeito no "pode gastar por dia" de hoje, se o lançamento cai no mês atual. */
 function efeitoHoje(datas){
   const td=todayStr(),{y,m,d}=parseYMD(td);
@@ -1377,7 +1470,7 @@ function openForm(l,pre){
   const topCats=Object.keys(cnt).filter(id=>catOf(id)).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
   const topDescs=Object.keys(dcnt).sort((a,b)=>dcnt[b]-dcnt[a]).slice(0,40);
   S.form=l;S.confirmDel=false;
-  const o=$("#overlay");
+  const o=$("#overlay"),oc=S.cfg.objCat,os=S.cfg.objetivos;
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
@@ -1388,9 +1481,13 @@ function openForm(l,pre){
       <div class="field"><label for="f-desc">Descrição</label><input id="f-desc" list="dl-desc" autocomplete="off" placeholder="Ex.: Mercado da semana" value="${esc(l.desc)}"><datalist id="dl-desc">${topDescs.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist></div>
       <div class="field" style="grid-column:1/-1"><label for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select>
         ${topCats.length?`<div class="qcats" aria-label="Categorias mais usadas">${topCats.map(id=>`<button type="button" class="today-btn" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${esc(catOf(id).nome)}</button>`).join("")}</div>`:""}</div>
-      <div class="field" style="grid-column:1/-1"><button type="button" class="fmais" data-act="fmais" aria-expanded="false" aria-controls="f-mais"><span class="t" id="f-resumo">${esc(resumoForm(l.forma,l.motivo,novo?"":null))}</span><span class="a">Alterar</span></button></div>
+      <div class="field" id="f-objwrap" style="grid-column:1/-1" ${l.cat===oc?"":"hidden"}>${lab("f-obj","Para qual objetivo","Este dinheiro sai do caixa do mês e fica separado no objetivo. Acompanhe na aba Reserva.")}
+        ${os.length?`<select id="f-obj"><option value="">Escolha…</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat===oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}<option value="__novo">Novo objetivo…</option></select>`:""}
+        <input id="f-objnome" autocomplete="off" maxlength="60" placeholder="Nome do novo objetivo. Ex.: Quarto das crianças" aria-label="Nome do novo objetivo" ${os.length?"hidden":""} style="${os.length?"margin-top:8px":""}"></div>
+      <div class="field" style="grid-column:1/-1"><button type="button" class="fmais" data-act="fmais" aria-expanded="false" aria-controls="f-mais"><span class="t" id="f-resumo">${esc(resumoForm(l.forma,l.motivo,novo?"":null)+(pagoObj(l)&&objOf(l.obj)?" · Pago com "+objOf(l.obj).nome:""))}</span><span class="a">Alterar</span></button></div>
       <div class="form2" id="f-mais" hidden style="grid-column:1/-1;margin-top:0">
       <div class="field"><label for="f-forma">Forma de pagamento</label><select id="f-forma">${opt(FORMAS,l.forma)}</select></div>
+      ${os.length?`<div class="field" id="f-pagwrap" ${l.cat===oc?"hidden":""}>${lab("f-pag","Pago com","Escolha um objetivo quando a compra for paga com dinheiro que você já tinha separado. Conta como gasto da categoria, mas não sai do caixa do mês de novo.")}<select id="f-pag"><option value="">Dinheiro do mês</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat!==oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}</select></div>`:""}
       ${novo?`<div class="field">${lab("f-rep","Repetir","Cria um lançamento por mês, no mesmo dia e com o mesmo valor. Parcelado acrescenta (1/10) na descrição. Depois de criados, cada um pode ser editado ou excluído separadamente.")}<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select></div>
       <div class="field" id="f-nwrap" hidden><label for="f-n">Quantas vezes</label><input id="f-n" type="number" min="2" max="60" value="12" inputmode="numeric"></div>`:""}
       <div class="field" style="grid-column:1/-1">${lab("f-mot","Motivo do gasto","O motivo é o que mais ajuda a enxergar padrões de consumo: hábito, impulso, pressão social.")}<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select></div>
@@ -1402,7 +1499,7 @@ function openForm(l,pre){
   o.hidden=false;
   focusFirst("#f-valor");
 }
-function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null}
+function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
 function openFixaForm(x){
   const novo=!x,n=S.cfg.fixas.length;
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}
@@ -1473,15 +1570,26 @@ document.addEventListener("submit",async e=>{
   if(!data){err.textContent="Escolha a data do gasto.";return}
   if(!dataForm(data)){err.textContent="Confira a data: o ano parece errado.";$("#f-data").focus();return}
   if(!cat){err.textContent="Escolha uma categoria.";return}
+  let obj="",novoObj=null;
+  if(cat===S.cfg.objCat){
+    const sv=$("#f-obj")?.value||"__novo";
+    if(sv==="__novo"){const nm=$("#f-objnome").value.trim();
+      if(!nm){err.textContent=$("#f-obj")?"Escolha para qual objetivo é este dinheiro.":"Dê um nome ao objetivo. Exemplo: Quarto das crianças.";($("#f-obj")&&$("#f-obj").value!=="__novo"?$("#f-obj"):$("#f-objnome")).focus();return}
+      if(S.cfg.objetivos.length>=20){err.textContent="Máximo de 20 objetivos.";return}
+      novoObj={id:"o"+uid().slice(1),nome:nm.slice(0,60),meta:0,prazo:"",guardado:0};obj=novoObj.id;
+    }else if(!sv){err.textContent="Escolha para qual objetivo é este dinheiro.";$("#f-obj").focus();return}
+    else obj=sv;
+  }else if($("#f-pag")&&!$("#f-pagwrap").hidden)obj=$("#f-pag").value;
   const rep=$("#f-rep")?.value||"",n=rep?Math.round(Number($("#f-n").value)):1;
   if(rep&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 vezes.";abrirMais(true);$("#f-n").focus();return}
-  const desc=$("#f-desc").value.trim()||catOf(cat).nome,valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
+  if(novoObj){S.cfg.objetivos.push(novoObj);persistCfg()}
+  const desc=$("#f-desc").value.trim()||(obj&&cat===S.cfg.objCat?"Guardar: "+objOf(obj).nome:catOf(cat).nome),valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
   S.lastForma=forma;S.lastMot=motivo;
   const baseId=S.form.id,dataAntes=S.lanc.some(x=>x.id===baseId)?S.form.data:null; /* editar: o mês antigo também muda */
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
   let ok=true;
   for(let k=0;k<n&&ok;k++){
-    ok=await saveLanc({id:k?uid():baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid()});
+    ok=await saveLanc({id:k?uid():baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid(),...(obj?{obj}:{})});
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
@@ -1492,12 +1600,14 @@ document.addEventListener("submit",async e=>{
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="f-rep"){const w=$("#f-nwrap");w.hidden=!t.value;if(t.value&&$("#f-n"))$("#f-n").value=t.value==="parc"?"10":"12";syncResumo();return}
-  if(["f-forma","f-mot","f-n"].includes(t.id)){syncResumo();return}
+  if(["f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
+  if(t.id==="f-cat"||t.id==="f-obj"){syncObjForm();if(t.value==="__novo")$("#f-objnome")?.focus();return}
   if(t.id==="f-desc"&&S.form&&!S.lanc.some(x=>x.id===S.form.id)){
     const k=t.value.trim().toLowerCase();if(!k||$("#f-cat").value)return;
     const prev=S.lanc.filter(x=>(x.desc||"").trim().toLowerCase()===k).sort((a,b)=>b.data.localeCompare(a.data))[0];
     if(!prev)return;
     $("#f-cat").value=prev.cat;$("#f-forma").value=prev.forma||$("#f-forma").value;$("#f-mot").value=prev.motivo||$("#f-mot").value;
+    if(prev.cat===S.cfg.objCat&&prev.obj&&$("#f-obj")&&objOf(prev.obj))$("#f-obj").value=prev.obj;syncObjForm();
     if(!$("#f-valor").value)$("#f-valor").value=moneyIn(prev.valor);
     document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cat===prev.cat)));
     syncResumo();
@@ -1525,7 +1635,7 @@ function parseBackup(txt){
   /* 1e999 no JSON vira Infinity: passava como válido e era gravado como null (item sumia) */
   const okV=v=>Number.isFinite(Number(v))&&Number(v)>0;
   const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&okV(l.valor))
-    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{})}));
+    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{}),...(okId(l.obj)?{obj:l.obj}:{})}));
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&okV(e.valor))
     .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:""}));
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
@@ -1669,7 +1779,7 @@ document.addEventListener("click",async e=>{
   if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
   if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
-  if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)))}return}
+  if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));syncObjForm()}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
   if(a==="prev"||a==="next"){
@@ -1689,6 +1799,15 @@ document.addEventListener("click",async e=>{
     if(S.cfg.fixas.length<=1){toast("Mantenha ao menos uma entrada.");return}
     const snap=clone(S.cfg.fixas);S.cfg.fixas=S.cfg.fixas.filter(z=>z.id!==S.xform.id);persistCfg();closeForm();
     toast("Entrada excluída.",()=>{S.cfg.fixas=snap;persistCfg()});render();return;
+  }
+  if(a==="newobj")return openObjForm();
+  if(a==="editobj"){const o=objOf(t.dataset.id);if(o)openObjForm(o);return}
+  if(a==="objguardar"){const id=S.oform.id;closeForm();return openForm(null,{cat:S.cfg.objCat,obj:id})}
+  if(a==="delobj"){
+    const id=S.oform.id,n=S.lanc.filter(l=>l.obj===id).length;
+    if(n){$("#oerr").textContent=`Este objetivo tem ${n} ${n===1?"lançamento ligado":"lançamentos ligados"}. Troque ou exclua ${n===1?"o lançamento":"os lançamentos"} antes de excluir o objetivo.`;return}
+    const snap=clone(S.cfg.objetivos);S.cfg.objetivos=S.cfg.objetivos.filter(o=>o.id!==id);persistCfg();closeForm();
+    toast("Objetivo excluído.",()=>{S.cfg.objetivos=snap;persistCfg();render()});render();return;
   }
   if(a==="newent")return openEntForm();
   if(a==="editent"){const e=S.ent.find(x=>x.id===t.dataset.id);if(e)openEntForm(e);return}

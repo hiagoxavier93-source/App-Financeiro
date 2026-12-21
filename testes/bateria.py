@@ -1266,6 +1266,125 @@ CONTRASTE_JS = r"""sel=>{
     return [e.innerText.trim().slice(0,30),+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)]})}"""
 
 
+# ---------------------------------------------------------------- objetivos (provisões)
+def cfg_obj(objetivos=None):
+    cfg = json.loads(json.dumps(CFG))
+    cfg["objetivos"] = objetivos if objetivos is not None else [
+        {"id": "oq", "nome": "Quarto das crianças", "meta": 5000, "prazo": "2027-06", "guardado": 0}]
+    return cfg
+
+
+@teste
+def objetivo_guardar_sai_do_caixa_e_usar_nao_sai_de_novo(p):
+    extra = [{"id": "ap1", "data": "2026-12-03", "desc": "Guardar quarto", "cat": "objetivos", "valor": 2000, "forma": "Pix", "motivo": "Planejado", "obj": "oq"},
+             {"id": "us1", "data": "2026-12-05", "desc": "Cama", "cat": "moradia", "valor": 1500, "forma": "Pix", "motivo": "Planejado", "obj": "oq"},
+             {"id": "fu1", "data": "2026-12-20", "desc": "Guardar mais", "cat": "objetivos", "valor": 300, "forma": "Pix", "motivo": "Planejado", "obj": "oq"}]
+    base = Ctx(p)
+    g0 = base.ev("flowInfo(2026,11).per.reduce((t,P)=>t+P.g,0)"); mor0 = base.ev("catTotals(2026,11).moradia||0")
+    base.close()
+    c = Ctx(p, seed(cfg=cfg_obj(), lanc=LANC + extra))
+    r = c.ev("""(()=>{const f=flowInfo(2026,11),I=objInfo(S.cfg.objetivos[0]);
+      return{g:f.per.reduce((t,P)=>t+P.g,0),mor:catTotals(2026,11).moradia,I}})()""")
+    assert round(r["g"] - g0, 2) == 2300, r          # guardar sai do caixa; a cama paga com o objetivo, não
+    assert round(r["mor"] - mor0, 2) == 1500, r       # mas a cama conta como gasto da categoria
+    I = r["I"]
+    assert I["saldo"] == 500 and I["usado"] == 1500 and I["previsto"] == 800, I  # o aporte do dia 20 ainda não conta
+    assert I["falta"] == 3000 and I["meses"] == 7 and abs(I["porMes"] - 428.57) < 0.01, I
+    c.tab("reserva")
+    t = c.txt()
+    assert "Quarto das crianças" in t and "R$ 500,00" in t and "Faltam R$ 3.000,00" in t and "R$ 428,57/mês até jun/27" in t, t
+    c.tab("lancamentos")
+    t = c.txt()
+    assert "pago com Quarto das crianças" in t and "para Quarto das crianças" in t, t
+    c.tab("painel")
+    assert "Separado para objetivos: R$ 500,00" in c.txt()
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def objetivo_criado_no_formulario_e_pago_com_ele(p):
+    c = Ctx(p)
+    assert c.ev("S.cfg.cats.some(k=>k.id==='objetivos'&&k.tipo==='Futuro')"), "configuração antiga ganha a categoria"
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "2.000,00"); c.pg.select_option("#f-cat", "objetivos")
+    assert c.pg.is_visible("#f-objnome") and not c.pg.query_selector("#f-obj")
+    c.pg.click("#lform button[type=submit]:not([data-again])")
+    assert "nome" in c.txt("#ferr")
+    c.pg.fill("#f-objnome", "Quarto das crianças")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(150)
+    o = c.ev("__store.config.main.objetivos")
+    assert len(o) == 1 and o[0]["nome"] == "Quarto das crianças", o
+    l = c.ev("Object.values(__store.lancamentos).find(l=>l.cat==='objetivos')")
+    assert l["obj"] == o[0]["id"] and l["valor"] == 2000 and l["desc"] == "Guardar: Quarto das crianças", l
+    # compra paga com o objetivo: "Pago com" fica recolhido e aparece no resumo
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "800"); c.pg.select_option("#f-cat", "moradia")
+    assert not c.pg.is_visible("#f-objwrap")
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-pag", o[0]["id"])
+    assert "Pago com Quarto das crianças" in c.txt("#f-resumo")
+    c.pg.fill("#f-desc", "Guarda-roupa"); c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(150)
+    u = c.ev("Object.values(__store.lancamentos).find(l=>l.desc==='Guarda-roupa')")
+    assert u["obj"] == o[0]["id"] and u["cat"] == "moradia", u
+    # editar mantém o vínculo; voltar para "Dinheiro do mês" tira
+    lid = c.ev("S.lanc.find(l=>l.desc==='Guarda-roupa').id")
+    c.ev("id=>openForm(S.lanc.find(l=>l.id===id))", lid)
+    assert "Pago com Quarto das crianças" in c.txt("#f-resumo")
+    c.pg.fill("#f-valor", "850"); c.pg.click("#lform button[type=submit]"); c.pg.wait_for_timeout(150)
+    assert c.ev("id=>__store.lancamentos[id]", lid)["obj"] == o[0]["id"]
+    c.ev("id=>openForm(S.lanc.find(l=>l.id===id))", lid)
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-pag", ""); c.pg.click("#lform button[type=submit]"); c.pg.wait_for_timeout(150)
+    assert "obj" not in c.ev("id=>__store.lancamentos[id]", lid)
+    # objetivo com lançamentos não é excluído
+    c.tab("reserva"); c.pg.click("[data-act=editobj]"); c.pg.click("[data-act=delobj]")
+    assert "lançamento ligado" in c.txt("#oerr")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def objetivo_editar_meta_prazo_e_excluir(p):
+    c = Ctx(p)
+    c.tab("reserva")
+    assert "Nenhum objetivo ainda" in c.txt()
+    c.pg.click("[data-act=newobj]"); c.pg.click("#oform button[type=submit]")
+    assert "nome" in c.txt("#oerr")
+    c.pg.fill("#o-nome", "Viagem"); c.pg.fill("#o-meta", "3.000,00"); c.pg.fill("#o-prazo", "2027-05"); c.pg.fill("#o-guard", "600")
+    c.pg.click("#oform button[type=submit]"); c.pg.wait_for_timeout(150)
+    o = c.ev("__store.config.main.objetivos[0]")
+    assert o["nome"] == "Viagem" and o["meta"] == 3000 and o["prazo"] == "2027-05" and o["guardado"] == 600, o
+    t = c.txt()
+    assert "R$ 600,00" in t and "Faltam R$ 2.400,00 · R$ 400,00/mês até mai/27" in t, t
+    # "Guardar dinheiro" abre o lançamento já com a categoria e o objetivo
+    c.pg.click("[data-act=editobj]"); c.pg.click("[data-act=objguardar]")
+    assert c.ev("$('#f-cat').value") == "objetivos" and c.ev("$('#f-obj').value") == o["id"]
+    c.pg.click("[data-act=closeform]")
+    c.pg.click("[data-act=editobj]"); c.pg.click("[data-act=delobj]"); c.pg.wait_for_timeout(100)
+    assert c.ev("__store.config.main.objetivos.length") == 0
+    c.pg.click("#toast .undo"); c.pg.wait_for_timeout(100)
+    assert c.ev("__store.config.main.objetivos.length") == 1
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def objetivo_saneado_no_backup_e_no_modo_local(p):
+    c = Ctx(p)
+    r = c.ev("""(()=>{const c=mergeCfg({objetivos:[{id:"a",nome:"<b>x</b>",meta:"1e999",prazo:"2027-13",guardado:-5},{nome:"sem id"},null,"lixo"]});
+      return{o:c.objetivos,l:limpaLanc({id:"x",data:"2026-12-01",valor:10,cat:"mercado",obj:{a:1}})}})()""")
+    assert r["o"] == [{"id": "a", "nome": "<b>x</b>", "meta": 0, "prazo": "", "guardado": 0}], r
+    assert "obj" not in r["l"], r
+    c.close()
+    c = Ctx(p, local=True)
+    c.ev("""S.cfg.objetivos=[{id:"oq",nome:"Quarto",meta:0,prazo:"",guardado:0}];persistCfg()""")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "100"); c.pg.select_option("#f-cat", "objetivos"); c.pg.select_option("#f-obj", "oq")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
+    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    assert c.ev("S.lanc.map(l=>l.obj)") == ["oq"] and c.ev("objInfo(S.cfg.objetivos[0]).saldo") == 100
+    b = c.ev("parseBackup(backupJSON())")
+    assert b["lanc"][0]["obj"] == "oq" and b["cfg"]["objetivos"][0]["nome"] == "Quarto", b
+    assert not c.erros, c.erros
+    c.close()
+
+
 @teste
 def contraste_textos_pequenos_nos_dois_temas(p):
     """Selos (a pagar, caixa ok...) e células do mapa Mês a mês precisam de contraste 4,5:1 (texto pequeno)."""
