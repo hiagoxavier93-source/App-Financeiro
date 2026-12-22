@@ -70,7 +70,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 | Caminho | Formato |
 |---|---|
 | `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). |
-| `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo}` |
+| `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo, obj?}` (`obj` = id de um objetivo, ver 5.8) |
 | `entradas/<id>` | Entrada **extra**: `{data, desc, cat, valor, rep, ate}` |
 
 `id` de lançamento: `uid()` (`"l"` + tempo + aleatório). O app assina (`onSnapshot`) as três coleções no `boot()`; as mudanças locais voltam pelo snapshot.
@@ -98,6 +98,8 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
   aportePct:0.1,                     // aporte sugerido = renda fixa × 10%
   cats:[{id,nome,tipo}],             // tipo: "Essencial" | "Desejo" | "Futuro"; 16 categorias padrão
   reservaCat:"reserva",              // id da categoria cujos lançamentos contam como aporte
+  objCat:"objetivos",                // categoria "Guardar para objetivos" (tipo Futuro); mergeCfg acrescenta se faltar
+  objetivos:[{id,nome,meta,prazo,guardado}], // provisões de curto prazo (até 20); meta 0 = sem meta; prazo "AAAA-MM" ou ""
   catsEntrada:[{id,nome}],           // categorias de entrada extra (13º, bônus, PPR, presente, herança…)
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
   tema:"auto"                        // "auto" (segue o aparelho) | "claro" | "escuro"
@@ -150,6 +152,13 @@ Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e 
 - Marcos: colchão (`reserva.colchao`), 1, 3 e 6 meses de custo. Tempo estimado = `ceil(falta ÷ aporte)`.
 - Sugestão de aporte = `renda() × aportePct` (só renda fixa).
 
+### 5.8 Objetivos (provisões de curto prazo: `objInfo`, `pagoObj`, `doCaixa`)
+Dinheiro separado para um gasto planejado (ex.: quarto das crianças). Não é investimento nem reserva de emergência.
+- **Guardar:** lançamento na categoria `objCat` com `obj=<id>`. Sai do caixa (fluxo, Painel) como qualquer gasto; no 60/30/10 conta como Futuro; fica fora de Padrões (tipo Futuro).
+- **Pagar com o objetivo:** lançamento em outra categoria com `obj=<id>` (`pagoObj(l)`). Conta como gasto da categoria (Resumo por categoria, Padrões, médias), mas **não** sai do caixa de novo: `doCaixa()` o tira de `flowInfo`, do Painel, de Fluxo > Caixa e do total/disponível/60-30-10 do Resumo.
+- **Saldo:** `guardado` inicial + guardado até hoje − pago até hoje. Lançamentos futuros só entram no "previsto". `falta = meta − saldo − usado`; com prazo, `porMes = falta ÷ meses até o prazo (incluindo o atual)`.
+- Excluir um objetivo só é possível sem lançamentos ligados. Backup e `limpaLanc` mantêm `obj` só se for um id válido.
+
 ## 6. Telas e navegação
 
 Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Padrões por `S.sub`, lista em `SUBS`; padrão `caixa`), **Reserva** e **Ajustes** (ícone de engrenagem no celular; item na lateral no desktop). A antiga aba Análises foi unificada em Fluxo. Rotas por hash (`rotaDe`, `routeHash`, `syncHash`): `#painel`, `#lancamentos`, `#fluxo` (visão Caixa), `#resumo`, `#padroes`, `#reserva`, `#ajustes`; `#caixa` também abre Fluxo > Caixa e a rota antiga `#analises` abre Fluxo > Resumo. Trocar de visão atualiza o hash. Tocar em Fluxo na navegação volta à última visão usada; "Abrir fluxo" no Painel sempre abre Caixa.
@@ -157,9 +166,9 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 | Tela | O que mostra |
 |---|---|
 | **Painel** | Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
-| **Lançamentos** | Busca por texto, filtro por categoria, lista agrupada por data (do mais recente ao mais antigo; "a pagar" para datas futuras). Toque no item abre a edição. |
+| **Lançamentos** | Busca por texto e filtro por categoria na mesma linha; lista agrupada por data (do mais recente ao mais antigo; bloco "A pagar" para datas futuras, com o dia escrito como "Amanhã" / "Em N dias"). Toque no item abre a edição; numa conta a pagar, o botão **Paguei hoje** muda a data para hoje e salva. |
 | **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas), com um selo só: falta de caixa no período 1, senão acima/dentro do limite. É o único lugar do Fluxo com o limite. |
-| **Reserva** | Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
+| **Reserva** | Título "Reserva e objetivos". Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; **Objetivos** (5.8: saldo, meta, quanto por mês, criar/editar/"Guardar dinheiro"); marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
 | **Fluxo > Resumo** | Gastos e disponível do mês, regra 60/30/10, gastos por categoria vs. média (média e marca só quando diferem do valor do mês). |
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
 | **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
