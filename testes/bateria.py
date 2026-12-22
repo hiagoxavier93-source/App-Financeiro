@@ -1552,6 +1552,39 @@ def painel_cartoes_neutros_e_mais_na_barra(p):
     assert not c.erros, c.erros
     c.close()
 
+@teste
+def centavos_somados_nao_deixam_resto(p):
+    # 106,85+298,34+594,81 = 999,9999999999999 em ponto flutuante: o colchão de R$ 1.000 aparecia "faltam R$ 0,00 · ~1 mês"
+    ls = [{"id": f"a{i}", "data": f"2026-{m:02d}-05", "desc": "Aporte", "cat": "reserva", "valor": v, "forma": "Pix", "motivo": "Necessidade"}
+          for i, (m, v) in enumerate([(9, 106.85), (10, 298.34), (11, 594.81)])]
+    c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG["reserva"], guardado=0, colchao=1000)), lanc=ls))
+    k = c.ev("reservaInfo().marcos[0]")
+    assert k["falta"] == 0 and k["meses"] == 0 and k["p"] == 1, k
+    c.tab("reserva")
+    t = c.txt()
+    assert "faltam R$ 0,00" not in t and "Faltam R$ 0,00" not in t and "Atingido" in t, t[:400]
+    c.close()
+    # 450,30+300,10+249,60 = 1000,0000000000001: com R$ 1.000 recebidos, "Disponível hoje" ficava vermelho em R$ 0,00
+    ls = [{"id": f"g{i}", "data": f"2026-12-0{d}", "desc": "Gasto", "cat": "mercado", "valor": v, "forma": "Pix", "motivo": "Necessidade"}
+          for i, (d, v) in enumerate([(1, 450.3), (2, 300.1), (3, 249.6)])]
+    cfg = dict(CFG, fixas=[{"id": "f1", "nome": "Salário", "valor": 1000, "dia": 1}, {"id": "f2", "nome": "Vale", "valor": 500, "dia": 20}])
+    c = Ctx(p, seed(cfg=cfg, lanc=ls))
+    cls = c.ev("[...document.querySelectorAll('.card .big')].map(e=>e.className)")
+    assert not any("neg" in x for x in cls), cls
+    assert not c.erros, c.erros
+    c.close()
+
+@teste
+def barra_da_reserva_aparece(p):
+    # o estilo .meter saiu junto com a barra do Fluxo (PR 18) e a barra da reserva ficou com 0 px no Painel e na Reserva
+    for t in ["painel", "reserva"]:
+        c = Ctx(p)
+        c.tab(t)
+        r = c.ev("""(()=>{const m=document.querySelector('.meter'),f=m.querySelector('.fill');
+          return {h:m.getBoundingClientRect().height,fh:f.getBoundingClientRect().height,fw:f.getBoundingClientRect().width,w:m.getBoundingClientRect().width}})()""")
+        assert r["h"] >= 8 and r["fh"] >= 6 and 0 < r["fw"] < r["w"], (t, r)
+        c.close()
+
 
 @teste
 def a_pagar_paguei_hoje_e_busca_em_uma_linha(p):
