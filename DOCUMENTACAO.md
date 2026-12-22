@@ -56,7 +56,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 - **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento.
 - **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `addecat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
-- **Formulários modais:** `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
+- **Formulários modais:** o + abre "Nova saída" com a chave Saída/Entrada (`paraent`/`parasaida`); a entrada usa `openEntForm(e,pre)`, com o campo "Confirma uma entrada prevista?" (`syncEntPrev`). `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
 - **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
 - **Responsivo:** celular primeiro, barra inferior `#tabbar` (4 abas); a partir de 900 px entra a lateral `#rail` (inclui Ajustes) e o botão de engrenagem some. No celular, o botão `#fab` (+) abre novo lançamento; no computador ele some e o botão "Novo lançamento" fica no topo da lateral (`data-act="novo"`). As abas usam nomes inteiros (sem abreviação).
 - **Gráficos:** SVG gerado à mão (`saldoChart`, `projChart`), largura via `chartW()`. Há um `ResizeObserver` que re-renderiza Painel, Fluxo e Reserva ao redimensionar.
@@ -71,7 +71,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 |---|---|
 | `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). |
 | `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo, obj?}` (`obj` = id de um objetivo, ver 5.8) |
-| `entradas/<id>` | Entrada **extra**: `{data, desc, cat, valor, rep, ate}` |
+| `entradas/<id>` | Entrada lançada ou extra: `{data, desc, cat, valor, rep, ate, prev?, por?}`. `prev` = id da entrada do mês (`cfg.fixas`) que ela confirma (só com `rep:"nao"`); `cat` = tipo de entrada (`catsEntrada`). |
 
 `id` de lançamento: `uid()` (`"l"` + tempo + aleatório). O app assina (`onSnapshot`) as três coleções no `boot()`; as mudanças locais voltam pelo snapshot.
 
@@ -85,7 +85,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 - Token e confirmação: as regras olham `email_verified` **do token**. Quem confirma o e-mail pelo link e reabre o app pode ter o usuário "confirmado" com o token antigo; `prepararToken` recarrega o usuário e renova o token antes de ler a casa ou os convites (antes isso caía em "Não foi possível conectar"). `conferirDeNovo` repete a checagem ao voltar para o app e a cada 10 s na tela sem casa, então o convite aparece sozinho depois da confirmação.
 - Convite para quem já está numa casa (ex.: criou uma por engano antes de confirmar o e-mail): aparece em Ajustes como "Convite recebido", com "Entrar nesta casa" em dois toques (`nv-trocar`); os dados da casa antiga ficam nela.
 - Erros: a tela de erro só fala em internet quando o aparelho está sem conexão (ou código `unavailable`); nos outros casos mostra o código e oferece "Sair da conta". O dono remove membros (tira o uid e o e-mail); membro que não é dono pode sair. "Sair da conta" apaga o cache local do Firestore e recarrega.
-- **Sem internet:** `CASA_KEY` lembra a casa da conta, e o app abre direto pelo cache do Firestore, sem esperar a rede (`entrarNaCasa(true)`); a troca de casa em outro aparelho é conferida depois. `limitarEsperaDaConta` corta em 4 s a conferência da conta na abertura. A faixa `#rede` (`mostrarRede`) mostra que está sem internet e quantas alterações faltam enviar (`PEND`). O envio só acontece com o app aberto (o iPhone não tem envio em segundo plano para apps web). "Sair da conta" com pendências pede confirmação. Se `firebase-config.js` não carregar, mostra "Sem conexão" em vez de cair no modo local. Testes: `offline_*` em `testes/bateria.py`.
+- **Sem internet:** `CASA_KEY` lembra a casa da conta, e o app abre direto pelo cache do Firestore, sem esperar a rede (`entrarNaCasa(true)`); a troca de casa em outro aparelho é conferida depois. `limitarEsperaDaConta` corta em 4 s a conferência da conta na abertura. A faixa `#rede` (`mostrarRede`) mostra que está sem internet e quantas alterações faltam enviar (`PEND`). O envio só acontece com o app aberto (o iPhone não tem envio em segundo plano para apps web). "Sair da conta" com pendências pede confirmação. `migrarEntradas` (4.5) na nuvem é uma transação (`migrarNaNuvem`): só roda com internet e só grava o que falta no servidor, para uma cópia antiga não passar por cima do outro celular (`fromCache` não serve para isso: ao reabrir o app logo depois de fechar, o Firestore pode dizer que está em dia mesmo sem internet). Se `firebase-config.js` não carregar, mostra "Sem conexão" em vez de cair no modo local. Testes: `offline_*` em `testes/bateria.py`.
 - Quem lançou: `lancamentos.por = uid`; nome em `casas.pessoas[uid].nome` (`quem(l)`), mostrado na lista, no Painel, na edição e em Padrões ("Por pessoa"), só quando a casa tem 2+ pessoas.
 - Testes: `testes/regras.mjs` (38 casos de permissão no emulador) e os testes `nuvem_*` de `testes/bateria.py` (dois aparelhos, convite, tempo real, remoção, levar dados, sair). Rodar com `npm run test:tudo`.
 
@@ -93,7 +93,8 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 
 ```js
 {
-  fixas:[{id,nome,valor,dia}],      // 1 a 4 entradas fixas do mês (salário, adiantamento…)
+  fixas:[{id,nome,valor,dia}],      // 1 a 4 entradas do mês PREVISTAS (salário, adiantamento…), ver 4.5
+  entradasDesde:"2026-12",          // mês a partir do qual as entradas do mês precisam ser confirmadas (gravado na migração)
   limite:0.7,                        // fração da renda do mês que pode ser gasta no período 1
   metas:{ess:0.6,des:0.3,fut:0.1},   // regra 60/30/10 (devem somar 100%)
   aportePct:0.1,                     // aporte sugerido = renda fixa × 10%
@@ -109,6 +110,15 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 
 **Migração (`mergeCfg`):** configurações antigas com `e1`/`e2` viram `fixas` (`f1` "Entrada 1" e `f2` "Entrada 2"); `e1`/`e2` são apagadas; `fixas` é limitada a 4 itens e saneada. Se ficar vazia, volta ao padrão: uma entrada "Salário" sem valor, no dia 5 (o app não traz renda pré-preenchida; o Painel pede para informar a renda enquanto ela for zero). `reserva.inicio` fora de `AAAA-MM` (mês 01–12) volta ao padrão; o campo "Primeiro aporte" recusa texto fora desse formato (`data-kind="ym"`).
 
+### 4.5 Entradas previstas e recebidas (`previstasDoMes`, `aReceber`, `migrarEntradas`)
+
+- `cfg.fixas` é a **previsão**: valor e dia de sempre. A partir de `cfg.entradasDesde`, cada mês espera uma **confirmação**: uma entrada em `entradas/` com `prev` = id da previsão, data no mesmo mês, na data e no valor reais. Antes desse mês as previsões entram sozinhas no dia previsto (como antes).
+- Estados de uma previsão no mês: `auto` (antes do corte), `ok` (confirmada: vale a data e o valor da entrada), `prev` (a receber), `atraso` (passou do dia, ainda conta) e `fora` (atrasada há mais de `LIMITE_ATRASO` = 5 dias: sai do cálculo até ser confirmada).
+- Uma entrada confirmada sai de `extrasDoMes` e entra pela previsão: em `flowInfo` o `E` usa o dia real, então **o período começa no dia em que a entrada caiu**. `fixAte(d)` inclui o que ainda conta (projeção); `recAte(d)` só o que caiu (Painel "Disponível hoje" e Fluxo "Em caixa hoje").
+- Uma previsão é confirmada no máximo uma vez por mês. Se a previsão for excluída, a entrada que a confirmava vira entrada comum (extra).
+- **Migração** (`migrarEntradas`, uma vez, quando os dados chegam): grava `entradasDesde` = mês atual e cria as entradas das previsões com valor que já caíram neste mês, na data prevista, com id fixo `m-<previsão>-<AAAA-MM>` (dois celulares migrando juntos gravam o mesmo documento). Versões antigas do app preservam `entradasDesde` (o `mergeCfg` antigo copia chaves desconhecidas), mas até atualizar contam essas entradas como extras (renda dobrada no mês atual naquele aparelho).
+- `tipoDaPrevisao`: nome com "adiant" ou "vale" sugere o tipo "Adiantamento salarial"; senão "Salário".
+
 ### 4.3 Regras de repetição das entradas extras (`extrasDoMes`)
 
 `rep:"nao"` (só na data), `"ano"` (todo ano, mesmo dia e mês), `"mes"` (todo mês, a partir da data). `ate` (opcional) encerra a repetição. O dia é limitado ao último dia do mês (ex.: 31 vira 30 ou 28). Entradas extras **não** geram lançamentos; são calculadas na hora.
@@ -121,7 +131,7 @@ No formulário de **novo** lançamento, "Repetir" cria de 2 a 60 lançamentos **
 
 ### 5.1 Renda
 - `renda()` = soma de `valor` de `cfg.fixas` (renda fixa).
-- `rendaMes(y,m)` = `renda()` + entradas extras do mês.
+- `rendaMes(y,m)` = entradas do mês que contam (recebidas no valor real, a receber ou atrasadas até 5 dias no valor previsto; ver 4.5) + entradas extras do mês.
 
 ### 5.2 Fluxo de caixa e períodos (`flowInfo(y,m)`)
 - As entradas fixas são ordenadas por dia (limitado ao último dia do mês). **Cada período começa no dia de uma entrada**; entradas que caem no mesmo dia (ou no mesmo dia por causa de um mês curto, ex.: 30 e 31 em fevereiro) dividem o mesmo período, cujo `nome` junta os nomes com " + "; o período 1 vai do dia 1 até o dia anterior à **segunda** entrada. Com N dias distintos de entrada há N períodos.
@@ -166,13 +176,13 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 
 | Tela | O que mostra |
 |---|---|
-| **Painel** | Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
-| **Lançamentos** | Busca por texto e filtro por categoria na mesma linha; lista agrupada por data (do mais recente ao mais antigo; bloco "A pagar" para datas futuras, com o dia escrito como "Amanhã" / "Em N dias"). Toque no item abre a edição; numa conta a pagar, o botão **Paguei hoje** muda a data para hoje e salva. |
+| **Painel** | Aviso para cada entrada prevista atrasada ("ainda conta por mais N dias" ou "saiu do cálculo") com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
+| **Lançamentos** | Busca por texto e filtro por categoria na mesma linha; Tudo / Saídas / Entradas (`S.tipoF`); bloco **A receber** no topo (previsões não confirmadas do mês, com **Recebi**, e entradas futuras); entradas lançadas aparecem em verde com "+" no dia em que caíram; lista agrupada por data (do mais recente ao mais antigo; bloco "A pagar" para datas futuras, com o dia escrito como "Amanhã" / "Em N dias"). Toque no item abre a edição; numa conta a pagar, o botão **Paguei hoje** muda a data para hoje e salva. |
 | **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas), com um selo só: falta de caixa no período 1, senão acima/dentro do limite. É o único lugar do Fluxo com o limite. |
 | **Reserva** | Título "Reserva e objetivos". Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; **Objetivos** (5.8: saldo, meta, quanto por mês, criar/editar/"Guardar dinheiro"); marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
 | **Fluxo > Resumo** | Gastos e disponível do mês, regra 60/30/10, gastos por categoria vs. média (média e marca só quando diferem do valor do mês). |
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
-| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
+| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (previsões, até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
 
 Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
 
