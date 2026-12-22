@@ -133,6 +133,7 @@ button{cursor:pointer}
 .pagohoje span{font-size:13px;color:var(--ink-2)}.pagohoje .btn{min-height:44px;flex:0 0 auto}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:6px}
 .item:hover{border-color:var(--accent)}
+.item.areceber:hover{border-color:var(--line)}.item.areceber .btn{grid-row:1/3;grid-column:2;align-self:center;min-height:44px}
 .secao{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-bottom:2px;border-bottom:1px solid var(--line)}
 .secao:first-child{margin-top:4px}
 .secao h3{font-family:var(--font-head);font-size:16px;font-weight:600}
@@ -352,7 +353,8 @@ function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.
   if(typeof r.obj!=="string"||!/^[\w-]{1,64}$/.test(r.obj))delete r.obj; /* objetivo ligado (guardar para ele ou pago com ele) */
   return r}
 function limpaEnt(e){const valor=valorOk(e?.valor);if(!e||e.id==null||!okYMD(e.data)||valor==null)return null;
-  return{...e,id:String(e.id),desc:txtOu(e.desc),cat:txtOu(e.cat),valor,rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okYMD(e.ate)?e.ate:""}}
+  return{...e,id:String(e.id),desc:txtOu(e.desc),cat:txtOu(e.cat),valor,rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okYMD(e.ate)?e.ate:"",
+    prev:e.rep!=="mes"&&e.rep!=="ano"&&typeof e.prev==="string"&&/^[\w-]{1,64}$/.test(e.prev)?e.prev:""}}
 const limpaLista=(a,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean);
 const uid=()=>"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* Foca o primeiro campo do formulário só se a pessoa ainda não tocou em outro campo dele. */
@@ -379,8 +381,8 @@ const DEFAULT_CFG={
      outra categoria com obj=<id>: conta como gasto da categoria, mas não sai do caixa de novo. */
   objCat:"objetivos",
   objetivos:[], /* {id,nome,meta,prazo:"AAAA-MM"|"",guardado} */
-  catsEntrada:[{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
-    {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"eoutros",nome:"Outras entradas"}],
+  catsEntrada:[{id:"esalario",nome:"Salário"},{id:"eadiant",nome:"Adiantamento salarial"},{id:"eferias",nome:"Férias"},{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
+    {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"efreela",nome:"Renda extra / freela"},{id:"eoutros",nome:"Outras entradas"}],
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
   tema:"auto" /* "auto" (segue o aparelho) | "claro" | "escuro" */
 };
@@ -414,6 +416,10 @@ function mergeCfg(saved){
   const lista=(v,pad,f)=>{const a=(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==="object"&&x.id!=null).map(f);return a.length?a:clone(pad)};
   c.cats=lista(c.cats,D.cats,x=>({id:String(x.id),nome:String(x.nome||"Categoria"),tipo:TIPOS.includes(x.tipo)?x.tipo:"Desejo"}));
   c.catsEntrada=lista(c.catsEntrada,D.catsEntrada,x=>({id:String(x.id),nome:String(x.nome||"Categoria")}));
+  /* tipos de entrada que chegaram com as entradas lançadas (salário, adiantamento…): acrescenta os que faltam */
+  D.catsEntrada.forEach((k,i)=>{if(c.catsEntrada.some(x=>x.id===k.id))return;
+    const o=c.catsEntrada.findIndex(x=>x.id==="eoutros");c.catsEntrada.splice(i<3?i:(o>=0?o:c.catsEntrada.length),0,clone(k))});
+  if(!okYM(c.entradasDesde))delete c.entradasDesde; /* mês em que as entradas do mês passaram a ser confirmadas */
   const fr=(v,p)=>{v=Number(v);return v>=0&&v<=1?v:p};
   c.limite=fr(c.limite,D.limite);c.aportePct=fr(c.aportePct,D.aportePct);
   c.metas=c.metas&&typeof c.metas==="object"?c.metas:clone(D.metas);for(const k in D.metas)c.metas[k]=fr(c.metas[k],D.metas[k]);
@@ -437,7 +443,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false,ecatEdit:false
+  q:"",catF:"",tipoF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false,ecatEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -457,11 +463,33 @@ const doCaixa=ls=>ls.filter(l=>!pagoObj(l));
 const renda=()=>S.cfg.fixas.reduce((t,x)=>t+x.valor,0); /* renda fixa: soma das entradas do mês (até 4) */
 const fixas=()=>S.cfg.fixas.slice().sort((a,b)=>a.dia-b.dia);
 const catEntOf=id=>S.cfg.catsEntrada.find(c=>c.id===id);
-/* Entradas extras de um mês, já expandidas pela repetição (única, todo mês ou todo ano). */
+/* Entradas do mês (cfg.fixas) são PREVISÕES: a partir de cfg.entradasDesde, cada mês espera a confirmação
+   (uma entrada lançada com prev = id da previsão, na data em que o dinheiro caiu de verdade).
+   Antes desse mês valem como antes: entram sozinhas no dia previsto. Estados: auto (antes do corte),
+   ok (recebida), prev (a receber), atraso (passou do dia, ainda conta) e fora (atrasada há mais de LIMITE_ATRASO dias,
+   sai do cálculo até ser confirmada). */
+const LIMITE_ATRASO=5;
+const corteEntradas=()=>okYM(S.cfg.entradasDesde)?S.cfg.entradasDesde:"";
+const tipoDaPrevisao=x=>/adiant|vale/i.test(x.nome||"")?"eadiant":"esalario";
+function previstasDoMes(y,m,td=todayStr()){
+  const last=dim(y,m),mk=`${y}-${pad(m+1)}`,corte=corteEntradas(),usados=new Set();
+  return fixas().map(x=>{
+    const d0=Math.min(x.dia,last),base={id:x.id,nome:x.nome,prevista:x.valor,dia:d0,data:ymd(y,m,d0),mes:mk};
+    if(!corte||mk<corte)return{...base,st:"auto",valor:x.valor,d:d0,ok:true};
+    const r=S.ent.find(e=>e.prev===x.id&&e.rep==="nao"&&e.data.startsWith(mk)&&!usados.has(e.id));
+    if(r){usados.add(r.id);return{...base,st:"ok",valor:r.valor,d:parseYMD(r.data).d,ok:true,ent:r}}
+    const atraso=diasEntre(base.data,td),conta=atraso<=LIMITE_ATRASO;
+    return{...base,st:atraso>0?(conta?"atraso":"fora"):"prev",valor:conta?x.valor:0,d:d0,ok:false,atraso};
+  });
+}
+/* Previsões ainda não confirmadas de um mês, com valor (para "A receber" e os avisos). */
+const aReceber=(y,m)=>previstasDoMes(y,m).filter(p=>!p.ok&&p.prevista>0);
+/* Entradas extras de um mês, já expandidas pela repetição (única, todo mês ou todo ano).
+   Entradas que confirmam uma previsão ficam de fora: entram pela previsão (previstasDoMes). */
 function extrasDoMes(y,m){
-  const out=[],last=dim(y,m);
+  const out=[],last=dim(y,m),conf=new Set(previstasDoMes(y,m).filter(p=>p.ent).map(p=>p.ent.id));
   S.ent.forEach(e=>{
-    if(!e.data)return;
+    if(!e.data||conf.has(e.id))return;
     const p=parseYMD(e.data);let ok;
     if(e.rep==="mes")ok=y*12+m>=p.y*12+p.m;
     else if(e.rep==="ano")ok=m===p.m&&y>=p.y;
@@ -473,11 +501,11 @@ function extrasDoMes(y,m){
   });
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
-const rendaMes=(y,m)=>renda()+sum(extrasDoMes(y,m)); /* renda do mês: fixa + extras */
+const rendaMes=(y,m)=>r2(sum(previstasDoMes(y,m))+sum(extrasDoMes(y,m))); /* renda do mês: entradas do mês (recebidas ou ainda contando) + extras */
 /* Entradas (fixas e extras) que caem em uma data. */
 function entradasEm(ds){
   const p=parseYMD(ds),last=dim(p.y,p.m),out=[];
-  fixas().forEach(e=>{if(Math.min(e.dia,last)===p.d)out.push({n:e.nome,valor:e.valor})});
+  previstasDoMes(p.y,p.m).forEach(e=>{if(e.d===p.d&&e.valor>0)out.push({n:e.ok?e.nome:e.nome+" (previsto)",valor:e.valor})});
   extrasDoMes(p.y,p.m).filter(x=>x.data===ds).forEach(x=>out.push({n:x.desc||catEntOf(x.cat)?.nome||"Entrada extra",valor:x.valor}));
   return out;
 }
@@ -487,7 +515,8 @@ const yearLanc=y=>S.lanc.filter(l=>l.data&&l.data.startsWith(y+"-"));
 /* ============ cálculos ============ */
 function flowInfo(y,m){
   const c=S.cfg,last=dim(y,m);
-  const E=fixas().map(x=>({id:x.id,nome:x.nome,valor:x.valor,d:Math.min(x.dia,last)})).sort((a,b)=>a.d-b.d);
+  /* entradas do mês no dia em que caíram de verdade (ou no dia previsto, se ainda não caíram) */
+  const E=previstasDoMes(y,m).map(x=>({id:x.id,nome:x.nome,valor:x.valor,d:x.d,ok:x.ok,st:x.st})).sort((a,b)=>a.d-b.d);
   /* Um período por dia distinto: entradas no mesmo dia (ou que caem no mesmo dia em meses curtos) dividem o período. */
   const days=[...new Set(E.map(e=>e.d))];
   const K=days.length,bounds=days.slice(1),pIdx=d=>bounds.filter(b=>b<=d).length;
@@ -500,13 +529,13 @@ function flowInfo(y,m){
   const rest=per.slice(1),RS=k=>r2(rest.reduce((t,P)=>t+P[k],0));
   const g1=per[0].g,in1=per[0].in,sobra1=per[0].sobra,limiteR=r2(c.limite*r);
   const byDay={};ls.forEach(l=>{const d=parseYMD(l.data).d;byDay[d]=(byDay[d]||0)+l.valor});
-  const fixAte=d=>E.filter(e=>e.d<=d).reduce((t,e)=>t+e.valor,0);
+  const fixAte=d=>E.filter(e=>e.d<=d).reduce((t,e)=>t+e.valor,0),recAte=d=>E.filter(e=>e.ok&&e.d<=d).reduce((t,e)=>t+e.valor,0);
   const series=[];let cumG=0;
   for(let d=1;d<=last;d++){
     cumG+=byDay[d]||0;
     series.push({d,saldo:r2(fixAte(d)+sum(ex.filter(x=>parseYMD(x.data).d<=d))-cumG)});
   }
-  return{last,E,K,per,pIdx,fixAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
+  return{last,E,K,per,pIdx,fixAte,recAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
     in1,in2:RS("in"),ex,ex1:per[0].ex,ex2:RS("ex"),g1,g2:RS("g"),sobra1,sobra2:RS("sobra"),acum:r2(per.reduce((t,P)=>t+P.sobra,0)),renda:r,limiteR,
     usado:r?g1/r:0,margem:r2(limiteR-g1),okLimite:g1<=limiteR,okCaixa:sobra1>=0,series};
 }
@@ -545,7 +574,7 @@ async function removeLanc(id){
   return true;
 }
 async function saveEnt(e){
-  const body={data:e.data,desc:e.desc,cat:e.cat,valor:e.valor,rep:e.rep,ate:e.ate||""};
+  const body={data:e.data,desc:e.desc,cat:e.cat,valor:e.valor,rep:e.rep,ate:e.ate||""};if(e.prev)body.prev=e.prev;if(e.por)body.por=e.por;
   if(DB){try{await DB.doc("entradas/"+e.id).set(body)}catch{toast("Não foi possível salvar a entrada.");return false}}
   else{const i=S.ent.findIndex(x=>x.id===e.id);if(i>=0)S.ent[i]=e;else S.ent.push(e);lsWrite()}
   return true;
@@ -555,11 +584,23 @@ async function removeEnt(id){
   else{S.ent=S.ent.filter(x=>x.id!==id);lsWrite()}
   return true;
 }
+/* Uma vez por casa/aparelho: a partir do mês atual as entradas do mês passam a ser confirmadas. As que já caíram
+   neste mês viram entradas lançadas na data prevista (a pessoa corrige a data se caiu em outro dia). Os ids são
+   fixos ("m-<previsão>-<AAAA-MM>"): dois celulares migrando ao mesmo tempo gravam o mesmo documento. */
+let migrou=false;
+function migrarEntradas(){
+  if(migrou||corteEntradas())return;migrou=true;
+  const td=todayStr(),{y,m,d}=parseYMD(td),mk=td.slice(0,7);
+  S.cfg.entradasDesde=mk;persistCfg();
+  fixas().forEach(x=>{const dd=Math.min(x.dia,dim(y,m));
+    if(x.valor>0&&dd<=d&&!S.ent.some(e=>e.prev===x.id&&e.data.startsWith(mk)))
+      saveEnt({id:`m-${x.id}-${mk}`,data:ymd(y,m,dd),desc:x.nome,cat:tipoDaPrevisao(x),valor:x.valor,rep:"nao",ate:"",prev:x.id})});
+}
 /* Assina as três coleções de um banco no formato do Claude (doc/collection/onSnapshot). Usado no Claude e na nuvem. */
 let unsubs=[];
 function assinar(db){
   let gotCfg=false,gotLanc=false,gotEnt=false;
-  const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false}render()};
+  const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false;migrarEntradas()}render()};
   [db.collection("entradas").onSnapshot(s=>{S.ent=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaEnt);gotEnt=true;done()},()=>{gotEnt=true;done()}),
    db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
    db.collection("lancamentos").onSnapshot(s=>{S.lanc=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaLanc);gotLanc=true;done()},()=>{gotLanc=true;done()})
@@ -585,7 +626,7 @@ function lerLocal(){const d=lsRead();
    outra salvou apagaria o lançamento dela. O navegador avisa as outras abas a cada gravação; aí lê de novo. */
 window.addEventListener("storage",e=>{if(S.mode==="local"&&e.key===LS_KEY&&e.newValue){lerLocal();render()}});
 function bootLocal(){
-  S.mode="local";lerLocal();S.ready=true;render();
+  S.mode="local";lerLocal();S.ready=true;migrarEntradas();render();
   try{navigator.storage?.persist?.().catch(()=>{})}catch{}
 }
 
@@ -949,7 +990,8 @@ function viewHome(){
   /* somas arredondadas a centavos: 450,30+300,10+249,60 dá 1000,0000000000001 e o "Disponível" ficava vermelho em R$ 0,00 */
   const feitos=ls.filter(l=>l.data<=td),real=r2(sum(feitos)),aPagar=r2(sum(ls.filter(l=>l.data>td)));
   const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
-  const entradas=r2(f.fixAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
+  const entradas=r2(f.recAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
+  const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
   const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
   const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
   const strip=[...Array(7)].map((_,i)=>{
@@ -976,7 +1018,7 @@ function viewHome(){
     ].map(([t,x],i)=>`<div class="passo" role="group" aria-label="Passo ${i+1} de 3"><p class="eyebrow">Passo ${i+1} de 3</p><p class="big">${t}</p><p class="sub">${x}</p></div>`).join("")}</div>
     <div class="hero-pe"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button>
       <div class="pontos" role="group" aria-label="Passos">${[0,1,2].map(i=>`<button type="button" data-act="passo" data-i="${i}" aria-label="Ver passo ${i+1}" aria-current="${i===0}"></button>`).join("")}</div></div>
-  </section>`:rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
+  </section>`:renda()<=0&&rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
     <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
     <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
@@ -986,6 +1028,7 @@ function viewHome(){
       :`<p class="big num">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
   </section>`}
   ${inicio?"":`
+  ${atrasadas.map(p=>`<div class="pagohoje" style="margin:0"><span><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado. ${p.st==="fora"?"Saiu do cálculo até você confirmar.":`Ainda conta no cálculo por mais ${LIMITE_ATRASO-p.atraso+1} ${LIMITE_ATRASO-p.atraso+1===1?"dia":"dias"}.`}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
   <section aria-label="Realizado e disponível">
     <div class="cards">
@@ -1085,20 +1128,41 @@ function viewResumo(){
 /* ============ LANÇAMENTOS ============ */
 function filteredLanc(){
   const {y,m}=S.ym,q=S.q.trim().toLowerCase();
+  if(S.tipoF==="ent")return[];
   return monthLanc(y,m).filter(l=>(!S.catF||l.cat===S.catF)&&(!q||(l.desc||"").toLowerCase().includes(q)||(catOf(l.cat)?.nome||"").toLowerCase().includes(q)));
+}
+/* Entradas lançadas no mês (só as de uma vez: salário confirmado, presente…). As que repetem ficam em Ajustes. */
+function filteredEnt(){
+  const {y,m}=S.ym,q=S.q.trim().toLowerCase(),mk=`${y}-${pad(m+1)}`;
+  if(S.tipoF==="sai"||S.catF)return[];
+  return S.ent.filter(e=>e.rep==="nao"&&e.data.startsWith(mk)&&(!q||(e.desc||"").toLowerCase().includes(q)||(catEntOf(e.cat)?.nome||"").toLowerCase().includes(q)));
+}
+const entItem=e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
+  <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada")}</span>
+  <span class="s">${esc(catEntOf(e.cat)?.nome||"Entrada")}${e.prev?" · confirma a previsão":""}${quem(e)?" · por "+esc(quem(e)):""}</span>
+  <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`;
+/* Bloco "A receber" de Lançamentos: entradas do mês ainda não confirmadas, com o botão Recebi. */
+function aReceberHTML(){
+  const {y,m}=S.ym,td=todayStr(),ps=aReceber(y,m),fut=filteredEnt().filter(e=>e.data>td);
+  if(!ps.length&&!fut.length||S.tipoF==="sai")return"";
+  const st=p=>p.st==="prev"?(p.data===td?"Previsto para hoje":"Previsto para "+fmtDM(p.data)):p.st==="atraso"?`Atrasado ${p.atraso} ${p.atraso===1?"dia":"dias"} · ainda conta no cálculo`:`Atrasado ${p.atraso} dias · fora do cálculo`;
+  return `<div class="secao" id="sec-areceber"><h3>A receber${tip("Entradas do mês que você espera receber. Quando o dinheiro cair, toque em Recebi e confira a data e o valor. O app passa a usar a data real no Painel e no Fluxo. Uma entrada atrasada continua contando por até "+LIMITE_ATRASO+" dias.")}</h3><span class="num" style="color:var(--good)">+${brl(sum(ps.map(p=>({valor:p.prevista})))+sum(fut))}</span></div>
+  <div class="dayc">${ps.map(p=>`<div class="item areceber"><span class="t">${esc(p.nome)}</span><span class="s">${st(p)} · <b class="num">${brl(p.prevista)}</b></span>
+    <button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}${fut.map(entItem).join("")}</div>`;
 }
 function listHTML(){
   const ls=filteredLanc().sort((a,b)=>b.data.localeCompare(a.data)||(b.valor-a.valor)),td=todayStr();
-  if(!ls.length)return `<div class="empty"><strong>${S.q.trim()||S.catF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
+  const ents=filteredEnt().filter(e=>e.data<=td),topo=aReceberHTML();
+  if(!ls.length&&!ents.length)return topo+`<div class="empty"><strong>${S.q.trim()||S.catF||S.tipoF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
   /* Dias como no extrato: um cartão por dia; total do dia só quando há 2 ou mais itens. */
-  const dias=(lista,asc)=>{
-    const groups={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));
+  const dias=(lista,asc,ee=[])=>{
+    const groups={},eg={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));ee.forEach(e=>{(eg[e.data]=eg[e.data]||[]).push(e);groups[e.data]=groups[e.data]||[]});
     const ks=Object.keys(groups).sort();if(!asc)ks.reverse();
     return ks.map(d=>{
       const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
       const dt=`${dow}, ${pad(p.d)}/${pad(p.m+1)}`;
       return `<div class="daygroup"><h3>${asc?`<span><span class="quando">${quandoVence(d)}</span><small>${dt}</small></span>`:`<span>${dt}</span>`}${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
-      <div class="dayc">${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
+      <div class="dayc">${(eg[d]||[]).map(entItem).join("")}${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
         <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
         <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
         <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
@@ -1106,11 +1170,15 @@ function listHTML(){
   /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
   const fut=ls.filter(l=>l.data>td),pagos=ls.filter(l=>l.data<=td);
   const secao=(id,titulo,lista,extra)=>`<div class="secao" id="${id}"><h3>${titulo}${extra||""}</h3><span class="num">${brl(sum(lista))}</span></div>`;
-  return (fut.length?secao("sec-apagar","A pagar",fut,` <span class="pill">${fut.length} ${fut.length===1?"conta":"contas"}</span>`)+dias(fut,true):"")
-    +(pagos.length?(fut.length?secao("sec-pagos","Já pagos",pagos):"")+dias(pagos,false):"");
+  return topo+(fut.length?secao("sec-apagar","A pagar",fut,` <span class="pill">${fut.length} ${fut.length===1?"conta":"contas"}</span>`)+dias(fut,true):"")
+    +(pagos.length||ents.length?(fut.length?secao("sec-pagos",S.tipoF==="ent"?"Recebidas":"Já pagos",pagos):"")+dias(pagos,false,ents):"");
+}
+function lsumHTML(){
+  const ls=filteredLanc(),es=filteredEnt();
+  return (S.tipoF==="ent"?"":`${ls.length} ${ls.length===1?"saída":"saídas"} · <b class="num">${brl(sum(ls))}</b>`)
+    +(es.length?`${S.tipoF==="ent"?"":" · "}${es.length} ${es.length===1?"entrada":"entradas"} · <b class="num" style="color:var(--good)">+${brl(sum(es))}</b>`:S.tipoF==="ent"?"Nenhuma entrada lançada":"");
 }
 function viewLanc(){
-  const ls=filteredLanc();
   return head("Lançamentos")+`
   <section class="panel">
     <div class="tools uma">
@@ -1118,13 +1186,14 @@ function viewLanc(){
       <div class="catf"><select id="catf" aria-label="Filtrar por categoria"><option value="">Categorias</option>
         ${S.cfg.cats.map(k=>`<option value="${esc(k.id)}" ${S.catF===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
     </div>
-    <p class="hint" id="lsum" style="margin-top:10px">${ls.length} ${ls.length===1?"lançamento":"lançamentos"} · <b class="num">${brl(sum(ls))}</b></p>
+    <div class="seg" role="group" aria-label="Mostrar" style="margin-top:10px">${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
+    <p class="hint" id="lsum" style="margin-top:10px">${lsumHTML()}</p>
     <div class="list" id="list">${listHTML()}</div>
   </section>`;
 }
 function refreshList(){
   const l=$("#list");if(!l)return;l.innerHTML=listHTML();
-  const ls=filteredLanc();$("#lsum").innerHTML=`${ls.length} ${ls.length===1?"lançamento":"lançamentos"} · <b class="num">${brl(sum(ls))}</b>`;
+  $("#lsum").innerHTML=lsumHTML();
 }
 
 /* ============ FLUXO ============ */
@@ -1153,7 +1222,7 @@ function saldoChart(f,y,m,H0){
 function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),td=todayStr(),tp=parseYMD(td),isNow=y===tp.y&&m===tp.m;
   const ls=doCaixa(monthLanc(y,m)),pagos=ls.filter(l=>l.data<=td),aPagar=ls.filter(l=>l.data>td);
-  const entHoje=(isNow?f.fixAte(tp.d)+sum(f.ex.filter(x=>parseYMD(x.data).d<=tp.d)):0);
+  const entHoje=(isNow?f.recAte(tp.d)+sum(f.ex.filter(x=>parseYMD(x.data).d<=tp.d)):0);
   const minP=f.series.reduce((a,p)=>p.saldo<a.saldo?p:a,f.series[0]);
   const per=(n,de,ate,ent,gas,sob,extra,exv)=>`<article class="panel"><h2>${n}</h2><p class="hint">Dias ${de} a ${ate}</p>
     <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
@@ -1370,7 +1439,7 @@ function viewReserva(){
 /* ============ AJUSTES ============ */
 function viewAjustes(){
   const c=S.cfg,soma=c.metas.ess+c.metas.des+c.metas.fut,okSoma=Math.abs(soma-1)<0.0001;
-  const lista=[...S.ent].sort((a,b)=>(b.data||"").localeCompare(a.data||""));
+  const lista=S.ent.filter(e=>!e.prev).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   const repTxt=e=>{const p=parseYMD(e.data);return e.rep==="mes"?`Todo mês, desde ${fmtDM(e.data)}/${p.y}`:e.rep==="ano"?`Todo ano em ${pad(p.d)}/${pad(p.m+1)}`:`${fmtDM(e.data)}/${p.y}`};
   const tp=parseYMD(todayStr()),exMesAtual=sum(extrasDoMes(tp.y,tp.m));
   return `<div class="pagehead"><h1>Ajustes</h1></div>
@@ -1379,7 +1448,7 @@ function viewAjustes(){
   ${S.mode==="local"?`<div class="banner">Dados salvos só neste aparelho. Faça um backup de vez em quando (fim da página).${tip("Os dados ficam no navegador deste aparelho. Instalado na tela inicial, o app não perde os dados sozinho, mas limpar os dados do navegador ou trocar de celular apaga tudo. Use Backup para guardar uma cópia ou levar para outro aparelho.")}</div>`:""}
   <section class="panel"><h2>Aparência${tip("Automático segue o tema claro ou escuro do aparelho. A escolha vale em todos os aparelhos em que você abrir o app.")}</h2>
     <div class="seg" role="group" aria-label="Fundo" style="margin-top:10px">${TEMAS.map(([k,n])=>`<button type="button" data-act="tema" data-v="${k}" aria-pressed="${(c.tema||"auto")===k}">${n}</button>`).join("")}</div></section>
-  <section class="panel"><h2>Entradas do mês${tip("Até 4 entradas fixas por mês, cada uma com valor e dia. A renda fixa é a soma delas, e cada período do fluxo começa no dia de uma entrada.")}</h2>
+  <section class="panel"><h2>Entradas do mês${tip("Até 4 entradas que você espera todo mês, com o valor e o dia de sempre. São uma previsão: quando o dinheiro cair, confirme em Lançamentos > A receber (Recebi), com a data e o valor reais. Cada período do fluxo começa no dia em que uma delas caiu.")}</h2>
     <div class="list" style="margin-top:10px">${fixas().map(x=>`<button type="button" class="item" data-act="editfixa" data-id="${esc(x.id)}">
       <span class="t">${esc(x.nome)}</span><span class="s">Todo dia ${x.dia}</span>${x.valor>0?`<span class="v num" style="color:var(--good)">+${brl(x.valor)}</span>`:`<span class="v" style="color:var(--accent)">Informe o valor</span>`}</button>`).join("")}</div>
     <p class="hint" style="margin-top:8px">${renda()>0?`Renda fixa: <b class="num">${brl(renda())}</b> · ${c.fixas.length} de 4 entradas`:"Toque na entrada para informar quanto entra."}</p>
@@ -1413,7 +1482,7 @@ function viewAjustes(){
   <section class="panel"><h2>Importar lançamentos${tip("Copie as linhas de uma planilha (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo, nesta ordem) e cole aqui. Os lançamentos são somados aos que já existem; os repetidos (mesma data, descrição e valor) são ignorados.")}</h2>
     <p class="hint" style="margin-top:6px">Traga os gastos de uma planilha sem digitar um por um.</p>
     <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="impabrir">Colar da planilha</button></div></section>
-  <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas extras) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
+  <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
     <p class="hint" style="margin-top:6px">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} · ${S.ent.length} ${S.ent.length===1?"entrada extra":"entradas extras"}</p>
     <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode!=="db"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
       <button type="button" class="btn ghost" data-act="bkpaste">Colar dados</button><label class="btn ghost">Abrir arquivo<input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden></label></div></section>`;
@@ -1493,7 +1562,8 @@ function openForm(l,pre){
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
-    <h2 id="ft">${novo?"Novo lançamento":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
+    ${novo?`<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:10px"><button type="button" aria-pressed="true">Saída</button><button type="button" data-act="paraent" aria-pressed="false">Entrada</button></div>`:""}
+    <h2 id="ft">${novo?"Nova saída":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
     ${!novo&&l.data>todayStr()?`<div class="pagohoje"><span>A pagar · vence ${quandoVence(l.data).toLowerCase()}, ${fmtDM(l.data)}</span><button type="button" class="btn" data-act="pagohoje">Paguei hoje</button></div>`:""}
     <div class="form2">
       <div class="field" style="grid-column:1/-1"><label for="f-valor">Valor</label><div class="vbig"><span aria-hidden="true">R$</span><input id="f-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div></div>
@@ -1538,26 +1608,44 @@ function openFixaForm(x){
   $("#overlay").hidden=false;
   x.valor===0?focusFirst("#x-valor"):focusFirst("#x-nome",true); /* renda ainda sem valor: vai direto ao valor */
 }
-function openEntForm(e){
+/* Previsões que uma entrada pode confirmar: as ainda abertas no mês da data, mais a que ela já confirma. */
+function previsoesPara(data,e){
+  if(!dataForm(data))return[];const p=parseYMD(data);
+  return previstasDoMes(p.y,p.m).filter(x=>x.st!=="auto"&&x.prevista>0&&(!x.ok||(e&&x.ent&&x.ent.id===e.id)));
+}
+function syncEntPrev(){
+  const sel=$("#e-prev"),w=$("#e-prevwrap");if(!sel||!w)return;
+  const data=$("#e-data").value,rep=$("#e-rep").value,atual=sel.value,ps=rep==="nao"?previsoesPara(data,S.eform):[];
+  sel.innerHTML=`<option value="">Não, é outra entrada</option>`+ps.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)} de ${fmtDM(x.data)} (${brl(x.prevista)})</option>`).join("");
+  sel.value=ps.some(x=>x.id===atual)?atual:"";w.hidden=!ps.length;
+  /* confirmando uma previsão, repetição não se aplica; "repetir até" só aparece quando repete */
+  $("#e-repwrap").hidden=!!sel.value;$("#e-atewrap").hidden=rep==="nao";
+  const x=ps.find(z=>z.id===sel.value),v=valorForm($("#e-valor").value),dif=x&&v!=null?r2(v-x.prevista):0;
+  $("#e-dif").textContent=x&&Math.abs(dif)>=0.01?`${brl(Math.abs(dif))} ${dif>0?"acima":"abaixo"} do previsto. Vale o valor que caiu.`:"";
+}
+function openEntForm(e,pre){
   const novo=!e;
-  e=e||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",rep:"nao",ate:""};
+  e=e||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",rep:"nao",ate:"",prev:"",...(pre||{})};
   S.eform=e;S.form=null;S.confirmDel=false;
   const reps=[["nao","Só esta vez"],["ano","Todo ano nesta data"],["mes","Todo mês neste dia"]];
   $("#overlay").innerHTML=`<form class="sheet" id="eform" role="dialog" aria-modal="true" aria-labelledby="et" novalidate>
-    <div class="lab"><h2 id="et">${novo?"Nova entrada extra":"Editar entrada extra"}</h2>${tip("Soma na renda do mês, no caixa e no fluxo, no dia da data informada.")}</div>
+    ${novo&&!e.prev?`<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:10px"><button type="button" data-act="parasaida" aria-pressed="false">Saída</button><button type="button" aria-pressed="true">Entrada</button></div>`:""}
+    <div class="lab"><h2 id="et">${e.prev&&novo?"Confirmar entrada":novo?"Nova entrada":"Editar entrada"}</h2>${tip("Soma na renda do mês, no caixa e no fluxo, no dia da data informada. Use a data em que o dinheiro caiu (ou vai cair).")}</div>
     <div class="form2">
       <div class="field"><label for="e-valor">Valor (R$)</label><input id="e-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${e.valor===""?"":moneyIn(e.valor)}" required></div>
       <div class="field"><label for="e-data">Data</label><input id="e-data" type="date" value="${esc(e.data)}" required></div>
       <div class="field" style="grid-column:1/-1"><label for="e-desc">Descrição</label><input id="e-desc" autocomplete="off" placeholder="Ex.: 13º salário, 2ª parcela" value="${esc(e.desc)}"></div>
-      <div class="field"><label for="e-cat">Categoria</label><select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
-      <div class="field"><label for="e-rep">Repetição</label><select id="e-rep">${reps.map(([v,t])=>`<option value="${v}" ${(e.rep||"nao")===v?"selected":""}>${t}</option>`).join("")}</select></div>
-      <div class="field" style="grid-column:1/-1">${lab("e-ate","Repetir até (opcional)","Só vale para entradas que se repetem. Em branco, repete sem data final.")}<input id="e-ate" type="date" value="${esc(e.ate||"")}"></div>
+      <div class="field" id="e-prevwrap" style="grid-column:1/-1" hidden>${lab("e-prev","Confirma uma entrada prevista?","Ligue ao salário ou adiantamento esperado deste mês. Ele sai de A receber e o app passa a usar a data e o valor que você informar.")}<select id="e-prev"><option value="${esc(e.prev||"")}"></option></select><p class="hint" id="e-dif" style="margin-top:6px"></p></div>
+      <div class="field"><label for="e-cat">Tipo</label><select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
+      <div class="field" id="e-repwrap"><label for="e-rep">Repetição</label><select id="e-rep">${reps.map(([v,t])=>`<option value="${v}" ${(e.rep||"nao")===v?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="field" id="e-atewrap" style="grid-column:1/-1">${lab("e-ate","Repetir até (opcional)","Só vale para entradas que se repetem. Em branco, repete sem data final.")}<input id="e-ate" type="date" value="${esc(e.ate||"")}"></div>
     </div>
     <p class="hint" id="eerr" style="color:var(--bad);margin-top:10px" role="alert"></p>
     <div class="actions"><button type="submit" class="btn">Salvar</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
       ${novo?"":`<button type="button" class="btn danger" data-act="delent">Excluir</button>`}</div></form>`;
   $("#overlay").hidden=false;
-  focusFirst("#e-valor");
+  $("#e-prev").value=e.prev||"";syncEntPrev();
+  focusFirst("#e-valor",!!e.prev);
 }
 document.addEventListener("submit",ev=>{
   if(ev.target.id!=="xform")return;ev.preventDefault();
@@ -1577,9 +1665,11 @@ document.addEventListener("submit",async ev=>{
   if(!cat){err.textContent="Escolha uma categoria.";return}
   if(rep!=="nao"&&ate&&!dataForm(ate)){err.textContent="Confira a data final: o ano parece errado.";$("#e-ate").focus();return}
   if(rep!=="nao"&&ate&&ate<data){err.textContent="A data final precisa ser depois da data de entrada.";return}
-  const e={id:S.eform.id,data,desc:$("#e-desc").value.trim()||catEntOf(cat).nome,cat,valor:Math.round(v*100)/100,rep,ate:rep==="nao"?"":ate};
+  const prev=rep==="nao"&&!$("#e-prevwrap").hidden?$("#e-prev").value:"",px=prev?S.cfg.fixas.find(x=>x.id===prev):null;
+  const e={id:S.eform.id,data,desc:$("#e-desc").value.trim()||(px?px.nome:catEntOf(cat).nome),cat,valor:Math.round(v*100)/100,rep,ate:rep==="nao"?"":ate,prev,por:S.eform.por||meuUid()};
+  const antes=S.ent.find(x=>x.id===e.id);
   closeForm();
-  if(await saveEnt(e))toast("Entrada salva.");
+  if(await saveEnt(e))toast((px?`${px.nome} confirmado em ${fmtDM(data)}.`:"Entrada salva.")+efeitoHoje([data,antes?.data]));
   render();
 });
 document.addEventListener("submit",async e=>{
@@ -1619,6 +1709,11 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
+  if(["e-data","e-rep","e-prev"].includes(t.id)){syncEntPrev();return}
+  if(t.id==="e-cat"&&S.eform&&$("#e-prev")&&!$("#e-prev").value){
+    /* tipo salário ou adiantamento: sugere a previsão do mesmo tipo ainda aberta no mês */
+    const x=previsoesPara($("#e-data").value,S.eform).find(z=>tipoDaPrevisao(z)===t.value&&!z.ok);
+    if(x){$("#e-prev").value=x.id;syncEntPrev()}return}
   if(t.id==="f-rep"){const w=$("#f-nwrap");w.hidden=!t.value;if(t.value&&$("#f-n"))$("#f-n").value=t.value==="parc"?"10":"12";syncResumo();return}
   if(["f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
   if(t.id==="f-cat"||t.id==="f-obj"){syncObjForm();if(t.value==="__novo")$("#f-objnome")?.focus();return}
@@ -1633,6 +1728,7 @@ document.addEventListener("change",e=>{
     syncResumo();
   }
 });
+document.addEventListener("input",e=>{if(e.target.id==="e-valor")syncEntPrev()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeForm()});
 /* janela aberta: o resto da tela fica inerte (Tab não sai do formulário) e, ao fechar, o foco volta a quem abriu */
@@ -1657,7 +1753,8 @@ function parseBackup(txt){
   const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&okV(l.valor))
     .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{}),...(okId(l.obj)?{obj:l.obj}:{})}));
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&okV(e.valor))
-    .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:""}));
+    .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:"",
+      ...(okId(e.prev)&&(e.rep||"nao")==="nao"?{prev:e.prev}:{}),...(okId(e.por)?{por:e.por}:{})}));
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
 }
 async function importBackup(b){
@@ -1673,6 +1770,8 @@ async function importBackup(b){
       await Promise.all(velhosE.map(e=>DB.doc("entradas/"+e.id).delete()));
     }catch{toast("Não foi possível restaurar tudo. Tente de novo.");return false}
   }else{S.cfg=b.cfg;S.lanc=b.lanc;S.ent=b.ent;lsWrite()}
+  /* backup de antes das entradas confirmadas: o mês atual passa a esperar confirmação, como na primeira abertura */
+  migrou=false;if(!DB)migrarEntradas();
   applyTema(b.cfg.tema);return true;
 }
 function openBackupForm(texto){
@@ -1692,7 +1791,7 @@ function bkCheck(){
   const b=parseBackup($("#b-txt").value);S.bform.b=null;$("#bsum").textContent="";
   if(b.erro){$("#berr").textContent=b.erro;$("#bgo").textContent="Continuar";$("#bgo").classList.remove("danger","armed");return}
   $("#berr").textContent="";S.bform.b=b;
-  $("#bsum").textContent=`O backup tem ${b.lanc.length} ${b.lanc.length===1?"lançamento":"lançamentos"} e ${b.ent.length} ${b.ent.length===1?"entrada extra":"entradas extras"}${b.ignorados?` (${b.ignorados} ${b.ignorados===1?"item inválido ignorado":"itens inválidos ignorados"})`:""}. Os ${S.lanc.length} lançamentos e ${S.ent.length} entradas extras de agora serão substituídos.`;
+  $("#bsum").textContent=`O backup tem ${b.lanc.length} ${b.lanc.length===1?"lançamento":"lançamentos"} e ${b.ent.length} ${b.ent.length===1?"entrada":"entradas"}${b.ignorados?` (${b.ignorados} ${b.ignorados===1?"item inválido ignorado":"itens inválidos ignorados"})`:""}. Os ${S.lanc.length} lançamentos e ${S.ent.length} entradas de agora serão substituídos.`;
   $("#bgo").textContent="Substituir meus dados";$("#bgo").classList.add("danger","armed");
 }
 document.addEventListener("submit",async ev=>{
@@ -1831,7 +1930,15 @@ document.addEventListener("click",async e=>{
     toast("Objetivo excluído.",()=>{S.cfg.objetivos=snap;persistCfg();render()});render();return;
   }
   if(a==="newent")return openEntForm();
-  if(a==="editent"){const e=S.ent.find(x=>x.id===t.dataset.id);if(e)openEntForm(e);return}
+  if(a==="paraent"){const v=$("#f-valor")?.value||"",d=$("#f-data")?.value||todayStr();closeForm();return openEntForm(null,{valor:valorForm(v)??"",data:d})}
+  if(a==="parasaida"){const v=$("#e-valor")?.value||"",d=$("#e-data")?.value||todayStr();closeForm();return openForm(null,{valor:valorForm(v)??"",data:d})}
+  if(a==="tipof"){S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";return doRender()}
+  if(a==="recebi"){
+    const mk=t.dataset.mes||"",p=okYM(mk)?parseYMD(mk+"-01"):null,x=p&&aReceber(p.y,p.m).find(z=>z.id===t.dataset.id);if(!x)return;
+    const td=todayStr(),data=td.startsWith(mk)?td:x.data; /* caiu hoje (ou antes): a pessoa ajusta a data se preciso */
+    return openEntForm(null,{prev:x.id,valor:x.prevista,data,desc:x.nome,cat:tipoDaPrevisao(x)});
+  }
+  if(a==="editent"){const e=S.ent.find(x=>x.id===t.dataset.id);if(e)openEntForm({...e});return}
   if(a==="delent"){
     const id=S.eform.id,old=S.ent.find(x=>x.id===id);closeForm();if(await removeEnt(id))toast("Entrada excluída.",old?()=>saveEnt({...old}):null);render();return;
   }
