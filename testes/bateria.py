@@ -203,7 +203,7 @@ def item_estragado_no_banco_nao_quebra_telas(p):
             assert "NaN" not in c.txt(), f"NaN na aba {t} (local={local})"
         assert c.ev("S.lanc.map(l=>l.id).sort().join()") == "x1,x2", c.ev("S.lanc")
         assert c.ev("S.lanc.find(l=>l.id==='x2').valor") == 10.5
-        assert c.ev("S.ent.length") == 0
+        assert c.ev("S.ent.filter(e=>!e.prev).length") == 0  # só a entrada criada pela migração (salário já caiu)
         assert c.erros == [], c.erros
         c.close()
 
@@ -265,11 +265,11 @@ def lista_separa_a_pagar_e_um_cartao_por_dia(p):
     r = c.ev("""(()=>{const sec=[...document.querySelectorAll('#list .secao h3')].map(h=>h.childNodes[0].textContent.trim());
       const ap=document.querySelector('#sec-apagar'),jp=document.querySelector('#sec-pagos');
       const dias=[...document.querySelectorAll('#list .daygroup')].map(g=>[g.querySelector('h3 span').textContent,
-        g.querySelectorAll('.dayc .item').length,!!g.querySelector('h3 .num')]);
+        g.querySelectorAll('.dayc .item[data-act=edit]').length,!!g.querySelector('h3 .num')]);
       const antes=ap.compareDocumentPosition(jp)&Node.DOCUMENT_POSITION_FOLLOWING;
       return{sec,dias,antes:!!antes,apv:ap.querySelector('.num').textContent,pill:ap.querySelector('.pill').textContent,
         soltos:document.querySelectorAll('#list > .item, #list .daygroup > .item').length}})()""")
-    assert r["sec"] == ["A pagar", "Já pagos"], r["sec"]
+    assert r["sec"] == ["A receber", "A pagar", "Já pagos"], r["sec"]
     assert r["antes"], "A pagar devia vir antes de Já pagos"
     futuros = [l for l in LANC if l["data"] > "2026-12-06"]
     assert r["pill"] == f"{len(futuros)} contas", r["pill"]
@@ -543,7 +543,7 @@ def formulario_prende_o_foco_e_devolve_ao_fechar(p):
     assert c.ev("document.activeElement.id") == "fab", "o foco deveria voltar ao botão +"
     assert not c.ev("$('#shell').inert||$('#tabbar').inert||$('#fab').inert"), "a tela deveria voltar a responder"
     c.tab("lancamentos")
-    c.pg.locator("#view .item").first.click(); c.pg.wait_for_timeout(100)
+    c.pg.locator("#view .item[data-act=edit]").first.click(); c.pg.wait_for_timeout(100)
     assert c.pg.is_visible("#f-valor") and c.ev("$('#shell').inert")
     c.pg.click("[data-act=closeform]"); c.pg.wait_for_timeout(100)
     assert c.ev("!!document.activeElement.closest('#view .item')"), "o foco deveria voltar ao lançamento aberto"
@@ -639,7 +639,7 @@ def data_com_ano_errado_e_recusada(p):
     c.pg.fill("#e-data", "2026-12-18"); digita_data("#e-ate", "181220266")
     c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
     assert "data final" in c.txt("#eerr"), c.txt("#eerr")
-    assert c.ev("Object.keys(__store.entradas).length") == 0
+    assert c.ev("Object.values(__store.entradas).filter(e=>!e.prev).length") == 0
     assert not c.erros, c.erros
     c.close()
 
@@ -782,9 +782,9 @@ def backup_copiar_e_restaurar(p):
     c.pg.fill("#b-txt", "não é json"); c.pg.click("#bgo")
     assert "não é um backup" in c.txt("#berr")
     c.pg.fill("#b-txt", texto); c.pg.click("#bgo")
-    assert "18 lançamentos e 1 entrada extra" in c.txt("#bsum"), c.txt("#bsum")
+    assert "18 lançamentos e 2 entradas" in c.txt("#bsum"), c.txt("#bsum")
     c.pg.click("#bgo"); c.pg.wait_for_timeout(100)
-    assert c.ev("S.lanc.length") == 18 and c.ev("S.ent.length") == 1 and c.ev("S.cfg.tema") == "escuro"
+    assert c.ev("S.lanc.length") == 18 and c.ev("S.ent.length") == 2 and c.ev("S.cfg.tema") == "escuro"
     assert c.ev("S.cfg.fixas.length") == 2
     c.pg.reload(); c.pg.wait_for_function("S.ready")
     assert c.ev("S.lanc.length") == 18, "backup restaurado não ficou salvo no aparelho"
@@ -1618,6 +1618,125 @@ def a_pagar_paguei_hoje_e_busca_em_uma_linha(p):
     c = Ctx(p, width=1200); c.tab("lancamentos")
     q = c.ev("(()=>{const a=$('#q').getBoundingClientRect(),b=$('#catf').getBoundingClientRect();return[a.top,b.top]})()")
     assert abs(q[0] - q[1]) < 1, q
+    c.close()
+
+
+# ---------- entradas confirmadas (previsão x recebida) ----------
+def cfg_entradas(desde="2026-12"):
+    c = {"fixas": [{"id": "sal", "nome": "Salário", "valor": 5000, "dia": 5},
+                   {"id": "adi", "nome": "Adiantamento", "valor": 3800, "dia": 18}],
+         "limite": 0.7, "reservaCat": "reserva"}
+    if desde: c["entradasDesde"] = desde
+    return c
+SAL_OK = {"m-sal-2026-12": {"data": "2026-12-05", "desc": "Salário", "cat": "esalario", "valor": 5000, "rep": "nao", "ate": "", "prev": "sal"}}
+
+
+@teste
+def adiantamento_que_caiu_antes_muda_periodo_e_painel(p):
+    # caso real: adiantamento previsto para 18/12 caiu em 17/12
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-17T09:00:00")
+    t = c.txt()
+    assert "Sem folga" in t and "Faltam R$ 959,64" in t, t[:300]
+    assert c.ev("flowInfo(2026,11).per[1].de") == 18
+    c.tab("lancamentos")
+    assert "A receber" in c.txt() and "Adiantamento" in c.txt("#sec-areceber + .dayc")
+    c.pg.click("[data-act=recebi][data-id=adi]"); c.pg.wait_for_timeout(100)
+    assert c.ev("$('#e-prev').value") == "adi" and c.ev("$('#e-data').value") == "2026-12-17"
+    assert c.ev("$('#e-valor').value") == "3800,00" and c.ev("$('#e-cat').value") == "eadiant"
+    c.pg.fill("#e-valor", "3700"); c.pg.dispatch_event("#e-valor", "input")
+    assert "R$ 100,00 abaixo do previsto" in c.txt("#e-dif"), c.txt("#e-dif")
+    c.pg.fill("#e-valor", "3800"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
+    assert "Adiantamento confirmado em 17/12" in c.txt("#toast"), c.txt("#toast")
+    e = c.ev("Object.values(__store.entradas).find(e=>e.prev==='adi')")
+    assert e and e["data"] == "2026-12-17" and e["valor"] == 3800, e
+    assert c.ev("flowInfo(2026,11).per[1].de") == 17, "o período 2 deveria começar no dia em que caiu"
+    assert c.ev("aReceber(2026,11).length") == 0 and not c.ev("!!document.querySelector('#sec-areceber')")
+    # aparece em verde na lista, e o filtro Entradas mostra só ela e o salário
+    c.pg.click("[data-act=tipof][data-v=ent]"); c.pg.wait_for_timeout(50)
+    assert c.ev("document.querySelectorAll('#list .item[data-act=edit]').length") == 0
+    assert c.ev("document.querySelectorAll('#list .item[data-act=editent]').length") == 2
+    c.tab("painel")
+    t = c.txt()
+    assert "R$ 67,62" in t and "Recebido: R$ 8.800,00" in t, t[:400]
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def entrada_pelo_mais_liga_na_previsao_e_excluir_devolve(p):
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-17T09:00:00")
+    c.pg.click("#fab"); c.pg.click("[data-act=paraent]"); c.pg.wait_for_timeout(50)
+    assert c.pg.is_visible("#eform") and "Nova entrada" in c.txt("#eform")
+    c.pg.select_option("#e-cat", "eadiant"); c.pg.wait_for_timeout(50)
+    assert c.ev("$('#e-prev').value") == "adi", "o tipo adiantamento deveria sugerir a previsão do mês"
+    c.pg.fill("#e-valor", "3800"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
+    assert c.ev("aReceber(2026,11).length") == 0
+    assert c.ev("rendaMes(2026,11)") == 8800, "não pode contar duas vezes"
+    # entrada que não é prevista não liga em nada
+    c.pg.click("#fab"); c.pg.click("[data-act=paraent]"); c.pg.select_option("#e-cat", "epresente")
+    assert c.ev("$('#e-prevwrap').hidden"), "sem previsão aberta, o campo some"
+    c.pg.fill("#e-valor", "150"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
+    assert c.ev("rendaMes(2026,11)") == 8950
+    # excluir a confirmação: o adiantamento volta para A receber
+    c.tab("lancamentos")
+    eid = c.ev("Object.entries(__store.entradas).find(([k,e])=>e.prev==='adi')[0]")
+    c.pg.click(f"#list [data-act=editent][data-id='{eid}']"); c.pg.wait_for_timeout(50)
+    c.pg.click("[data-act=delent]"); c.pg.wait_for_timeout(200)
+    assert c.ev("aReceber(2026,11).map(p=>p.id).join()") == "adi"
+    assert "Adiantamento" in c.txt("#sec-areceber + .dayc")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def entrada_atrasada_avisa_e_sai_do_calculo_depois_de_5_dias(p):
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-19T09:00:00")
+    t = c.txt()
+    assert "Adiantamento previsto para 18/12 ainda não foi lançado" in t and "por mais 5 dias" in t, t[:400]
+    assert c.ev("rendaMes(2026,11)") == 8800
+    c.close()
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-24T09:00:00")
+    t = c.txt()
+    assert "Saiu do cálculo até você confirmar" in t, t[:400]
+    assert c.ev("rendaMes(2026,11)") == 5000
+    c.pg.click("#view [data-act=recebi]"); c.pg.wait_for_timeout(100)
+    assert c.ev("$('#e-prev').value") == "adi" and c.ev("$('#e-data').value") == "2026-12-24"
+    # meses antes do corte não pedem confirmação
+    assert c.ev("aReceber(2026,10).length") == 0 and c.ev("rendaMes(2026,10)") == 8800
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def migracao_cria_entradas_que_ja_cairam_sem_duplicar(p):
+    c = Ctx(p, seed(cfg=cfg_entradas(desde=None)), time="2026-12-20T09:00:00")
+    c.pg.wait_for_timeout(200)
+    assert c.ev("S.cfg.entradasDesde") == "2026-12"
+    assert c.ev("__store.config.main.entradasDesde") == "2026-12", "o corte precisa ir para o banco (outro celular)"
+    ids = c.ev("Object.keys(__store.entradas).sort().join()")
+    assert ids == "m-adi-2026-12,m-sal-2026-12", ids
+    assert c.ev("__store.entradas['m-adi-2026-12'].data") == "2026-12-18"
+    assert c.ev("rendaMes(2026,11)") == 8800 and c.ev("aReceber(2026,11).length") == 0
+    # o outro celular migrando ao mesmo tempo grava os mesmos documentos
+    c.ev("migrou=false;S.cfg.entradasDesde=undefined;migrarEntradas()"); c.pg.wait_for_timeout(200)
+    assert c.ev("Object.keys(__store.entradas).length") == 2
+    # Ajustes não lista as confirmações como entradas extras
+    c.tab("ajustes")
+    assert "Nenhuma entrada extra cadastrada" in c.txt(), c.txt()[:600]
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def entradas_lancadas_no_modo_local(p):
+    c = Ctx(p, local=True, time="2026-12-17T09:00:00")
+    c.ev("S.cfg.fixas=[{id:'sal',nome:'Salário',valor:5000,dia:5},{id:'adi',nome:'Adiantamento',valor:3800,dia:18}];persistCfg();render()")
+    c.tab("lancamentos")
+    c.pg.click("[data-act=recebi][data-id=sal]"); c.pg.fill("#e-data", "2026-12-05")
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    assert c.ev("S.ent.filter(e=>e.prev==='sal').length") == 1 and c.ev("aReceber(2026,11).map(p=>p.id).join()") == "adi"
+    assert not c.erros, c.erros
     c.close()
 
 
