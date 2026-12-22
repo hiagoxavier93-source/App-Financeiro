@@ -657,6 +657,28 @@ def modo_local_persiste(p):
 
 
 @teste
+def modo_local_duas_abas_nao_perdem_lancamento(p):
+    # cada aba grava a lista inteira: a segunda apagava o que a primeira tinha acabado de salvar
+    c = Ctx(p, local=True)
+    b = c.c.new_page(); b.on("pageerror", lambda e: c.erros.append(str(e)))
+    b.goto(url_http()); b.wait_for_function("S.ready")
+    def lancar(pg, desc):
+        pg.evaluate("openForm()"); pg.fill("#f-valor", "10"); pg.fill("#f-desc", desc); pg.select_option("#f-cat", "mercado")
+        pg.click("#lform button[type=submit]:not([data-again])"); pg.wait_for_function("$('#overlay').hidden")
+    lancar(c.pg, "Aba A"); b.wait_for_function("S.lanc.length===1")
+    lancar(b, "Aba B"); c.pg.wait_for_function("S.lanc.length===2")
+    # configuração mudada numa aba também vale na outra, sem apagar lançamentos
+    c.ev("S.cfg.fixas[0].valor=5000;persistCfg()"); b.wait_for_function("S.cfg.fixas[0].valor===5000")
+    # formulário aberto não se perde quando a outra aba grava
+    b.evaluate("openForm()"); b.fill("#f-valor", "77")
+    lancar(c.pg, "Aba A de novo"); b.wait_for_function("S.lanc.length===3")
+    assert b.input_value("#f-valor") == "77"
+    assert sorted(c.ev("lsRead().lanc.map(l=>l.desc)")) == ["Aba A", "Aba A de novo", "Aba B"]
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def app_novo_sem_renda_pre_preenchida(p):
     c = Ctx(p, local=True)
     assert c.ev("S.cfg.fixas") == [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
@@ -952,6 +974,25 @@ def importar_lancamentos_da_planilha(p):
     c.pg.click("#toast .undo"); c.pg.wait_for_timeout(200)
     assert c.ev("S.lanc.length") == 4 and not c.ev("S.lanc.some(l=>l.desc==='Pão')")
     assert c.ev("window.__xss") is None and not c.erros, c.erros
+    c.close()
+
+
+@teste
+def importar_recusa_ano_errado_e_valor_infinito(p):
+    # antes: "1 lançamento adicionado", mas o item sumia e o app pulava para o ano 226
+    c = Ctx(p, seed(lanc=[]))
+    c.tab("ajustes"); c.pg.click("[data-act=impabrir]")
+    c.pg.fill("#i-txt", "\n".join(["0226-12-07;Ano errado;Moradia;50,00", "07/12/2026;Infinito;Moradia;1e999",
+                                   "30/02/2026;Não existe;Moradia;50,00", "07/12/2026;Quase zero;Moradia;0,004",
+                                   "07/12/26;Aluguel;Moradia;2.000,00"]))
+    c.pg.click("#igo")
+    err = c.txt("#ierr")
+    assert "4 linhas não entram" in err and "Linha 1 (Ano errado): data" in err and "Linha 2 (Infinito): valor" in err, err
+    assert "Linha 3 (Não existe): data" in err and "Linha 4 (Quase zero): valor" in err, err
+    assert "1 lançamento" in c.txt("#isum") and "R$ 2.000,00" in c.txt("#isum"), c.txt("#isum")
+    c.pg.click("#igo"); c.pg.wait_for_timeout(200)
+    assert c.ev("S.lanc.map(l=>[l.data,l.valor])") == [["2026-12-07", 2000]] and c.ev("S.ym") == {"y": 2026, "m": 11}
+    assert not c.erros, c.erros
     c.close()
 
 
