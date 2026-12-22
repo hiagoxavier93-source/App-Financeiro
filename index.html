@@ -575,10 +575,14 @@ async function boot(){
   if(fc&&fc.apiKey&&modo!=="local")return bootNuvem(fc);
   bootLocal();
 }
-function bootLocal(){
-  S.mode="local";const d=lsRead();
+function lerLocal(){const d=lsRead();
   if(d){S.cfg=mergeCfg(d.cfg);S.lanc=limpaLista(d.lanc,limpaLanc);S.ent=limpaLista(d.ent,limpaEnt)}
-  applyTema(S.cfg.tema);S.ready=true;render();
+  applyTema(S.cfg.tema)}
+/* App aberto em duas abas no modo local: cada gravação leva a lista inteira, então a aba que não soubesse do que a
+   outra salvou apagaria o lançamento dela. O navegador avisa as outras abas a cada gravação; aí lê de novo. */
+window.addEventListener("storage",e=>{if(S.mode==="local"&&e.key===LS_KEY&&e.newValue){lerLocal();render()}});
+function bootLocal(){
+  S.mode="local";lerLocal();S.ready=true;render();
   try{navigator.storage?.persist?.().catch(()=>{})}catch{}
 }
 
@@ -1718,7 +1722,7 @@ function lerData(v){
   if((x=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))[y,m,d]=[+x[1],+x[2],+x[3]];
   else if((x=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)))[d,m,y]=[+x[1],+x[2],x[3].length===2?2000+ +x[3]:+x[3]];
   else return "";
-  return m>=1&&m<=12&&d>=1&&d<=dim(y,m-1)?ymd(y,m-1,d):"";
+  const r=ymd(y,m-1,d);return dataForm(r)?r:""; /* mesma regra do formulário: dia que existe e ano plausível */
 }
 function parseImport(txt){
   const cats={};S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
@@ -1731,9 +1735,9 @@ function parseImport(txt){
     if(!linha.trim())return;
     const c=(linha.includes("\t")?linha.split("\t"):linha.split(";")).map(x=>x.trim());
     if(semAcento(c[0])==="data")return; /* cabeçalho */
-    const n=i+1,data=lerData(c[0]),desc=(c[1]||"").slice(0,200),cat=cats[semAcento(c[2])],valor=r2(parseMoney(c[3]||""));
+    const n=i+1,data=lerData(c[0]),desc=(c[1]||"").slice(0,200),cat=cats[semAcento(c[2])],valor=valorForm(c[3]||"");
     const forma=achar(FORMAS,c[4],"Pix"),motivo=achar(MOTIVOS,c[5],"Necessidade");
-    const falta=[!data&&"data",!(valor>0)&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
+    const falta=[!data&&"data",valor==null&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
     if(falta.length){erros.push(`Linha ${n}${desc?" ("+desc+")":""}: ${falta.join(", ")}`);return}
     const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l);
     if(existe.get(k)>0){existe.set(k,existe.get(k)-1);dup++;return}
