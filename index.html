@@ -400,6 +400,7 @@ try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>app
 function mergeCfg(saved){
   const c=clone(DEFAULT_CFG);if(!saved)return c;
   for(const k of Object.keys(saved)){
+    if(k==="__proto__")continue; /* num backup editado, esta chave alteraria todos os objetos do app, não só a configuração */
     if(saved[k]&&typeof saved[k]==="object"&&!Array.isArray(saved[k])&&c[k]&&typeof c[k]==="object")Object.assign(c[k],saved[k]);
     else c[k]=saved[k];
   }
@@ -1829,7 +1830,7 @@ function lerData(v){
   const r=ymd(y,m-1,d);return dataForm(r)?r:""; /* mesma regra do formulário: dia que existe e ano plausível */
 }
 function parseImport(txt){
-  const cats={};S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
+  const cats=Object.create(null);S.cfg.cats.forEach(k=>{cats[semAcento(k.nome)]=k.id;cats[semAcento(k.id)]=k.id});
   const achar=(lista,v,pad)=>{const n=semAcento(v);return n?lista.find(x=>semAcento(x)===n)||null:pad};
   const chave=l=>l.data+"|"+semAcento(l.desc)+"|"+l.valor.toFixed(2);
   /* Conta quantas vezes cada lançamento já existe no app: colar a mesma planilha de novo não duplica,
