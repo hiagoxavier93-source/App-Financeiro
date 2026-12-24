@@ -1050,7 +1050,7 @@ def instala_e_abre_sem_internet(p):
 
 # ---------------------------------------------------------------- nuvem (casal) com o emulador do Firebase
 # Só roda com os emuladores ligados:  npm run test:tudo   (ou firebase emulators:exec ... "python3 testes/bateria.py")
-import socket, urllib.request, contextlib, http.server, threading, functools
+import socket, urllib.request, contextlib, http.server, threading, functools, tempfile, time as time_
 FB_PROJ = "demo-caixa"
 FB_SDK = raiz / "node_modules/firebase"
 
@@ -1305,6 +1305,199 @@ CONTRASTE_JS = r"""sel=>{
   return [...document.querySelectorAll(sel)].filter(e=>e.innerText.trim()).map(e=>{
     const a=L(rgb(getComputedStyle(e).color)),b=L(fundo(e));
     return [e.innerText.trim().slice(0,30),+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)]})}"""
+
+
+# ---------------------------------------------------------------- sem internet (nuvem)
+def iphone(p, url, pasta, offline=False, travado=(), antes=None):
+    """Aparelho que guarda os dados em disco: fechar e abrir de novo é como fechar o app no iPhone.
+    Service worker ligado. `travado`: endereços que nunca respondem (sinal fraco: tem rede, mas nada chega)."""
+    c = p.chromium.launch_persistent_context(str(pasta), viewport={"width": 390, "height": 844})
+    # só os endereços necessários: interceptar o canal do Firestore seguraria as respostas dele
+    c.route(re.compile(r"https://fonts\."), lambda r: r.abort())
+    c.route(re.compile(r"/firebasejs/"), lambda r: r.fulfill(path=str(FB_SDK / r.request.url.rsplit("/", 1)[1]),
+        headers={"content-type": "application/javascript", "access-control-allow-origin": "*"}))
+    c.route("**/firebase-config.js", lambda r: r.fulfill(content_type="application/javascript",
+        body='window.FIREBASE_CONFIG={apiKey:"demo-key",authDomain:"demo-caixa.firebaseapp.com",projectId:"demo-caixa",appId:"1:1:web:1"};'))
+    for t in travado: c.route(re.compile(re.escape(t)), lambda r: None)  # fica pendurado
+    a = Nuvem.__new__(Nuvem); a.c = c; a.pg = c.pages[0] if c.pages else c.new_page(); a.erros = []
+    a.pg.on("pageerror", lambda e: a.erros.append(str(e)))
+    a.pg.add_init_script('window.FIREBASE_EMULATOR={auth:"http://127.0.0.1:9099",host:"127.0.0.1",port:8080};')
+    if antes: a.pg.add_init_script(antes)
+    if offline: c.set_offline(True)
+    a.pg.goto(url, wait_until="commit")
+    a.esperar("typeof S!=='undefined'&&typeof NV!=='undefined'")
+    return a
+
+def lancar(a, valor, desc):
+    a.ev("setTab('painel')"); a.pg.click("#fab"); a.pg.fill("#f-valor", valor); a.pg.fill("#f-desc", desc); a.pg.select_option("#f-cat", "mercado")
+    a.pg.click("#lform button[type=submit]:not([data-again])"); a.esperar("$('#overlay').hidden", 6000)
+
+def na_nuvem(casa):
+    """Descrições dos lançamentos que já estão no servidor (sem passar pelo app)."""
+    q = urllib.request.Request(f"http://127.0.0.1:8080/v1/projects/{FB_PROJ}/databases/(default)/documents/casas/{casa}/lancamentos?pageSize=200", headers={"Authorization": "Bearer owner"})
+    d = json.loads(urllib.request.urlopen(q, timeout=10).read())
+    return sorted(x["fields"]["desc"]["stringValue"] for x in d.get("documents", []))
+
+def esperar_nuvem(casa, descs, s=20):
+    fim = time_.time() + s
+    while na_nuvem(casa) != sorted(descs):
+        assert time_.time() < fim, f"na nuvem: {na_nuvem(casa)}, esperado {sorted(descs)}"
+        time_.sleep(0.3)
+
+def casa_nova(p, url, pasta):
+    a = iphone(p, url, pasta)
+    a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready&&!!NV.casa")
+    a.ev("navigator.serviceWorker.ready.then(()=>true)"); a.pg.wait_for_timeout(1200)
+    return a
+
+def offline_teste(f):
+    def w(b, url):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d: f(w.p, url, pathlib.Path(d))
+    w.__name__ = f.__name__
+    t = nuvem_teste(w); TESTS.remove(t)
+    def z(p): w.p = p; t(p)
+    z.__name__ = f.__name__
+    return teste(z)
+
+
+@offline_teste
+def offline_abre_lanca_fecha_e_sincroniza(p, url, pasta):
+    """Caso do Hiago: abriu o app uma vez com internet; depois, sem internet, abre, lança, fecha, abre, lança de novo.
+    Tudo continua no aparelho e vai para a nuvem sozinho quando a conexão volta."""
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId"); lancar(a, "10", "Com internet"); esperar_nuvem(casa, ["Com internet"]); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300); a.c.close()
+    a = iphone(p, url, pasta, offline=True)
+    a.esperar("S.ready", 6000)
+    assert a.ev("S.mode") == "nuvem" and a.ev("NV.estado") == "ok", (a.ev("S.mode"), a.ev("NV.estado"), a.txt())
+    a.esperar("S.lanc.length===1")
+    lancar(a, "20", "No mercado")
+    assert "neste aparelho" in a.txt("#toast"), a.txt("#toast")
+    a.esperar("!$('#rede').hidden"); assert "1 alteração" in a.txt("#rede"), a.txt("#rede")
+    a.c.close()
+    a = iphone(p, url, pasta, offline=True)
+    a.esperar("S.ready&&S.lanc.some(l=>l.desc==='No mercado')", 6000)
+    lancar(a, "30", "Na farmácia"); a.esperar("$('#rede').textContent.includes('2 alterações')")
+    assert na_nuvem(casa) == ["Com internet"]
+    a.c.set_offline(False)
+    esperar_nuvem(casa, ["Com internet", "No mercado", "Na farmácia"])
+    a.esperar("$('#rede').hidden")
+    assert not a.erros, a.erros
+    a.c.close()
+
+
+@offline_teste
+def offline_exclusao_e_reabertura_com_internet(p, url, pasta):
+    """Lança e exclui sem internet, fecha; ao abrir com internet, as pendências vão sozinhas."""
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId"); lancar(a, "10", "Apagar"); esperar_nuvem(casa, ["Apagar"])
+    a.c.set_offline(True); lancar(a, "20", "Novo")
+    a.ev("removeLanc(S.lanc.find(l=>l.desc==='Apagar').id)"); a.esperar("S.lanc.length===1")
+    a.pg.wait_for_timeout(300); a.c.close()
+    a = iphone(p, url, pasta)
+    esperar_nuvem(casa, ["Novo"])
+    a.esperar("S.ready&&S.lanc.length===1"); assert not a.erros, a.erros
+    a.c.close()
+
+
+@offline_teste
+def offline_sem_configuracao_nao_vira_modo_local(p, url, pasta):
+    """Se firebase-config.js não carrega, o app não pode abrir no modo "só neste aparelho": o que fosse lançado
+    ali ficaria fora da casa para sempre."""
+    a = iphone(p, url, pasta, travado=(), antes=None)
+    a.c.route("**/firebase-config.js", lambda r: r.abort()); a.ev("navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k))))")
+    a.pg.reload(); a.esperar("S.mode!=='carregando'&&(S.ready||NV.estado==='erro')", 6000)
+    assert a.ev("S.mode") == "nuvem" and "Sem conexão" in a.txt(), (a.ev("S.mode"), a.txt())
+    a.c.close()
+
+
+@offline_teste
+def offline_sinal_fraco_abre_rapido(p, url, pasta):
+    """Tem sinal, mas nada responde (mercado, garagem): o app abre com o que está guardado e aceita lançamento."""
+    a = casa_nova(p, url, pasta); a.ev("persistCfg()"); lancar(a, "10", "Antes"); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300); a.c.close()
+    t0 = time_.time()
+    a = iphone(p, url, pasta, travado=(url, ":9099", ":8080"))
+    a.esperar("S.ready&&S.lanc.length===1", 15000)
+    dt = time_.time() - t0
+    assert dt < 12, f"levou {dt:.0f} s para abrir"
+    lancar(a, "20", "Sinal fraco"); a.esperar("S.lanc.length===2")
+    a.c.close()
+
+
+@offline_teste
+def offline_sair_da_conta_nao_apaga_pendencias(p, url, pasta):
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId")
+    a.c.set_offline(True); lancar(a, "20", "Pendente")
+    a.ev("setTab('ajustes')"); a.pg.click("[data-act=nv-logout]")
+    a.esperar("!$('#overlay').hidden", 8000)
+    assert "não foi tudo para a nuvem" in a.txt("#overlay"), a.txt("#overlay")
+    a.pg.click("#overlay [data-act=closeform]")
+    assert a.ev("NV.estado") == "ok" and a.ev("S.lanc.length") == 1
+    a.c.set_offline(False); esperar_nuvem(casa, ["Pendente"])
+    with a.pg.expect_navigation(timeout=15000): a.pg.click("[data-act=nv-logout]")
+    a.esperar("NV.estado==='entrar'")
+    a.c.close()
+
+
+def doc_nuvem(caminho, campos=None):
+    """Lê ou muda um documento direto no servidor, como se fosse o outro celular."""
+    u = f"http://127.0.0.1:8080/v1/projects/{FB_PROJ}/databases/(default)/documents/{caminho}"
+    corpo = None
+    if campos:
+        u += "?" + "&".join("updateMask.fieldPaths=" + k for k in campos)
+        corpo = json.dumps({"fields": {k: {"integerValue": str(v)} if isinstance(v, int) else {"stringValue": v} for k, v in campos.items()}}).encode()
+    q = urllib.request.Request(u, data=corpo, method="PATCH" if campos else "GET", headers={"Authorization": "Bearer owner", "Content-Type": "application/json"})
+    d = json.loads(urllib.request.urlopen(q, timeout=10).read())
+    return {k: list(v.values())[0] for k, v in d.get("fields", {}).items()}
+
+CFG_SAL = "S.cfg.fixas=[{id:'sal',nome:'Salário',valor:5000,dia:1}];"
+
+@offline_teste
+def offline_entrada_confirmada_leva_previsao_e_autor(p, url, pasta):
+    """Recebi sem internet: a entrada guarda `prev` e `por`, sobrevive a fechar o app e chega inteira à nuvem."""
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId"); uid = a.ev("NV.user.uid")
+    a.esperar("!!S.cfg.entradasDesde"); a.ev(CFG_SAL + "persistCfg();render()")
+    a.esperar("!pendentes()"); assert doc_nuvem(f"casas/{casa}/config/main")["entradasDesde"]
+    a.pg.wait_for_timeout(300); a.c.set_offline(True)
+    a.ev("setTab('lancamentos')"); a.pg.click("[data-act=recebi][data-id=sal]"); a.pg.click("#eform button[type=submit]")
+    a.esperar("$('#overlay').hidden&&S.ent.length===1")
+    assert "neste aparelho" in a.txt("#toast"), a.txt("#toast")
+    eid = a.ev("S.ent[0].id"); a.c.close()
+    a = iphone(p, url, pasta, offline=True); a.esperar("S.ready&&S.ent.length===1", 6000)
+    assert a.ev("[S.ent[0].prev,S.ent[0].por]") == ["sal", uid]
+    a.c.set_offline(False); a.esperar("!pendentes()", 20000)
+    d = doc_nuvem(f"casas/{casa}/entradas/{eid}")
+    assert d["prev"] == "sal" and d["por"] == uid, d
+    assert not a.erros, a.erros
+    a.c.close()
+
+
+@offline_teste
+def offline_migracao_espera_a_nuvem(p, url, pasta):
+    """Aparelho com cópia antiga abre sem internet depois que o outro celular já confirmou o salário com outro valor:
+    a migração não pode passar por cima."""
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId"); a.esperar("!!S.cfg.entradasDesde")
+    a.ev(CFG_SAL + "migrou=true;delete S.cfg.entradasDesde;persistCfg()"); a.esperar("!pendentes()&&!S.cfg.entradasDesde"); a.pg.wait_for_timeout(300)
+    mes = a.ev("todayStr().slice(0,7)"); a.c.close()
+    a = iphone(p, url, pasta, offline=True); a.esperar("S.ready"); a.pg.wait_for_timeout(1000)
+    assert not a.ev("S.cfg.entradasDesde||''") and a.ev("S.ent.length") == 0, "migrou sem falar com a nuvem"
+    doc_nuvem(f"casas/{casa}/config/main", {"entradasDesde": mes})
+    doc_nuvem(f"casas/{casa}/entradas/m-sal-{mes}", {"data": mes + "-01", "desc": "Salário", "cat": "esalario", "valor": 777, "rep": "nao", "ate": "", "prev": "sal"})
+    a.c.set_offline(False); a.esperar("S.ent.length===1&&!!S.cfg.entradasDesde", 20000); a.pg.wait_for_timeout(1000)
+    assert doc_nuvem(f"casas/{casa}/entradas/m-sal-{mes}")["valor"] == "777", "a migração sobrescreveu o outro celular"
+    assert not a.erros, a.erros
+    a.c.close()
+
+
+@teste
+def modo_local_sem_espaco_avisa_e_nao_finge_que_salvou(p):
+    c = Ctx(p, local=True)
+    c.ev("void(Storage.prototype.setItem=()=>{throw new DOMException('cheio','QuotaExceededError')})")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "5"); c.pg.select_option("#f-cat", "lazer")
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
+    t = c.txt("#toast")
+    assert "Não foi possível" in t and "salvo" not in t, t
+    assert not c.ev("$('#overlay').hidden") and c.ev("$('#f-valor').value") == "5", "o formulário deveria continuar aberto para tentar de novo"
+    assert c.ev("S.lanc.length") == 0
+    c.close()
 
 
 # ---------------------------------------------------------------- objetivos (provisões)
