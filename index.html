@@ -1625,17 +1625,39 @@ function render(){
   if(!a||a===document.body){pending=true;setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0);return}
   doRender();
 }
+/* Redesenhar troca os botões por outros iguais e o foco caía no começo da página (teclado e leitor de tela perdiam o lugar).
+   acharDepois(b) guarda um botão e devolve uma função que acha o equivalente na tela nova: mesma área e mesmos data-*. */
+function acharDepois(b){
+  const area=b?.closest?.("#view,#rail,#tabbar");if(!area||!b.matches("button[data-act]"))return()=>null;
+  const chave=x=>JSON.stringify({...x.dataset}),k=chave(b);
+  return()=>[...area.querySelectorAll("button[data-act]")].find(x=>chave(x)===k)||null;
+}
 function doRender(){
+  const focado=acharDepois(document.activeElement),abriu=acharDepois(overlayDe); /* abriu: botão que abriu o formulário aberto */
   pending=false;hidePop();
   $("#tabbar").innerHTML=navHTML(true);
   $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   window.scrollTo(0,y);
+  overlayDe=abriu()||overlayDe;focado()?.focus({preventScroll:true});
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
   $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
   $("#fab").hidden=!fabVisivel();
 }
+/* Virada do dia: o app fica aberto na memória do celular e voltava mostrando o Painel de ontem (data, "pode gastar por dia",
+   a pagar). Ao voltar para o app, e a cada minuto, confere a data; se mudou, redesenha e leva para o mês novo quem estava no mês atual. */
+let diaVisto=todayStr();
+function conferirDia(){
+  const td=todayStr();if(td===diaVisto||document.hidden)return;
+  const a=parseYMD(diaVisto),n=parseYMD(td);diaVisto=td;
+  if(S.ym.y===a.y&&S.ym.m===a.m)S.ym={y:n.y,m:n.m};
+  if(S.dia&&S.dia<=td)S.dia=null;
+  if(S.ready)render();
+}
+document.addEventListener("visibilitychange",conferirDia);
+window.addEventListener("pageshow",conferirDia);
+setInterval(conferirDia,60000);
 /* Rotas: #caixa, #resumo e #padroes abrem Fluxo na visão certa; #analises (rota antiga) abre o Resumo. */
 function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
 const hashAtual=()=>S.tab==="fluxo"&&S.sub!=="caixa"?S.sub:S.tab;
