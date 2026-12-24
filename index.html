@@ -11,7 +11,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Caixa e Reserva</title>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js" onerror="window.FB_CONFIG_FALHOU=true"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -206,6 +206,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
   padding:10px 16px;border-radius:12px;font-size:14px;width:max-content;max-width:min(92vw,420px);text-align:center}
 #toast[hidden]{display:none!important}
 .banner{border-radius:12px;padding:10px 14px;font-size:13.5px;background:var(--warn-soft);color:var(--warn)}
+#rede{margin:0 0 12px}#rede[hidden]{display:none}
 .skeleton{height:120px;border-radius:16px;background:linear-gradient(90deg,var(--surface-2),var(--surface),var(--surface-2));background-size:200% 100%;animation:sk 1.4s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
@@ -300,7 +301,7 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
 
 <div id="shell">
   <nav id="rail" aria-label="Seções"></nav>
-  <main id="main"><div id="view" aria-live="polite"></div></main>
+  <main id="main"><p id="rede" class="banner" role="status" hidden></p><div id="view" aria-live="polite"></div></main>
 </div>
 <nav id="tabbar" aria-label="Seções"></nav>
 <button id="fab" type="button" aria-label="Novo lançamento"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -556,33 +557,36 @@ function catAvg(y){
 let DB=null,cfgChain=Promise.resolve();
 const LS_KEY="caixa-reserva-v1";
 function lsRead(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"null")}catch{return null}}
-function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lanc:S.lanc,ent:S.ent}))}catch{}}
+function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lanc:S.lanc,ent:S.ent}));return true}catch{return false}}
+/* Modo local: só vale se o aparelho gravou mesmo. Sem espaço, volta ao que era e avisa, em vez de dizer "salvo". */
+function gravaLocal(k,nova){const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
+const comItem=(a,x)=>a.some(z=>z.id===x.id)?a.map(z=>z.id===x.id?x:z):[...a,x];
 function persistCfg(){
   if(DB){
     const snap=clone(S.cfg);
     cfgChain=cfgChain.then(()=>DB.doc("config/main").set(snap)).catch(()=>toast("Não foi possível salvar as configurações."));
-  }else lsWrite();
+  }else if(!lsWrite())toast("Não foi possível guardar: este aparelho está sem espaço livre.");
 }
 async function saveLanc(l){
   const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};if(l.por)body.por=l.por;if(l.obj)body.obj=l.obj;
   if(DB){try{await DB.doc("lancamentos/"+l.id).set(body)}catch{toast("Não foi possível salvar o lançamento.");return false}}
-  else{const i=S.lanc.findIndex(x=>x.id===l.id);if(i>=0)S.lanc[i]=l;else S.lanc.push(l);lsWrite()}
+  else return gravaLocal("lanc",comItem(S.lanc,l));
   return true;
 }
 async function removeLanc(id){
   if(DB){try{await DB.doc("lancamentos/"+id).delete()}catch{toast("Não foi possível excluir.");return false}}
-  else{S.lanc=S.lanc.filter(x=>x.id!==id);lsWrite()}
+  else return gravaLocal("lanc",S.lanc.filter(x=>x.id!==id));
   return true;
 }
 async function saveEnt(e){
   const body={data:e.data,desc:e.desc,cat:e.cat,valor:e.valor,rep:e.rep,ate:e.ate||""};if(e.prev)body.prev=e.prev;if(e.por)body.por=e.por;
   if(DB){try{await DB.doc("entradas/"+e.id).set(body)}catch{toast("Não foi possível salvar a entrada.");return false}}
-  else{const i=S.ent.findIndex(x=>x.id===e.id);if(i>=0)S.ent[i]=e;else S.ent.push(e);lsWrite()}
+  else return gravaLocal("ent",comItem(S.ent,e));
   return true;
 }
 async function removeEnt(id){
   if(DB){try{await DB.doc("entradas/"+id).delete()}catch{toast("Não foi possível excluir a entrada.");return false}}
-  else{S.ent=S.ent.filter(x=>x.id!==id);lsWrite()}
+  else return gravaLocal("ent",S.ent.filter(x=>x.id!==id));
   return true;
 }
 /* Uma vez por casa/aparelho: a partir do mês atual as entradas do mês passam a ser confirmadas. As que já caíram
@@ -590,18 +594,46 @@ async function removeEnt(id){
    fixos ("m-<previsão>-<AAAA-MM>"): dois celulares migrando ao mesmo tempo gravam o mesmo documento. */
 let migrou=false;
 function migrarEntradas(){
-  if(migrou||corteEntradas())return;migrou=true;
+  if(migrou||corteEntradas())return;
+  if(S.mode==="nuvem")return migrarNaNuvem();
+  migrou=true;
   const td=todayStr(),{y,m,d}=parseYMD(td),mk=td.slice(0,7);
   S.cfg.entradasDesde=mk;persistCfg();
   fixas().forEach(x=>{const dd=Math.min(x.dia,dim(y,m));
     if(x.valor>0&&dd<=d&&!S.ent.some(e=>e.prev===x.id&&e.data.startsWith(mk)))
       saveEnt({id:`m-${x.id}-${mk}`,data:ymd(y,m,dd),desc:x.nome,cat:tipoDaPrevisao(x),valor:x.valor,rep:"nao",ate:"",prev:x.id})});
 }
+/* Na nuvem, a migração é uma transação: lê o que está no servidor e só grava o que falta. Com a cópia guardada no aparelho
+   ela poderia passar por cima do que a outra pessoa já mudou ou confirmou. Sem internet, fica para quando a conexão voltar. */
+let migrando=false;
+async function migrarNaNuvem(){
+  if(migrando||!navigator.onLine)return;migrando=true;
+  const F=FB.F,db=DB,casa=`casas/${NV.casaId}/`,ref=p=>F.doc(FB.db,casa+p);
+  try{
+    await F.waitForPendingWrites(FB.db);if(DB!==db)return;
+    await F.runTransaction(FB.db,async tx=>{
+      const c=await tx.get(ref("config/main")),cfg=c.exists()?mergeCfg(c.data()):clone(S.cfg);
+      if(okYM(cfg.entradasDesde))return;
+      const td=todayStr(),{y,m,d}=parseYMD(td),mk=td.slice(0,7),novas=[];
+      for(const x of cfg.fixas){
+        const dd=Math.min(x.dia,dim(y,m));if(!(x.valor>0)||dd>d||S.ent.some(e=>e.prev===x.id&&e.data.startsWith(mk)))continue;
+        const r=ref(`entradas/m-${x.id}-${mk}`);if(!(await tx.get(r)).exists())novas.push([r,{data:ymd(y,m,dd),desc:x.nome,cat:tipoDaPrevisao(x),valor:x.valor,rep:"nao",ate:"",prev:x.id}]);
+      }
+      if(c.exists())tx.update(ref("config/main"),{entradasDesde:mk});else tx.set(ref("config/main"),{...cfg,entradasDesde:mk});
+      novas.forEach(([r,b])=>tx.set(r,b));
+    });
+  }catch{} /* tenta de novo quando os dados mudarem, a internet voltar ou o app abrir */
+  finally{migrando=false}
+}
 /* Assina as três coleções de um banco no formato do Claude (doc/collection/onSnapshot). Usado no Claude e na nuvem. */
 let unsubs=[];
 function assinar(db){
-  let gotCfg=false,gotLanc=false,gotEnt=false;
-  const done=()=>{if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false;migrarEntradas()}render()};
+  let gotCfg=false,gotLanc=false,gotEnt=false,espera=null;
+  /* Lista vazia no aparelho e sinal fraco: o Firestore só confirma o "vazio" depois de 10 s. Com a configuração e uma
+     das listas em mãos, abre depois de 1,5 s; a outra entra sozinha se chegar. */
+  const done=()=>{
+    if(!espera&&!S.ready&&S.mode==="nuvem"&&gotCfg&&(gotLanc||gotEnt))espera=setTimeout(()=>{if(DB===db&&!S.ready){gotLanc=gotEnt=true;done()}},1500);
+    if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false;migrarEntradas()}render()};
   [db.collection("entradas").onSnapshot(s=>{S.ent=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaEnt);gotEnt=true;done()},()=>{gotEnt=true;done()}),
    db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
    db.collection("lancamentos").onSnapshot(s=>{S.lanc=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaLanc);gotLanc=true;done()},()=>{gotLanc=true;done()})
@@ -618,6 +650,9 @@ async function boot(){
   let modo="";try{modo=localStorage.getItem(MODO_KEY)||""}catch{}
   const fc=window.FIREBASE_CONFIG;
   if(fc&&fc.apiKey&&modo!=="local")return bootNuvem(fc);
+  /* firebase-config.js não carregou (sem internet e fora do cache): abrir no modo local faria os lançamentos ficarem
+     fora da casa sem ninguém perceber. Mostra "Sem conexão" e tenta de novo quando a internet voltar. */
+  if(window.FB_CONFIG_FALHOU&&modo!=="local"&&/^https?:$/.test(location.protocol)){S.mode="nuvem";NV.estado="erro";render();return}
   bootLocal();
 }
 function lerLocal(){const d=lsRead();
@@ -640,47 +675,110 @@ const NV={user:null,casaId:null,casa:null,convites:[],estado:"carregando",tela:"
 const meuUid=()=>S.mode==="nuvem"&&NV.user?NV.user.uid:"";
 const pessoasCasa=()=>NV.casa&&NV.casa.pessoas||{};
 const quem=l=>S.mode==="nuvem"&&l.por&&Object.keys(pessoasCasa()).length>1?(pessoasCasa()[l.por]?.nome||""):"";
+/* Casa em que cada conta estava na última vez: com ela o app abre direto pelos dados guardados no aparelho,
+   sem esperar resposta da internet. */
+const CASA_KEY="caixa-reserva-casa";
+function casaLembrada(u){try{const c=JSON.parse(localStorage.getItem(CASA_KEY)||"null");return c&&c.uid===u.uid&&typeof c.id==="string"&&c.id?c.id:null}catch{return null}}
+function lembrarCasa(id){try{id?localStorage.setItem(CASA_KEY,JSON.stringify({uid:NV.user.uid,id})):localStorage.removeItem(CASA_KEY)}catch{}}
+
+/* ---- pendências: o que já está guardado no aparelho e ainda não chegou à nuvem ---- */
+const PEND={enviando:new Map(),lidas:{},antigas:false,lento:false,avisou:false};
+const semRede=()=>S.mode==="nuvem"&&!navigator.onLine;
+const pendentes=()=>new Set([...PEND.enviando.keys(),...Object.values(PEND.lidas).flat()]).size;
+function zerarPend(){PEND.enviando.clear();PEND.lidas={};PEND.antigas=PEND.lento=PEND.avisou=false;clearTimeout(PEND.t);PEND.t=null}
+function mostrarRede(){
+  const el=$("#rede"),n=pendentes(),tem=n>0||PEND.antigas,off=semRede();
+  if(!tem){clearTimeout(PEND.t);PEND.t=null;PEND.lento=false}
+  else if(!PEND.t)PEND.t=setTimeout(()=>{PEND.lento=true;mostrarRede()},5000);
+  const ver=S.mode==="nuvem"&&NV.estado==="ok"&&(off||(tem&&PEND.lento));
+  const oque=n?`${n} ${n===1?"alteração guardada":"alterações guardadas"}`:"Alterações guardadas";
+  const txt=!ver?"":tem?(off?`Sem internet. ${oque} neste aparelho. O envio acontece sozinho, com o app aberto, quando a internet voltar.`:`Conexão fraca. ${oque} neste aparelho, enviando para a nuvem…`)
+    :"Sem internet. Pode lançar normalmente: tudo fica guardado neste aparelho.";
+  if(el.textContent!==txt)el.textContent=txt;
+  el.hidden=!ver;
+  if(ver&&tem)PEND.avisou=true;
+  else if(PEND.avisou&&!tem){PEND.avisou=false;if(NV.estado==="ok")toast("Tudo enviado para a nuvem.")}
+}
+/* true se tudo já chegou à nuvem; false se ainda há pendência depois de `ms`. */
+const tudoEnviado=ms=>Promise.race([FB.F.waitForPendingWrites(FB.db).then(()=>true,()=>false),new Promise(r=>setTimeout(()=>r(false),ms))]);
 function fbAdapter(casaId){
   const F=FB.F,base=`casas/${casaId}/`;
   const falhou=()=>toast("Não foi possível salvar na nuvem. Verifique a conexão ou se você ainda faz parte da casa.");
-  const run=f=>{try{f().catch(falhou)}catch{falhou()}return Promise.resolve()}; /* grava no cache na hora; a nuvem sincroniza depois (funciona sem internet) */
+  /* Resolve quando o aparelho guardou a gravação (a nuvem recebe depois, até sem internet). Se nem o aparelho guardou,
+     rejeita, e quem chamou não diz "salvo". A leitura do cache entra na fila do Firestore depois da gravação. */
+  const gravar=(r,p,f)=>new Promise((ok,no)=>{
+    const marca={};let guardado=false;PEND.enviando.set(p,marca);mostrarRede();
+    const fim=()=>{if(PEND.enviando.get(p)===marca)PEND.enviando.delete(p);mostrarRede()};
+    const certo=()=>{guardado=true;clearTimeout(t);ok()};
+    const t=setTimeout(()=>no(new Error("tempo")),8000);
+    try{f().then(()=>{fim();certo()},e=>{fim();clearTimeout(t);guardado?falhou():no(e)})}catch(e){fim();clearTimeout(t);return no(e)}
+    F.getDocFromCache(r).then(certo,()=>{});
+  });
+  const lidas=(c,v)=>{PEND.lidas[c]=v;mostrarRede()},meta={includeMetadataChanges:true};
   return{
     doc(p){const r=F.doc(FB.db,base+p);return{
-      set:d=>run(()=>F.setDoc(r,d)),delete:()=>run(()=>F.deleteDoc(r)),
+      set:d=>gravar(r,p,()=>F.setDoc(r,d)),delete:()=>gravar(r,p,()=>F.deleteDoc(r)),
       onSnapshot:(n,e)=>F.onSnapshot(r,x=>n({id:x.id,exists:x.exists(),data:()=>x.data()}),e)}},
-    collection(c){return{onSnapshot:(n,e)=>F.onSnapshot(F.collection(FB.db,base+c),x=>n({docs:x.docs.map(d=>({id:d.id,data:()=>d.data()})),size:x.size}),e)}}
+    /* mudança só de metadados (enviado ou não) atualiza as pendências sem redesenhar a tela */
+    collection(c){return{onSnapshot:(n,e)=>{let primeiro=true;return F.onSnapshot(F.collection(FB.db,base+c),meta,x=>{
+      lidas(c,x.docs.filter(d=>d.metadata.hasPendingWrites).map(d=>c+"/"+d.id));
+      if(!primeiro&&!x.docChanges().length)return;primeiro=false;
+      n({docs:x.docs.map(d=>({id:d.id,data:()=>d.data()})),size:x.size})},e)}}}
   };
+}
+/* Ao abrir, o Firebase confere a conta pela internet antes de liberar os dados. Com sinal fraco isso levava até 30 s;
+   aqui a conferência desiste em 4 s e o app segue com a conta guardada no aparelho. Devolve a função que desfaz. */
+function limitarEsperaDaConta(){
+  const original=window.fetch;
+  const curto=(u,o)=>{
+    if(!/identitytoolkit|securetoken/.test(String(u&&u.url||u)))return original.call(window,u,o);
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
+    return original.call(window,u,{...o,signal:c.signal}).finally(()=>clearTimeout(t));
+  };
+  window.fetch=curto;
+  return()=>{if(window.fetch===curto)window.fetch=original};
 }
 async function bootNuvem(conf){
   S.mode="nuvem";NV.estado="carregando";render();
+  let soltar=()=>{};
   try{
     const [A,U,F]=await Promise.all(["app","auth","firestore"].map(n=>import(FB_URL+"firebase-"+n+".js")));
     const app=A.initializeApp(conf);
+    soltar=limitarEsperaDaConta();
     const auth=U.initializeAuth(app,{persistence:[U.indexedDBLocalPersistence,U.browserLocalPersistence]});
     auth.languageCode="pt-BR";
     let db;try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch{db=F.getFirestore(app)}
     const em=window.FIREBASE_EMULATOR;
     if(em){U.connectAuthEmulator(auth,em.auth,{disableWarnings:true});F.connectFirestoreEmulator(db,em.host,em.port)}
     FB={app,auth,db,U,F};
-  }catch{NV.estado="erro";render();return}
-  FB.U.onAuthStateChanged(FB.auth,u=>{NV.user=u;entrarNaCasa()});
+  }catch{soltar();NV.estado="erro";render();return}
+  FB.U.onAuthStateChanged(FB.auth,u=>{soltar();NV.user=u;entrarNaCasa(true)});
+  try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* pede para o aparelho não descartar o que está guardado */
 }
 function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false;S.dia=null}
 let nvSeq=0;
-async function entrarNaCasa(){
+async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
-  desligar();NV.casa=null;NV.casaId=null;limparDados();
+  desligar();NV.casa=null;NV.casaId=null;limparDados();zerarPend();mostrarRede();
   const u=NV.user,F=FB.F;
   if(!u){NV.estado="entrar";render();return}
+  const lembrada=rapido&&casaLembrada(u);
+  if(lembrada){
+    ligarCasa(lembrada);
+    /* confere depois, com a internet, se a pessoa trocou de casa em outro aparelho */
+    F.getDoc(F.doc(FB.db,"usuarios",u.uid)).then(us=>{const id=us.exists()&&!us.metadata.fromCache&&us.data().casa;if(id&&!velho()&&NV.casaId===lembrada&&id!==lembrada)entrarNaCasa()}).catch(()=>{});
+    return;
+  }
   NV.estado="carregando";render();
   try{
     const us=await F.getDoc(F.doc(FB.db,"usuarios",u.uid));
     let id=us.exists()?us.data().casa:null;
-    if(id){const c=await F.getDoc(F.doc(FB.db,"casas",id)).catch(()=>null);if(!c||!c.exists()||!(c.data().membros||[]).includes(u.uid))id=null}
+    if(id){const c=await F.getDoc(F.doc(FB.db,"casas",id)).catch(e=>{if(e?.code==="permission-denied")return null;throw e});if(!c||!c.exists()||!(c.data().membros||[]).includes(u.uid))id=null}
     if(velho())return;
     if(id)return ligarCasa(id);
     NV.convites=await buscarConvites();
     if(velho())return;
+    lembrarCasa(null);
     NV.estado="semcasa";render();
   }catch(e){if(!velho()){NV.erro=e&&e.code||"";NV.estado="erro";render()}}
 }
@@ -713,15 +811,21 @@ async function conferirDeNovo(){
   }
 }
 document.addEventListener("visibilitychange",conferirDeNovo);
+window.addEventListener("offline",mostrarRede);
+window.addEventListener("online",()=>{mostrarRede();if(S.ready&&DB)migrarEntradas();if(S.mode==="nuvem"&&NV.estado==="erro"){if(FB)entrarNaCasa();else location.reload()}});
 setInterval(()=>{if(NV.estado==="semcasa")conferirDeNovo()},10000);
 function ligarCasa(id){
-  NV.casaId=id;NV.estado="ok";
+  NV.casaId=id;NV.estado="ok";lembrarCasa(id);
   unsubs.push(FB.F.onSnapshot(FB.F.doc(FB.db,"casas",id),x=>{
+    if(!x.exists()&&x.metadata.fromCache)return; /* sem internet e sem cópia no aparelho: não quer dizer que saiu da casa */
     NV.casa=x.exists()?x.data():null;
     if(!NV.casa||!(NV.casa.membros||[]).includes(NV.user.uid)){toast("Você não faz mais parte desta casa.");entrarNaCasa();return}
     render();
   },()=>{toast("Você não faz mais parte desta casa.");entrarNaCasa()}));
-  DB=fbAdapter(id);assinar(DB);render();
+  zerarPend();DB=fbAdapter(id);assinar(DB);render();
+  /* pendências de uma vez anterior (inclui exclusões, que não aparecem nas listas) */
+  PEND.antigas=true;FB.F.waitForPendingWrites(FB.db).catch(()=>{}).then(()=>{if(NV.casaId===id){PEND.antigas=false;mostrarRede()}});
+  mostrarRede();
   NV.convites=[];buscarConvites().then(c=>{if(NV.casaId===id){NV.convites=c.filter(x=>x.id!==id);if(NV.convites.length)render()}}).catch(()=>{});
 }
 const meuNome=()=>{const u=NV.user;return (u.displayName||"").trim()||(u.email||"").split("@")[0]};
@@ -750,7 +854,16 @@ async function aceitarConvite(id){
     desligar();limparDados();NV.convites=[];ligarCasa(id);toast("Pronto! Agora vocês veem as mesmas contas.");
   }catch(e){toast(!navigator.onLine||e?.code==="unavailable"?"Sem internet. Conecte-se e toque de novo em Entrar nesta casa.":"Não foi possível entrar. O convite pode ter sido cancelado.");entrarNaCasa()}
 }
-async function sairDaConta(){
+/* Sair apaga a cópia do aparelho. Se algo ainda não chegou à nuvem, avisa antes, porque se perderia de vez. */
+async function sairDaConta(mesmoAssim){
+  if(!mesmoAssim&&!await tudoEnviado(4000)){
+    S.form=null;S.eform=null;S.xform=null;S.bform=null;doRender();
+    $("#overlay").innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ts"><h2 id="ts">Ainda não foi tudo para a nuvem</h2>
+      <p style="margin:8px 0 0">Há alterações guardadas só neste aparelho. Se você sair agora, elas serão apagadas. Conecte-se à internet e espere o envio terminar.</p>
+      <div class="actions"><button type="button" class="btn" data-act="closeform">Continuar na conta</button><button type="button" class="btn danger" data-act="nv-logout-ja">Sair e apagar</button></div></div>`;
+    $("#overlay").hidden=false;$("#overlay .btn").focus();return;
+  }
+  lembrarCasa(null);
   try{desligar();await FB.U.signOut(FB.auth);await FB.F.terminate(FB.db);await FB.F.clearIndexedDbPersistence(FB.db)}catch{}
   location.reload();
 }
@@ -881,7 +994,8 @@ document.addEventListener("click",async e=>{
     const m=$("#nv-mail").value.trim();if(!m){$("#nverr").textContent="Digite seu e-mail acima e toque de novo em Esqueci minha senha.";return}
     try{await FB.U.sendPasswordResetEmail(FB.auth,m);toast("Se houver conta com este e-mail, enviamos um link para criar outra senha.")}catch(x){$("#nverr").textContent=authMsg(x)}return;
   }
-  if(a==="nv-logout")return sairDaConta();
+  if(a==="nv-logout"){t.disabled=true;return sairDaConta()}
+  if(a==="nv-logout-ja"){t.disabled=true;return sairDaConta(true)}
   if(a==="nv-reenviar"){try{await FB.U.sendEmailVerification(NV.user);toast("E-mail de confirmação enviado.")}catch(x){toast(authMsg(x))}return}
   if(a==="nv-verifiquei"){
     try{await NV.user.reload();await NV.user.getIdToken(true)}catch{}
@@ -1668,9 +1782,10 @@ document.addEventListener("submit",async ev=>{
   if(rep!=="nao"&&ate&&ate<data){err.textContent="A data final precisa ser depois da data de entrada.";return}
   const prev=rep==="nao"&&!$("#e-prevwrap").hidden?$("#e-prev").value:"",px=prev?S.cfg.fixas.find(x=>x.id===prev):null;
   const e={id:S.eform.id,data,desc:$("#e-desc").value.trim()||(px?px.nome:catEntOf(cat).nome),cat,valor:Math.round(v*100)/100,rep,ate:rep==="nao"?"":ate,prev,por:S.eform.por||meuUid()};
-  const antes=S.ent.find(x=>x.id===e.id);
-  closeForm();
-  if(await saveEnt(e))toast((px?`${px.nome} confirmado em ${fmtDM(data)}.`:"Entrada salva.")+efeitoHoje([data,antes?.data]));
+  const antes=S.ent.find(x=>x.id===e.id),aqui=semRede()?" neste aparelho":"";
+  ev.target.querySelectorAll("button").forEach(b=>b.disabled=true);
+  if(!await saveEnt(e)){ev.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
+  closeForm();toast((px?`${px.nome} confirmado em ${fmtDM(data)}${aqui}.`:`Entrada salva${aqui}.`)+efeitoHoje([data,antes?.data]));
   render();
 });
 document.addEventListener("submit",async e=>{
@@ -1698,13 +1813,13 @@ document.addEventListener("submit",async e=>{
   S.lastForma=forma;S.lastMot=motivo;
   const baseId=S.form.id,dataAntes=S.lanc.some(x=>x.id===baseId)?S.form.data:null; /* editar: o mês antigo também muda */
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
-  let ok=true;
+  let ok=true;const ids=S.form.ids||(S.form.ids=[]); /* tentar de novo depois de uma falha não duplica as parcelas */
   for(let k=0;k<n&&ok;k++){
-    ok=await saveLanc({id:k?uid():baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid(),...(obj?{obj}:{})});
+    ok=await saveLanc({id:k?ids[k]||(ids[k]=uid()):baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid(),...(obj?{obj}:{})});
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
-  toast((n>1?`${n} lançamentos criados.`:S.form.pagoHoje?`${desc} marcado como pago hoje.`:"Lançamento salvo.")+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
+  toast((n>1?`${n} lançamentos criados${semRede()?" neste aparelho":""}.`:S.form.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${semRede()?" neste aparelho":""}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
   if(again){render();openForm(null,{data,forma,motivo});return}
   closeForm();render();
 });
@@ -1770,7 +1885,10 @@ async function importBackup(b){
       await Promise.all(velhosL.map(l=>DB.doc("lancamentos/"+l.id).delete()));
       await Promise.all(velhosE.map(e=>DB.doc("entradas/"+e.id).delete()));
     }catch{toast("Não foi possível restaurar tudo. Tente de novo.");return false}
-  }else{S.cfg=b.cfg;S.lanc=b.lanc;S.ent=b.ent;lsWrite()}
+  }else{
+    const antes=[S.cfg,S.lanc,S.ent];S.cfg=b.cfg;S.lanc=b.lanc;S.ent=b.ent;
+    if(!lsWrite()){[S.cfg,S.lanc,S.ent]=antes;toast("Não foi possível restaurar: este aparelho está sem espaço livre.");return false}
+  }
   /* backup de antes das entradas confirmadas: o mês atual passa a esperar confirmação, como na primeira abertura */
   migrou=false;if(!DB)migrarEntradas();
   applyTema(b.cfg.tema);return true;
