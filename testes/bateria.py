@@ -938,7 +938,42 @@ def backup_recusa_valor_infinito(p):
     c.close()
 
 
+@teste
+def backup_nao_altera_objetos_do_app(p):
+    """Uma chave "__proto__" na configuração do backup valia para todos os objetos: os lançamentos pareciam
+    pagos com objetivo e sumiam do caixa só de conferir o backup, antes de confirmar."""
+    c = Ctx(p)
+    antes = c.ev("flowInfo(2026,11).acum")
+    txt = c.ev("backupJSON()").replace('"cfg":{', '"cfg":{"__proto__":{"obj":"x1"},', 1)
+    assert "__proto__" in txt
+    c.tab("ajustes")
+    c.pg.click("[data-act=bkpaste]")
+    c.pg.fill("#b-txt", txt)
+    c.pg.click("#bgo"); c.pg.wait_for_timeout(50)
+    assert "18 lançamentos" in c.txt("#bsum"), c.txt("#bsum")
+    assert c.ev("({}).obj===undefined"), "o backup alterou todos os objetos do app"
+    assert c.ev("flowInfo(2026,11).acum") == antes, "o caixa mudou só de conferir o backup"
+    assert not c.erros, c.erros
+    c.close()
+
+
 # ---------------------------------------------------------------- importar lançamentos
+@teste
+def importar_categoria_com_nome_interno_e_recusada(p):
+    """"constructor" existe em todo objeto do JavaScript: passava como categoria válida (lançamento sem categoria)
+    ou, sem descrição, travava o botão Conferir."""
+    c = Ctx(p)
+    c.tab("ajustes")
+    c.pg.click("[data-act=impabrir]")
+    c.pg.fill("#i-txt", "07/12/2026;Teste;constructor;10,00\n07/12/2026;;constructor;10,00")
+    c.pg.click("#igo"); c.pg.wait_for_timeout(50)
+    t = c.txt("#ierr")
+    assert "2 linhas não entram" in t and 'categoria "constructor" não existe' in t, t
+    assert c.txt("#igo") == "Conferir"
+    assert not c.erros, c.erros
+    c.close()
+
+
 @teste
 def importar_lancamentos_da_planilha(p):
     c = Ctx(p, seed(lanc=[{"id": "x1", "data": "2026-12-07", "desc": "Aluguel", "cat": "moradia", "valor": 2000, "forma": "Pix", "motivo": "Necessidade"}]))
