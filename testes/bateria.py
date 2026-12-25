@@ -236,12 +236,9 @@ def fluxo_unifica_analises(p):
         assert "Gastos por categoria" in c.txt() and c.pg.inner_text("#view h1") == "Fluxo"
         assert c.ev("location.hash") == "#resumo"
         c.pg.click("[data-act=sub][data-sub=padroes]")
-        assert "Por dia da semana" in c.txt() and c.ev("location.hash") == "#padroes"
+        assert "Por motivo do gasto" in c.txt() and c.ev("location.hash") == "#padroes"
         c.pg.click("[data-act=sub][data-sub=caixa]")
         assert "Saldo dia a dia" in c.txt() and c.ev("location.hash") == "#fluxo"
-        # "Abrir fluxo" no Painel sempre leva à visão Caixa
-        c.ev("S.sub='padroes'"); c.tab("painel"); c.pg.click("text=Abrir fluxo")
-        assert c.ev("[S.tab,S.sub]") == ["fluxo", "caixa"]
         assert not c.erros, c.erros
         c.close()
 
@@ -311,11 +308,11 @@ def trocar_de_campo_nao_perde_o_toque(p):
     c.tab("ajustes")
     assert not c.pg.is_visible("#fab"), "botão + não deve aparecer em Ajustes"
     c.pg.click("#lim"); c.pg.fill("#lim", "65")
-    c.pg.click("#apo")          # o "change" do limite dispara aqui, com o foco em trânsito
+    c.pg.click("#m1")           # o "change" do limite dispara aqui, com o foco em trânsito
     c.pg.wait_for_timeout(100)
-    assert c.ev("document.activeElement.id") == "apo", "o campo tocado perdeu o foco (tela redesenhada)"
-    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("15"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
-    assert c.ev("[S.cfg.limite,S.cfg.aportePct]") == [0.65, 0.15]
+    assert c.ev("document.activeElement.id") == "m1", "o campo tocado perdeu o foco (tela redesenhada)"
+    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("55"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
+    assert c.ev("[S.cfg.limite,S.cfg.metas.ess]") == [0.65, 0.55]
     c.close()
 
 
@@ -352,16 +349,6 @@ def reserva_um_numero_principal_e_numeros_recolhidos(p):
     c.tab("reserva")
     t = c.txt()
     assert "Reserva completa" not in t and "Informe o custo essencial" in t, t
-    c.close()
-
-
-@teste
-def dica_pague_se_primeiro_usa_nome(p):
-    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 5000, "dia": 5}]}
-    c = Ctx(p, seed(cfg=cfg, lanc=[]))
-    c.tab("reserva")
-    dicas = c.ev("[...document.querySelectorAll('.info')].map(b=>b.dataset.t).join('|')")
-    assert "Salário" in dicas and "Entrada 1" not in dicas, dicas
     c.close()
 
 
@@ -749,17 +736,14 @@ def primeiro_uso_mostra_tres_passos(p):
 def ajustes_categorias_recolhidas(p):
     c = Ctx(p)
     c.tab("ajustes")
-    assert c.ev("document.querySelectorAll('[data-cat],[data-ecat]').length") == 0
+    assert c.ev("document.querySelectorAll('[data-cat]').length") == 0
     t = c.txt()
-    assert "Essencial · 7" in t and "Moradia" in t and "Bonificação" in t, t
+    assert "Essencial · 7" in t and "Moradia" in t, t
     c.pg.click("[data-act=cat-edit]")
     assert c.ev("document.querySelectorAll('input[data-cat]').length") == c.ev("S.cfg.cats.length")
     c.pg.fill("input[data-cat=moradia]", "Casa"); c.pg.press("input[data-cat=moradia]", "Tab")
     c.pg.click("[data-act=cat-edit]")
     assert "Casa" in c.txt() and c.ev("catOf('moradia').nome") == "Casa"
-    c.pg.click("[data-act=ecat-edit]")
-    assert c.ev("document.querySelectorAll('input[data-ecat]').length") == len(c.ev("S.cfg.catsEntrada"))
-    c.pg.click("[data-act=ecat-edit]")
     # adicionar abre a edição
     c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
     assert c.ev("document.activeElement.dataset.cat") and c.ev("S.catEdit")
@@ -836,8 +820,7 @@ def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
     t = c.txt()
     # Padrões: nada de "R$ 0,00 0% · 0 lançamentos"; os sem gasto viram uma linha
     assert "· 0 lançamentos" not in t and "R$ 0,00" not in t.replace(NB, " "), t
-    assert "+ 2 sem gasto: Qua, Sex" in t, t
-    assert "+ 4 sem gasto: Débito, Crédito, Dinheiro, Boleto" in t, t
+    assert re.search(r"\+ \d+ sem gasto: ", t), t
     linhas = c.ev("[...document.querySelectorAll('.tablewrap tbody tr')].map(r=>r.cells[0].textContent)")
     assert "Moradia" in linhas and "Viagens" not in linhas, linhas
     assert re.search(r"\+ \d+ categorias sem gasto em 2026", t), t
@@ -1203,8 +1186,14 @@ def nuvem_casal_em_tempo_real(b, url):
     bb.ev("setTab('lancamentos')")
     assert "por Hiago" in bb.txt(), bb.txt()
     # Ana muda uma configuração; Hiago recebe
-    bb.ev("setTab('ajustes')"); bb.pg.fill("#apo", "15"); bb.pg.dispatch_event("#apo", "change")
-    a.esperar("S.cfg.aportePct===0.15", 5000)
+    bb.ev("setTab('ajustes')"); bb.pg.fill("#m1", "55"); bb.pg.dispatch_event("#m1", "change")
+    a.esperar("S.cfg.metas.ess===0.55", 5000)
+    # a contagem de uso soma os dois celulares e não aparece como alteração por enviar
+    for x in (a, bb): x.ev("usoEnviar()")
+    a.esperar("FB.F.getDocs(FB.F.collection(FB.db,`casas/${NV.casaId}/config`)).then(q=>q.docs.filter(d=>d.id.startsWith('uso-')).length===2)", 10000)
+    a.ev("usoLer();navigator.clipboard.writeText=async t=>{window.__uso=t}"); a.ev("usoCopiar()")
+    t = json.loads(a.ev("window.__uso"))
+    assert len(t["aparelhos"]) == 2 and t["n"]["tela-ajustes"] == a.ev("USO.n['tela-ajustes']||0") + bb.ev("USO.n['tela-ajustes']||0"), t
     # Ana muda o próprio nome
     bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.dispatch_event("#nv-meunome", "change")
     a.esperar("NV.casa.pessoas[Object.keys(NV.casa.pessoas).find(k=>k!==NV.user.uid)].nome==='Ana Paula'", 5000)
@@ -1965,6 +1954,56 @@ def entradas_lancadas_no_modo_local(p):
     c.pg.reload(); c.pg.wait_for_function("S.ready")
     assert c.ev("S.ent.filter(e=>e.prev==='sal').length") == 1 and c.ev("aReceber(2026,11).map(p=>p.id).join()") == "adi"
     assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def telas_enxutas_sem_blocos_repetidos(p):
+    # cortes aprovados em 25/12 (mapa de uso): o Painel cabe em uma tela e os dados das configurações antigas continuam guardados
+    c = Ctx(p, seed(cfg=cfg_entradas("2027-01")), time="2026-12-19T12:00:00")
+    t = c.txt()
+    assert "Gastos do dia" not in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
+    assert c.ev("document.querySelector('#view').lastElementChild.getBoundingClientRect().bottom<=$('#tabbar').getBoundingClientRect().top"), "o Painel deveria caber na tela do celular"
+    c.tab("padroes"); t = c.txt()
+    assert "Por dia da semana" not in t and "Por forma de pagamento" not in t, t
+    c.tab("reserva"); assert "Por onde começar" not in c.txt()
+    c.tab("ajustes"); t = c.txt()
+    assert "Aporte sugerido" not in t and "Categorias de entrada" not in t, t
+    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    assert c.ev("__store.config.main.aportePct") == 0.1 and c.ev("__store.config.main.catsEntrada.length") >= 8
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def contagem_de_uso_so_nomes_e_quantidades(p):
+    c = Ctx(p, time="2026-12-19T12:00:00")
+    c.tab("reserva"); c.tab("reserva"); c.tab("resumo"); c.tab("painel")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "49,90"); c.pg.fill("#f-desc", "Segredo da casa"); c.pg.select_option("#f-cat", "mercado")
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-forma", "Crédito")
+    c.pg.click("#lform button[type=submit]"); c.pg.wait_for_timeout(200)
+    c.tab("reserva"); c.pg.clock.run_for(4000)
+    n = c.ev("USO.n")
+    assert n["tela-reserva"] == 2 and n["tela-resumo"] == 1 and n["tela-painel"] == 2, n
+    assert n["novo"] == 1 and n["fmais"] == 1 and n["salvou"] == 1 and n["salvou-sem-ser-pix"] == 1 and "salvou-repetido" not in n, n
+    assert n["bloco-reserva-objetivos"] == 1 and "bloco-reserva-numeros" not in n, n   # o fim da tela não apareceu
+    c.pg.clock.run_for(6000)
+    doc = c.ev("Object.entries(__store.config).filter(([k])=>k.startsWith('uso-'))")
+    assert len(doc) == 1 and doc[0][1]["n"] == c.ev("USO.n"), doc
+    assert set(doc[0][1]) == {"id", "desde", "n"} and "Segredo" not in json.dumps(doc) and "49" not in json.dumps(doc[0][1]["n"]), doc
+    # acaba sozinha depois de 14 dias (19/12 a 01/01)
+    c.pg.clock.set_system_time("2027-01-01T12:00:00"); assert c.ev("usoAtivo()")
+    c.pg.clock.set_system_time("2027-01-02T00:01:00")
+    antes = c.ev("JSON.stringify(USO.n)"); c.tab("ajustes")
+    assert c.ev("JSON.stringify(USO.n)") == antes and "Terminou em 01/01" in c.txt(), c.txt()[-400:]
+    assert not c.erros, c.erros
+    c.close()
+    # modo local: continua depois de recarregar, e uma cópia estragada não quebra o app
+    c = Ctx(p, local=True, time="2026-12-19T12:00:00")
+    c.tab("reserva"); c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
+    assert c.ev("USO.n['tela-reserva']") >= 1, c.ev("USO.n")
+    c.ev("localStorage.setItem('caixa-reserva-uso','{\"id\":1}')"); c.pg.reload(); c.pg.wait_for_function("S.ready")
+    c.tab("ajustes"); assert "Contagem de uso" in c.txt() and not c.erros, c.erros
     c.close()
 
 

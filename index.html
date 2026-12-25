@@ -163,19 +163,6 @@ button{cursor:pointer}
 @media (max-width:359px){#tabbar{gap:0;padding-inline:4px}.tab-vao{flex-basis:52px}#fab{width:46px}.tab{font-size:10px;padding-inline:0}} /* telas estreitas: "Lançamentos" inteiro */
 
 .pagehead h2{font-size:16px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mini{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.mini .eyebrow{font-size:10.5px;letter-spacing:.04em}
-.mini .kv{margin-top:6px;font-size:13px;gap:5px 8px}
-.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px}
-.dchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);min-width:0}
-.dchip span{font-size:11px;color:var(--ink-2);font-weight:500}
-.dchip b{font-family:var(--font-head);font-size:17px;line-height:1.2}
-.dchip em{font-style:normal;font-size:11px;color:var(--ink-2);white-space:nowrap}
-.dchip.has-in{box-shadow:inset 0 3px 0 var(--good)}
-.dchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.dchip[aria-pressed="true"] span,.dchip[aria-pressed="true"] em{color:var(--accent-ink);opacity:.9}
-.daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .tablewrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
@@ -445,7 +432,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",tipoF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false,ecatEdit:false
+  q:"",catF:"",tipoF:"",form:null,confirmDel:false,eform:null,resEdit:false,catEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -504,13 +491,6 @@ function extrasDoMes(y,m){
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
 const rendaMes=(y,m)=>r2(sum(previstasDoMes(y,m))+sum(extrasDoMes(y,m))); /* renda do mês: entradas do mês (recebidas ou ainda contando) + extras */
-/* Entradas (fixas e extras) que caem em uma data. */
-function entradasEm(ds){
-  const p=parseYMD(ds),last=dim(p.y,p.m),out=[];
-  previstasDoMes(p.y,p.m).forEach(e=>{if(e.d===p.d&&e.valor>0)out.push({n:e.ok?e.nome:e.nome+" (previsto)",valor:e.valor})});
-  extrasDoMes(p.y,p.m).filter(x=>x.data===ds).forEach(x=>out.push({n:x.desc||catEntOf(x.cat)?.nome||"Entrada extra",valor:x.valor}));
-  return out;
-}
 const monthLanc=(y,m)=>{const p=`${y}-${pad(m+1)}`;return S.lanc.filter(l=>l.data&&l.data.startsWith(p))};
 const yearLanc=y=>S.lanc.filter(l=>l.data&&l.data.startsWith(y+"-"));
 
@@ -755,7 +735,7 @@ async function bootNuvem(conf){
   FB.U.onAuthStateChanged(FB.auth,u=>{soltar();NV.user=u;entrarNaCasa(true)});
   try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* pede para o aparelho não descartar o que está guardado */
 }
-function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false;S.dia=null}
+function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false}
 let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
@@ -1032,6 +1012,72 @@ document.addEventListener("change",e=>{
   FB.F.updateDoc(FB.F.doc(FB.db,"casas",NV.casaId),{[`pessoas.${NV.user.uid}.nome`]:v}).catch(()=>toast("Não foi possível salvar o nome."));
 });
 
+/* ============ contagem de uso (temporária) ============
+   Para decidir o que tirar do app: conta por USO_DIAS, em cada aparelho, quantas vezes cada tela, bloco e botão é usado.
+   Só nomes fixos daqui e quantidades: nunca valores, descrições nem quem usou. O total fica no localStorage e uma cópia
+   em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, painelUso() em
+   Ajustes, as chamadas usoTela/usar e os data-b das telas. */
+const USO_KEY="caixa-reserva-uso",USO_DIAS=14;
+const USO_ACOES=["novo","paraent","recebi","pagohoje","edit","editent","prev","next","today","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","res-edit","cat-edit","editfixa","newfixa","newent"];
+let USO=null,usoT=null,usoAgora="",usoVistos=new Set(),usoAntes=[],usoSaiu=0;
+function usoLer(){
+  if(USO)return USO;
+  try{const u=JSON.parse(localStorage.getItem(USO_KEY)||"null");if(u&&/^[a-z0-9]{6,40}$/.test(u.id)&&okYMD(u.desde)&&u.n&&typeof u.n==="object")USO=u}catch{}
+  return USO=USO||{id:uid(),desde:todayStr(),n:{}};
+}
+const usoFimEm=u=>dateAdd(u.desde,USO_DIAS-1),usoAtivo=()=>todayStr()<=usoFimEm(usoLer());
+function usar(k){
+  if(!S.ready||!usoAtivo())return;
+  const u=usoLer();u.n[k]=(u.n[k]||0)+1;
+  try{localStorage.setItem(USO_KEY,JSON.stringify(u))}catch{}
+  clearTimeout(usoT);usoT=setTimeout(usoEnviar,5000);
+}
+/* Vai direto ao Firestore, fora do fbAdapter: a contagem não pode aparecer como "alteração por enviar". Sem internet, espera. */
+function usoEnviar(){
+  clearTimeout(usoT);usoT=null;if(!DB||!USO)return;
+  const u=clone(USO);
+  try{
+    if(S.mode==="nuvem"){if(navigator.onLine&&NV.estado==="ok")FB.F.setDoc(FB.F.doc(FB.db,`casas/${NV.casaId}/config/uso-${u.id}`),u).catch(()=>{})}
+    else Promise.resolve(DB.doc("config/uso-"+u.id).set(u)).catch(()=>{});
+  }catch{}
+}
+/* chamada a cada desenho: conta só quando a tela muda */
+function usoTela(){
+  if(!S.ready||(S.mode==="nuvem"&&NV.estado!=="ok"))return;
+  const k="tela-"+(S.tab==="fluxo"?S.sub:S.tab);if(k===usoAgora)return;
+  if(!usoAgora){usoLer();usoEnviar()} /* ao abrir: manda o que ficou sem enviar (ex.: a última vez foi sem internet) */
+  usoAgora=k;usoVistos=new Set();usoAntes=[];usar(k);
+}
+/* bloco visto: pelo menos metade dele (ou da tela) à vista em duas conferências seguidas, uma vez por abertura da tela */
+setInterval(()=>{
+  if(document.hidden||!$("#overlay").hidden||!S.ready||!usoAtivo()){usoAntes=[];return}
+  const agora=[...document.querySelectorAll("#view [data-b]")].filter(e=>{const r=e.getBoundingClientRect(),v=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);
+    return v>0&&v>=Math.min(r.height,innerHeight)/2}).map(e=>e.dataset.b);
+  agora.filter(b=>usoAntes.includes(b)&&!usoVistos.has(b)).forEach(b=>{usoVistos.add(b);usar("bloco-"+b)});
+  usoAntes=agora;
+},1500);
+/* o app fica aberto em segundo plano no celular: voltar depois de 1 minuto conta como nova abertura da tela */
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){usoSaiu=Date.now();if(usoT)usoEnviar();return}
+  if(usoSaiu&&Date.now()-usoSaiu>60000){usoAgora="";usoTela()}});
+async function usoCopiar(){
+  usoLer();const todos={[USO.id]:USO};let falta=false;
+  try{
+    if(S.mode==="nuvem"){const q=await FB.F.getDocs(FB.F.collection(FB.db,`casas/${NV.casaId}/config`));falta=q.metadata.fromCache;q.docs.forEach(d=>{if(d.id.startsWith("uso-")&&d.id!=="uso-"+USO.id)todos[d.id]=d.data()})}
+  }catch{falta=true}
+  const us=Object.values(todos).filter(u=>u&&u.n&&typeof u.n==="object"),n={};
+  us.forEach(u=>Object.entries(u.n).forEach(([k,v])=>{if(Number.isFinite(v))n[k]=(n[k]||0)+v}));
+  const t=JSON.stringify({app:"caixa-reserva-uso",ate:todayStr(),aparelhos:us.map(u=>({desde:u.desde})),n:Object.fromEntries(Object.entries(n).sort((a,b)=>b[1]-a[1]))});
+  try{await navigator.clipboard.writeText(t);toast(falta?"Contagem copiada, só deste aparelho. Com internet, ela soma os outros celulares.":`Contagem copiada (${us.length} ${us.length===1?"aparelho":"aparelhos"}).`)}
+  catch{abrirTexto("Contagem de uso","Selecione todo o texto e copie.",t)}
+}
+function painelUso(){
+  const u=usoLer(),f=usoFimEm(u);
+  return `<section class="panel"><h2>Contagem de uso${tip("Conta quantas vezes cada tela e botão é usado, para decidir o que tirar do app. Não guarda valores, descrições nem quem usou. Em uma casa compartilhada, a contagem de cada aparelho fica junto dos dados da casa.")}</h2>
+    <p class="hint" style="margin-top:6px">${usoAtivo()?`Até ${fmtDM(f)} neste aparelho.`:`Terminou em ${fmtDM(f)} neste aparelho.`}</p>
+    <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="usocopiar">Copiar contagem</button></div></section>`;
+}
+
 /* ============ componentes ============ */
 const tip=t=>t?`<button type="button" class="info" data-t="${esc(t)}" aria-label="Ver explicação" aria-expanded="false">i</button>`:"";
 const lab=(id,text,t)=>`<div class="lab"><label for="${id}">${text}</label>${tip(t)}</div>`;
@@ -1107,17 +1153,6 @@ function viewHome(){
   const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
   const entradas=r2(f.recAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
   const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
-  const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
-  const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
-  const strip=[...Array(7)].map((_,i)=>{
-    const ds=dateAdd(td,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
-    return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${i===0?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
-  const prox=S.lanc.filter(l=>l.data>dia).map(l=>l.data).sort()[0];
-  const enDia=entradasEm(dia);
-  const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
-  const enHtml=enDia.length?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}</p>`:"";
-  const mini=(n,de,ate,ent,gas,sob)=>`<div class="mini"><p class="eyebrow">${n} · ${de} a ${ate}</p>
-    <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd><dt>Gastos</dt><dd class="num">${brl(gas)}</dd><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd></dl></div>`;
   /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
   const inicio=r<=0&&!S.lanc.length;
   const pg=podeGastar(f,d),al=alertas(f,y,m,d,td),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
@@ -1145,7 +1180,7 @@ function viewHome(){
   ${inicio?"":`
   ${atrasadas.map(p=>`<div class="pagohoje" style="margin:0"><span><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado. ${p.st==="fora"?"Saiu do cálculo até você confirmar.":`Ainda conta no cálculo por mais ${LIMITE_ATRASO-p.atraso+1} ${LIMITE_ATRASO-p.atraso+1===1?"dia":"dias"}.`}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
   ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
-  <section aria-label="Realizado e disponível">
+  <section data-b="painel-realizado" aria-label="Realizado e disponível">
     <div class="cards">
       <article class="card"><p class="eyebrow">Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}</p><p class="big num">${brl(real)}</p>
         <p class="sub">${feitos.length} ${feitos.length===1?"lançamento":"lançamentos"}</p></article>
@@ -1157,38 +1192,11 @@ function viewHome(){
       <span class="chip ${fim<0?"bad":"good"}">${fim<0?"Falta prevista":"Sobra prevista"}: ${brl(fim)}</span>${tip("A pagar: lançamentos com data depois de hoje, até o fim do mês. Sobra ou falta prevista: caixa acumulado no fim do mês.")}</p>
   </section>
 
-  <section class="panel" aria-label="Fluxo de caixa resumido">
-    <div class="pagehead"><h2>Fluxo de ${MESES[m].toLowerCase()}</h2><button type="button" class="today-btn" data-act="tab" data-tab="caixa">Abrir fluxo</button></div>
-    <div class="pair" style="margin-top:12px">${f.per.map(P=>mini("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra)).join("")}</div>
-    ${f.temLimite?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">
-      ${chipFor(f.okLimite,`Dentro do limite de ${pct(c.limite)}`,`Acima do limite de ${pct(c.limite)} em ${brl(-f.margem)}`)}
-      ${chipFor(f.okCaixa,"Caixa ok até "+esc(f.n2),`Faltam ${brl(-f.sobra1)} até ${esc(f.n2)}`)}${tip("O período 1 vai do dia 1 até o dia anterior a "+f.n2+". O limite é "+pct(c.limite)+" da renda total do mês. Cada período começa no dia de uma entrada.")}</p>`:""}
-  </section>
-
-  <section class="panel" aria-label="Reserva de emergência">
+  <section data-b="painel-reserva" class="panel" aria-label="Reserva de emergência">
     <div class="pagehead"><h2>Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}</h2><button type="button" class="today-btn" data-act="tab" data-tab="reserva">Abrir</button></div>
     <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
     <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
     ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
-  </section>
-
-  <section class="panel" aria-label="Gastos do dia">
-    <h2>Gastos do dia${tip("Cada gasto aparece na data em que foi lançado.")}</h2>
-    <div class="strip" role="group" aria-label="Próximos sete dias">${strip}</div>
-    <div class="daynav">
-      <div class="monthnav"><button type="button" data-act="diaprev" aria-label="Dia anterior">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
-        <span class="lbl" style="min-width:150px">${fullDate(dia)}</span>
-        <button type="button" class="rot" data-act="dianext" aria-label="Próximo dia">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div>
-      ${dia!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
-      <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
-      <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>${tip("Saldo estimado em conta ao fim deste dia: entradas até a data menos todos os gastos lançados até a data.")}
-    </div>
-    ${enHtml}
-    <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
-      <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
-      <span class="v num">${brl(l.valor)}</span></button>`).join("")
-      :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>`}`;
 }
 
@@ -1203,7 +1211,7 @@ function viewResumo(){
   const shown=cats.filter(k=>k.v>0||k.a>0).sort((a,b)=>b.v-a.v);
   const maxv=Math.max(1,...shown.map(k=>Math.max(k.v,k.a)));
   return head("Fluxo")+`
-  <section class="cards" aria-label="Resumo do mês">
+  <section data-b="resumo-totais" class="cards" aria-label="Resumo do mês">
     <article class="card out">
       <p class="eyebrow">Gastos em ${MESES[m].toLowerCase()}${tip("Soma de tudo que foi lançado no mês, inclusive reserva, dívidas e dinheiro guardado para objetivos."+(usoObj?" Não inclui "+brl(usoObj)+" pagos com objetivos: esse dinheiro saiu do caixa quando foi guardado.":""))}</p>
       <p class="big num">${brl(g)}</p>
@@ -1217,7 +1225,7 @@ function viewResumo(){
   </section>
 
 
-  <section class="panel">
+  <section data-b="resumo-metas" class="panel">
     <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta. Dinheiro guardado para objetivos conta em Futuro no mês em que foi guardado; o que depois é pago com ele não conta de novo.")}</h2>
     <div class="rows">${metas.map(([t,meta,kind])=>{
       const v=tipos[t],p=r?v/r:0,ok=kind==="max"?p<=meta:p>=meta;
@@ -1228,7 +1236,7 @@ function viewResumo(){
         <div class="meta"><span class="num">${pct(p,1)} · meta ${pct(meta)}</span><span class="${ok?"down":"up"}">${txt}</span></div></div>`}).join("")}</div>
   </section>
 
-  <section class="panel">
+  <section data-b="resumo-categorias" class="panel">
     <h2>Gastos por categoria${tip("A barra é este mês; a marca é a sua média mensal em "+y+".")}</h2>
     ${shown.length?`<div class="rows">${shown.map(k=>{
       /* média e marca só quando diferem do mês: com um mês de dados repetiriam o mesmo valor em todas as linhas */
@@ -1343,10 +1351,10 @@ function viewFluxo(){
     <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
     <div class="sep"></div><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd>${extra||""}</dl></article>`;
   return head("Fluxo")+`
-  <section class="split">
+  <section data-b="caixa-periodos" class="split">
     ${f.per.map(P=>per("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra,P.i===f.K-1?`<dt>Caixa no fim do mês</dt><dd class="num ${f.acum<0?"up":""}">${brl(f.acum)}</dd>`:"",P.ex)).join("")}
   </section>
-  <section class="panel">
+  <section data-b="caixa-saldo" class="panel">
     <h2>Saldo dia a dia${tip("Entradas somam nos dias "+f.E.map(e=>e.d).join(", ")+"; cada gasto abate na data lançada. Pontos vermelhos indicam saldo negativo."+(f.ex.length?" Losangos amarelos marcam entradas extras ("+f.ex.length+").":""))}</h2>
     ${saldoChart(f,y,m)}
     <p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">
@@ -1354,7 +1362,7 @@ function viewFluxo(){
       ${isNow?`<span class="chip mute">Em caixa hoje: ${brl(entHoje-sum(pagos))}</span>`:""}
     </p>
   </section>
-  ${f.temLimite?`<section class="panel">
+  ${f.temLimite?`<section data-b="caixa-limite" class="panel">
     <h2>Limite antes de ${esc(f.n2)}${tip("O período 1 vai do dia 1 até o dia anterior a "+f.n2+". A sobra ou a falta dele passa para o período seguinte. A data do lançamento define o período, inclusive para contas ainda por pagar. Entradas extras entram na renda total do mês e no período do dia em que caem.")}</h2>
     <dl class="kv">
       <dt>Limite · ${pct(c.limite)} de ${brl(f.renda)}</dt><dd class="num">${brl(f.limiteR)}</dd>
@@ -1379,7 +1387,7 @@ function porPessoa(all,total){
   const ps=pessoasCasa();if(S.mode!=="nuvem"||Object.keys(ps).length<2)return "";
   const it=Object.entries(ps).map(([id,p])=>({n:p.nome||"Membro",v:0,c:0,id}));
   all.forEach(l=>{const x=it.find(i=>i.id===l.por);if(x){x.v+=l.valor;x.c++}});
-  return `<section class="panel"><h2>Por pessoa${tip("Quem lançou cada gasto do ano.")}</h2>${barRows(it,total)}</section>`;
+  return `<section data-b="padroes-pessoa" class="panel"><h2>Por pessoa${tip("Quem lançou cada gasto do ano.")}</h2>${barRows(it,total)}</section>`;
 }
 function viewPadroes(){
   const {y}=S.ym,all=yearLanc(y).filter(l=>tipoOf(l)!=="Futuro"),total=sum(all);
@@ -1406,15 +1414,11 @@ function viewPadroes(){
   /* Mês a mês só com categorias que tiveram gasto no ano; as outras viram uma linha abaixo da tabela. */
   const comGasto=grid.filter(g=>g.row.some(v=>v>0)),semGasto=grid.length-comGasto.length;
   return head("Fluxo",true)+`
-  <section class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
+  <section data-b="padroes-frases" class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
     <ul class="insights">${ins.map(t=>`<li>${t}</li>`).join("")}</ul></section>
-  <section class="split">
-    <article class="panel"><h2>Por dia da semana</h2>${barRows(dow,total)}</article>
-    <article class="panel"><h2>Por forma de pagamento</h2>${barRows(forma,total)}</article>
-  </section>
   ${porPessoa(all,total)}
-  <section class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
-  <section class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
+  <section data-b="padroes-motivo" class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
+  <section data-b="padroes-meses" class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
     <div class="tablewrap"><table><thead><tr><th>Categoria</th>${MES3.map(x=>`<th>${x}</th>`).join("")}<th>Total</th><th>Média</th></tr></thead><tbody>
     ${comGasto.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
     </tbody><tfoot><tr><td>Total</td>${colTot.map(v=>`<td class="num">${v?brl(v):"–"}</td>`).join("")}<td class="num">${brl(colTot.reduce((a,b)=>a+b,0))}</td><td class="num">${brl(colTot.reduce((a,b)=>a+b,0)/ms)}</td></tr></tfoot></table></div>
@@ -1448,7 +1452,7 @@ const ymTxt=v=>{const [a,b]=v.split("-");return MES3[Number(b)-1].toLowerCase()+
 function objetivosHTML(){
   const os=S.cfg.objetivos,td=todayStr();
   const total=r2(sum(os.map(o=>({valor:objInfo(o,td).saldo}))));
-  return `<section class="panel" aria-label="Objetivos">
+  return `<section data-b="reserva-objetivos" class="panel" aria-label="Objetivos">
     <div class="pagehead"><h2>Objetivos${tip("Dinheiro separado para um gasto planejado (quarto das crianças, viagem, IPVA). Não é investimento nem reserva de emergência. Guardar sai do caixa do mês; quando comprar, lance o gasto na categoria certa e escolha \"Pago com\" o objetivo: ele conta como gasto, mas não sai do caixa de novo.")}</h2>
       <button type="button" class="today-btn" data-act="newobj">Novo objetivo</button></div>
     ${os.length?`<p class="hint" style="margin-top:6px">Separado hoje: <b class="num">${brl(total)}</b></p>
@@ -1514,8 +1518,6 @@ function projChart(R){
 }
 function viewReserva(){
   const c=S.cfg,rs=c.reserva,R=reservaInfo(),sug=renda()*c.aportePct,nx=R.marcos.find(k=>k.p<1)||R.marcos[3];
-  const ms=monthsWithData(S.ym.y).length||1;
-  const desAvg=sum(yearLanc(S.ym.y).filter(l=>tipoOf(l)==="Desejo"))/ms,corte=desAvg*rs.redirecionar,exAno=[...Array(12)].reduce((s,_,i)=>s+sum(extrasDoMes(S.ym.y,i)),0);
   return head("Reserva e objetivos",true)+`
   <section class="cards" style="grid-template-columns:1fr">
     <article class="card in"><p class="eyebrow">Na reserva hoje${tip(brl(rs.guardado||0)+" que você já tinha + "+brl(R.aportes)+" lançados em "+(catOf(c.reservaCat)?.nome||"Reserva")+".")}</p><p class="big num">${brl(R.guard)}</p>
@@ -1524,12 +1526,12 @@ function viewReserva(){
       <p class="note">Custo essencial: <span class="num">${brl(R.custo)}</span> por mês (${rs.custo!=null&&rs.custo!==""?"informado por você":"média dos lançamentos"})${tip("Base para as metas de 1, 3 e 6 meses. Para mudar, use Editar em Seus números da reserva.")}</p></article>
   </section>
   ${objetivosHTML()}
-  <section class="panel"><h2>Marcos${tip("Metas pequenas primeiro. Chegar no colchão cria o hábito.")}</h2>
+  <section data-b="reserva-marcos" class="panel"><h2>Marcos${tip("Metas pequenas primeiro. Chegar no colchão cria o hábito.")}</h2>
     <div class="rows">${R.marcos.map(k=>`<div class="row"><span class="name">${k.n}</span><span class="val num">${brl(k.meta)}</span>
       <div class="track"><b class="${k.p>=1?"good":""}" style="width:${k.p*100}%"></b></div>
       <div class="meta">${k.k&&!(k.meta>0)?`<span>Informe o custo essencial ou lance gastos essenciais</span>`:k.meses===0?`<span class="down">Atingido</span>`:`<span class="num">faltam ${brl(k.falta)}</span><span>${k.meses==null?"Defina um aporte":"~"+prazo(k.meses)}</span>`}</div></div>`).join("")}</div></section>
-  <section class="panel"><h2>Projeção${tip("Aporte de "+brl(rs.aporte)+" por mês a partir de "+MESES[Number((rs.inicio||"2027-01").split("-")[1])-1]+" de "+(rs.inicio||"2027-01").split("-")[0]+".")}</h2>${projChart(R)}</section>
-  <section class="panel" aria-label="Seus números da reserva">
+  <section data-b="reserva-projecao" class="panel"><h2>Projeção${tip("Aporte de "+brl(rs.aporte)+" por mês a partir de "+MESES[Number((rs.inicio||"2027-01").split("-")[1])-1]+" de "+(rs.inicio||"2027-01").split("-")[0]+".")}</h2>${projChart(R)}</section>
+  <section data-b="reserva-numeros" class="panel" aria-label="Seus números da reserva">
     <div class="pagehead"><h2>Seus números da reserva</h2><button type="button" class="today-btn" data-act="res-edit" aria-expanded="${!!S.resEdit}">${S.resEdit?"Pronto":"Editar"}</button></div>
     ${S.resEdit?"":`<p class="hint" style="margin-top:6px">Aporte de <b class="num">${brl(rs.aporte)}</b> por mês a partir de ${MESES[Number((rs.inicio||"2027-01").split("-")[1])-1].toLowerCase()} de ${(rs.inicio||"2027-01").split("-")[0]} · já guardado <span class="num">${brl(rs.guardado||0)}</span></p>`}
     ${S.resEdit?`<div class="form2" style="margin-top:10px">
@@ -1539,16 +1541,7 @@ function viewReserva(){
       <div class="field"><label for="r-guard">Já guardado (R$)</label><input id="r-guard" inputmode="decimal" data-cfg="reserva.guardado" data-kind="money" value="${moneyIn(rs.guardado)}"></div>
       <div class="field"><label for="r-col">Primeiro colchão (R$)</label><input id="r-col" inputmode="decimal" data-cfg="reserva.colchao" data-kind="money" value="${moneyIn(rs.colchao)}"></div>
       <div class="field"><label for="r-peq">Gasto pequeno até (R$)</label><input id="r-peq" inputmode="decimal" data-cfg="reserva.pequeno" data-kind="money" value="${moneyIn(rs.pequeno)}"></div>
-    </div>`:""}</section>
-  <section class="panel"><h2>Por onde começar</h2>
-    <ol class="steps">
-      <li><b>Comece pequeno.</b>${tip("O primeiro marco é um colchão de "+brl(rs.colchao)+". Chegar nele importa mais do que o valor do aporte.")}</li>
-      <li><b>Pague-se primeiro.</b>${tip("Programe uma transferência automática para o dia em que "+fixas()[0].nome+" cai (dia "+fixas()[0].dia+"), mesmo que pequena, e lance em "+(catOf(c.reservaCat)?.nome||"Reserva")+".")}</li>
-      <li><b>Guarde separado.</b>${tip("Em algo seguro e com liquidez diária, como Tesouro Selic, CDB com liquidez diária ou conta remunerada. Confira as condições atuais; isto não é recomendação de investimento.")}</li>
-      <li><b>Ache o dinheiro nos padrões.</b>${tip("Redirecionando "+pct(rs.redirecionar)+" da média de gastos com desejos ("+brl(desAvg)+" por mês), você libera "+brl(corte)+" por mês.")}</li>
-      ${exAno>0?`<li><b>Use as entradas extras.</b>${tip("Em "+S.ym.y+" estão cadastrados "+brl(exAno)+" de entradas extras. Destinar metade à reserva ("+brl(exAno/2)+") acelera os primeiros marcos sem mexer no orçamento do mês.")}</li>`:""}
-    </ol>
-    <div class="field" style="max-width:260px;margin-top:12px"><label for="r-red">% dos desejos a redirecionar</label><input id="r-red" type="number" min="0" max="100" step="1" data-cfg="reserva.redirecionar" data-kind="pct" value="${Math.round(rs.redirecionar*100)}"></div></section>`;
+    </div>`:""}</section>`;
 }
 
 /* ============ AJUSTES ============ */
@@ -1568,21 +1561,14 @@ function viewAjustes(){
       <span class="t">${esc(x.nome)}</span><span class="s">Todo dia ${x.dia}</span>${x.valor>0?`<span class="v num" style="color:var(--good)">+${brl(x.valor)}</span>`:`<span class="v" style="color:var(--accent)">Informe o valor</span>`}</button>`).join("")}</div>
     <p class="hint" style="margin-top:8px">${renda()>0?`Renda fixa: <b class="num">${brl(renda())}</b> · ${c.fixas.length} de 4 entradas`:"Toque na entrada para informar quanto entra."}</p>
     ${c.fixas.length<4?`<div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newfixa">Nova entrada do mês</button></div>`:""}
-    <div class="form2">
-      ${c.fixas.length>=2?`<div class="field">${lab("lim","Limite antes de "+esc(fixas()[1].nome)+" (%)","= "+brl(c.limite*renda())+" de "+brl(renda())+" de renda fixa. Em meses com entradas extras, o limite sobe junto com a renda do mês.")}<input id="lim" type="number" min="0" max="100" step="1" data-cfg="limite" data-kind="pct" value="${Math.round(c.limite*100)}"></div>`:""}
-      <div class="field"><label for="apo">Aporte sugerido (% da renda)</label><input id="apo" type="number" min="0" max="100" step="1" data-cfg="aportePct" data-kind="pct" value="${Math.round(c.aportePct*100)}"></div>
-    </div></section>
+    ${c.fixas.length>=2?`<div class="form2"><div class="field">${lab("lim","Limite antes de "+esc(fixas()[1].nome)+" (%)","= "+brl(c.limite*renda())+" de "+brl(renda())+" de renda fixa. Em meses com entradas extras, o limite sobe junto com a renda do mês.")}<input id="lim" type="number" min="0" max="100" step="1" data-cfg="limite" data-kind="pct" value="${Math.round(c.limite*100)}"></div></div>`:""}</section>
   <section class="panel"><h2>Entradas extras${tip("13º, bonificação, PPR, presente, herança e outras entradas fora do salário. Elas somam na renda do mês, no caixa e no fluxo, no dia cadastrado.")}</h2>
     <p class="hint" style="margin-top:6px">${lista.length?`Em ${MESES[tp.m].toLowerCase()}: <b class="num">${brl(exMesAtual)}</b>`:"Nenhuma entrada extra cadastrada."}</p>
     ${lista.length?`<div class="list" style="margin-top:10px">${lista.map(e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
       <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada extra")}</span>
       <span class="s">${esc(catEntOf(e.cat)?.nome||"Sem categoria")} · ${repTxt(e)}${e.ate?` · até ${fmtDM(e.ate)}/${parseYMD(e.ate).y}`:""}</span>
       <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`).join("")}</div>`:""}
-    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newent">Nova entrada extra</button></div>
-    <div class="pagehead" style="margin-top:22px"><h3 style="font-size:15px">Categorias de entrada${tip("Renomear não perde cadastros.")}</h3><button type="button" class="today-btn" data-act="ecat-edit" aria-expanded="${!!S.ecatEdit}">${S.ecatEdit?"Pronto":"Editar"}</button></div>
-    ${S.ecatEdit?`<div class="catgrid">${c.catsEntrada.map(k=>`<input aria-label="Nome da categoria de entrada" data-ecat="${esc(k.id)}" value="${esc(k.nome)}">`).join("")}</div>
-    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="addecat">Adicionar categoria de entrada</button></div>`
-    :`<p class="hint catres">${c.catsEntrada.map(k=>esc(k.nome)).join(" · ")}</p>`}</section>
+    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newent">Nova entrada extra</button></div></section>
   <section class="panel"><h2>Metas da renda${tip("As três devem somar 100%.")} ${okSoma?`<span class="chip good">Soma 100%</span>`:`<span class="chip bad">Soma ${pct(soma)}</span>`}</h2>
     <div class="form2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="m1">Essencial (%)</label><input id="m1" type="number" min="0" max="100" data-cfg="metas.ess" data-kind="pct" value="${Math.round(c.metas.ess*100)}"></div>
@@ -1600,7 +1586,8 @@ function viewAjustes(){
   <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
     <p class="hint" style="margin-top:6px">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} · ${S.ent.length} ${S.ent.length===1?"entrada extra":"entradas extras"}</p>
     <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode!=="db"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
-      <button type="button" class="btn ghost" data-act="bkpaste">Colar dados</button><label class="btn ghost">Abrir arquivo<input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden></label></div></section>`;
+      <button type="button" class="btn ghost" data-act="bkpaste">Colar dados</button><label class="btn ghost">Abrir arquivo<input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden></label></div></section>
+  ${painelUso()}`;
 }
 
 /* ============ roteamento e render ============ */
@@ -1635,6 +1622,7 @@ function doRender(){
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
   $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
   $("#fab").hidden=!fabVisivel();
+  usoTela();
 }
 /* Rotas: #caixa, #resumo e #padroes abrem Fluxo na visão certa; #analises (rota antiga) abre o Resumo. */
 function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
@@ -1819,6 +1807,7 @@ document.addEventListener("submit",async e=>{
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
+  usar("salvou");if(rep)usar("salvou-repetido");if(forma!=="Pix")usar("salvou-sem-ser-pix");if(motivo!=="Necessidade")usar("salvou-outro-motivo");
   toast((n>1?`${n} lançamentos criados${semRede()?" neste aparelho":""}.`:S.form.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${semRede()?" neste aparelho":""}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
   if(again){render();openForm(null,{data,forma,motivo});return}
   closeForm();render();
@@ -1854,7 +1843,7 @@ new MutationObserver(()=>{const aberto=!$("#overlay").hidden;
   ["#shell","#tabbar","#fab"].forEach(s=>{const e=$(s);if(e)e.inert=aberto});
   if(!aberto){const d=overlayDe;overlayDe=null;if(d&&d.isConnected&&d!==document.body&&!document.activeElement?.closest?.("#toast"))d.focus({preventScroll:true})}
 }).observe($("#overlay"),{attributes:true,attributeFilter:["hidden"]});
-$("#fab").addEventListener("click",()=>openForm());
+$("#fab").addEventListener("click",()=>{usar("novo");openForm()});
 
 /* ============ backup ============ */
 const BK_APP="caixa-reserva";
@@ -2005,6 +1994,8 @@ document.addEventListener("submit",async ev=>{
 document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-act]");if(!t)return;
   const a=t.dataset.act;
+  if(USO_ACOES.includes(a))usar(a);
+  if(a==="usocopiar")return usoCopiar();
   if(a==="tab")return setTab(t.dataset.tab);
   if(a==="sub"){S.sub=t.dataset.sub;syncHash();return doRender()}
   if(a==="bkcopy")return copyBackup();
@@ -2016,7 +2007,6 @@ document.addEventListener("click",async e=>{
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
   if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
-  if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));syncObjForm()}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
   if(a==="pagohoje"){const d=$("#f-data"),f=$("#lform");if(d&&f){d.value=todayStr();S.form.pagoHoje=true;f.requestSubmit()}return}
@@ -2028,8 +2018,6 @@ document.addEventListener("click",async e=>{
     return doRender();
   }
   if(a==="today"){const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()};return doRender()}
-  if(a==="dia"){S.dia=t.dataset.d===todayStr()?null:t.dataset.d;return doRender()}
-  if(a==="diaprev"||a==="dianext"){S.dia=dateAdd(S.dia||todayStr(),a==="dianext"?1:-1);if(S.dia===todayStr())S.dia=null;return doRender()}
   if(a==="edit"){const l=S.lanc.find(x=>x.id===t.dataset.id);if(l)openForm(l);return}
   if(a==="closeform")return closeForm();
   if(a==="newfixa")return openFixaForm();
@@ -2061,10 +2049,6 @@ document.addEventListener("click",async e=>{
   if(a==="delent"){
     const id=S.eform.id,old=S.ent.find(x=>x.id===id);closeForm();if(await removeEnt(id))toast("Entrada excluída.",old?()=>saveEnt({...old}):null);render();return;
   }
-  if(a==="addecat"){
-    S.ecatEdit=true;const id="e"+uid().slice(1);S.cfg.catsEntrada.push({id,nome:"Nova categoria de entrada"});persistCfg();doRender();
-    setTimeout(()=>document.querySelector(`[data-ecat="${id}"]`)?.select(),30);return;
-  }
   if(a==="del"){
     const id=S.form.id,old=S.lanc.find(x=>x.id===id);closeForm();if(await removeLanc(id))toast("Lançamento excluído.",old?()=>saveLanc({...old}):null);render();return;
   }
@@ -2078,19 +2062,14 @@ document.addEventListener("scroll",e=>{const tr=e.target;if(!tr.classList?.conta
   const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));
   document.querySelectorAll(".pontos button").forEach((b,k)=>b.setAttribute("aria-current",String(k===i)))},true);
 document.addEventListener("input",e=>{
-  if(e.target.id==="q"){S.q=e.target.value;refreshList()}
+  if(e.target.id==="q"){if(!S.q&&e.target.value)usar("busca");S.q=e.target.value;refreshList()}
   if(e.target.id==="nv-senha")critSenha(false);
 });
 /* tocar no olho não tira o foco da senha (o teclado do celular não fecha) */
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="catf"){S.catF=t.value;refreshList();return}
-  if(t.dataset.ecat){
-    const k=catEntOf(t.dataset.ecat);if(!k)return;
-    const v=t.value.trim();if(!v){t.value=k.nome;return}
-    k.nome=v;persistCfg();render();return;
-  }
+  if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
     if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else k.tipo=t.value;
