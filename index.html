@@ -5,12 +5,12 @@
 <meta name="theme-color" content="#EDF1F0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Caixa">
+<meta name="apple-mobile-web-app-title" content="Dá pra Gastar">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Caixa e Reserva</title>
+<title>Dá pra Gastar</title>
 <script src="firebase-config.js" onerror="window.FB_CONFIG_FALHOU=true"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -889,7 +889,7 @@ const OLHO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="
 const OLHO_X='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a10.6 10.6 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
 const olhoBtn=()=>`<button type="button" class="olho" data-act="nv-versenha" aria-controls="nv-senha" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha">${OLHO}</button>`;
 function viewConta(){
-  const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Caixa e Reserva</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
+  const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Dá pra Gastar</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
   if(NV.estado==="carregando")return `<div class="conta">${marca}<div class="skeleton"></div><p class="hint">Conectando…</p></div>`;
   if(NV.estado==="erro"){
     const rede=!navigator.onLine||NV.erro==="unavailable"||!FB;
@@ -948,7 +948,7 @@ function painelCasa(){
 }
 /* O app não manda e-mail de convite: monta uma mensagem com o link e o e-mail, para enviar pelo WhatsApp etc. */
 const linkApp=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:"https://hiagoxavier93-source.github.io/App-Financeiro/";
-const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app Caixa e Reserva.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar nesta casa"`;
+const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app Dá pra Gastar.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar nesta casa"`;
 async function enviarConvite(m){
   const t=textoConvite(m);
   if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -1628,7 +1628,7 @@ function render(){
 function doRender(){
   pending=false;hidePop();
   $("#tabbar").innerHTML=navHTML(true);
-  $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
+  $("#rail").innerHTML=`<div class="brand">Dá pra Gastar</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   window.scrollTo(0,y);
@@ -1862,7 +1862,7 @@ const backupJSON=()=>JSON.stringify({app:BK_APP,versao:1,criado:new Date().toISO
 /* Lê e saneia um backup colado ou aberto de arquivo. Devolve {erro} ou {cfg,lanc,ent,ignorados}. */
 function parseBackup(txt){
   let d;try{d=JSON.parse(String(txt).trim())}catch{return{erro:"O texto não é um backup válido. Copie de novo, inteiro, em Ajustes > Backup."}}
-  if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Caixa e Reserva."};
+  if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Dá pra Gastar."};
   const okD=okYMD,okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
   /* 1e999 no JSON vira Infinity: passava como válido e era gravado como null (item sumia) */
   const okV=v=>Number.isFinite(Number(v))&&Number(v)>0;

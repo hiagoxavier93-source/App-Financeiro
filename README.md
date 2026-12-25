@@ -1,4 +1,4 @@
-# Caixa e Reserva
+# Dá pra Gastar
 
 App de controle financeiro pessoal: fluxo de caixa por período, quanto dá para gastar por dia, lançamentos, análises de padrões de consumo e reserva de emergência. É um único arquivo HTML, sem build e sem servidor, e pode ser instalado no celular como um aplicativo.
 

@@ -1,6 +1,6 @@
 {
-  "name": "Caixa e Reserva",
-  "short_name": "Caixa",
+  "name": "Dá pra Gastar",
+  "short_name": "Dá pra Gastar",
   "description": "Controle financeiro pessoal: fluxo de caixa, gastos e reserva de emergência.",
   "lang": "pt-BR",
   "start_url": "./",
