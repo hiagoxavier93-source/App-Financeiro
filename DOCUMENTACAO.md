@@ -42,7 +42,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 | utilidades | `brl`, `pct`, `esc` (escape de HTML, **obrigatório** para texto do usuário), `pad`, `ymd`, `parseYMD`, `todayStr`, `dim`, `fmtDM`, `sum`, `parseMoney` (aceita `1.250,50`), `moneyIn`, `uid`. Constantes `FORMAS`, `MOTIVOS`, `DIAS`, `MESES`, `MES3`. |
 | configuração padrão | `DEFAULT_CFG` e `mergeCfg(saved)` (mescla e **migra** formatos antigos). |
 | estado | Objeto `S` e vetor `TABS`. |
-| entradas | `renda()`, `fixas()`, `extrasDoMes(y,m)`, `rendaMes(y,m)`. |
+| entradas | `renda()`, `fixas()`, `extrasDoMes(y,m)`, `rendaMes(y,m)`, `entradasEm(data)`. |
 | cálculos | `flowInfo(y,m)` (núcleo do fluxo de caixa), `catTotals`, `monthsWithData`, `catAvg`. |
 | persistência | `persistCfg`, `saveLanc`, `removeLanc`, `saveEnt`, `removeEnt`, `lsRead/lsWrite`, `boot`. |
 | componentes | `tip` (balão), `lab`, `showPop/hidePop`, `toast(msg, desfazer)`, `ICON`, `monthNav`, `head`, `gear`, `segHTML`, `chipFor`, `chartW`, `niceStep`, `shortBRL`. |
@@ -55,7 +55,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 
 - **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento. Ao redesenhar, o foco volta ao botão equivalente (`acharDepois`).
 - **Virada do dia:** `conferirDia()` roda ao voltar para o app e a cada minuto; se a data mudou, redesenha e leva para o mês novo quem estava no mês atual.
-- **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
+- **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** o + abre "Nova saída" com a chave Saída/Entrada (`paraent`/`parasaida`); a entrada usa `openEntForm(e,pre)`, com o campo "Confirma uma entrada prevista?" (`syncEntPrev`). `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
 - **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
@@ -184,7 +184,7 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 
 | Tela | O que mostra |
 |---|---|
-| **Painel** | Aviso para cada entrada prevista atrasada ("ainda conta por mais N dias" ou "saiu do cálculo") com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; progresso da reserva até o próximo marco. Cabe em uma tela de celular: o detalhe por período fica em Fluxo > Caixa e os gastos por dia em Lançamentos. |
+| **Painel** | Aviso para cada entrada prevista atrasada ("ainda conta por mais N dias" ou "saiu do cálculo") com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; progresso da reserva até o próximo marco. **Gastos do dia** (faixa de 7 quadradinhos a partir de hoje; toque escolhe o dia e as setas andam 7 dias; o mês só aparece quando a faixa começa em outro mês; entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia; tirado e devolvido em 25/12/2026 a pedido do usuário, por dar a visão do fluxo de caixa da casa). O detalhe por período fica em Fluxo > Caixa. |
 | **Lançamentos** | Busca por texto e filtro por categoria na mesma linha; Tudo / Saídas / Entradas (`S.tipoF`); bloco **A receber** no topo (previsões não confirmadas do mês, com **Recebi**, e entradas futuras); entradas lançadas aparecem em verde com "+" no dia em que caíram; lista agrupada por data (do mais recente ao mais antigo; bloco "A pagar" para datas futuras, com o dia escrito como "Amanhã" / "Em N dias"). Toque no item abre a edição; numa conta a pagar, o botão **Paguei hoje** muda a data para hoje e salva. |
 | **Fluxo > Caixa** | No topo, "Em caixa hoje" em destaque (só no mês atual) junto do gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo"; depois um cartão por período; painel do limite (só com 2+ entradas), com um selo só: falta de caixa no período 1, senão acima/dentro do limite. É o único lugar do Fluxo com o limite. |
 | **Reserva** | Título "Reserva e objetivos". Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; **Objetivos** (5.8: saldo, meta, quanto por mês, criar/editar/"Guardar dinheiro"); marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar. |
@@ -192,7 +192,7 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Pad
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
 | **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (previsões, até 4: criar, editar, excluir), limite, entradas extras (lista), contagem de uso (temporária, 5.9), metas da renda, categorias (nome e tipo). A lista de categorias fica recolhida em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, só da tela); "Adicionar" abre a edição. |
 
-Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**.
+Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
 
 ## 7. Comportamentos de UX já implementados
 
@@ -219,7 +219,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 1. O limite de 70% considera a **renda do mês com extras**, e vale só para o período 1. Ainda não foi respondido se extras que chegam depois da segunda entrada devem entrar na base do limite (hoje entram).
 2. A regra 60/30/10 usa a renda do mês **com** extras; a sugestão de aporte usa só a renda **fixa**.
 3. "Pode gastar por dia" usa o menor entre margem do limite e caixa, para nunca prometer o que o caixa não cobre.
-4. (Removida em 25/12/2026 junto com "Gastos do dia" do Painel.)
+4. "Disponível" em Gastos do dia = saldo no **fim** do dia, incluindo todos os lançamentos com data até ele.
 5. Alerta de 80% do limite fixo no código.
 
 ## 9. Testes

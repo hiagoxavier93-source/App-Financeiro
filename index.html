@@ -167,6 +167,17 @@ button.row .name i{font-style:normal;color:var(--ink-2);margin-left:6px}button.r
 @media (max-width:359px){#tabbar{gap:0;padding-inline:4px}.tab-vao{flex-basis:52px}#fab{width:46px}.tab{font-size:10px;padding-inline:0}} /* telas estreitas: "Lançamentos" inteiro */
 
 .pagehead h2{font-size:16px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px}
+.dchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.dchip span{font-size:11px;color:var(--ink-2);font-weight:500}
+.dchip b{font-family:var(--font-head);font-size:17px;line-height:1.2}
+.dchip em{font-style:normal;font-size:11px;color:var(--ink-2);white-space:nowrap}
+.dchip.has-in{box-shadow:inset 0 3px 0 var(--good)}
+.dchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dchip[aria-pressed="true"] span,.dchip[aria-pressed="true"] em{color:var(--accent-ink);opacity:.9}
+@media (max-width:359px){.diasnav .hint{display:none}} /* telas estreitas: as setas não mudam de lugar */
+.diasnav{display:flex;align-items:center;gap:8px}.diasnav .monthnav button{width:42px;height:38px}
+.daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .tablewrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
@@ -436,7 +447,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",catVeio:false,tipoF:"",form:null,confirmDel:false,eform:null,resEdit:false,catEdit:false
+  q:"",catF:"",catVeio:false,tipoF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -495,6 +506,13 @@ function extrasDoMes(y,m){
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
 const rendaMes=(y,m)=>r2(sum(previstasDoMes(y,m))+sum(extrasDoMes(y,m))); /* renda do mês: entradas do mês (recebidas ou ainda contando) + extras */
+/* Entradas (previstas e extras) que caem em uma data. */
+function entradasEm(ds){
+  const p=parseYMD(ds),last=dim(p.y,p.m),out=[];
+  previstasDoMes(p.y,p.m).forEach(e=>{if(e.d===p.d&&e.valor>0)out.push({n:e.ok?e.nome:e.nome+" (previsto)",valor:e.valor})});
+  extrasDoMes(p.y,p.m).filter(x=>x.data===ds).forEach(x=>out.push({n:x.desc||catEntOf(x.cat)?.nome||"Entrada extra",valor:x.valor}));
+  return out;
+}
 const monthLanc=(y,m)=>{const p=`${y}-${pad(m+1)}`;return S.lanc.filter(l=>l.data&&l.data.startsWith(p))};
 const yearLanc=y=>S.lanc.filter(l=>l.data&&l.data.startsWith(y+"-"));
 
@@ -739,7 +757,7 @@ async function bootNuvem(conf){
   FB.U.onAuthStateChanged(FB.auth,u=>{soltar();NV.user=u;entrarNaCasa(true)});
   try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* pede para o aparelho não descartar o que está guardado */
 }
-function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false}
+function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false;S.dia=null}
 let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
@@ -1022,7 +1040,7 @@ document.addEventListener("change",e=>{
    em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, painelUso() em
    Ajustes, as chamadas usoTela/usar e os data-b das telas. */
 const USO_KEY="caixa-reserva-uso",USO_DIAS=14;
-const USO_ACOES=["novo","paraent","recebi","pagohoje","edit","editent","prev","next","today","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","res-edit","cat-edit","editfixa","newfixa","newent"];
+const USO_ACOES=["novo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","res-edit","cat-edit","editfixa","newfixa","newent"];
 let USO=null,usoT=null,usoAgora="",usoVistos=new Set(),usoAntes=[],usoSaiu=0;
 function usoLer(){
   if(USO)return USO;
@@ -1157,6 +1175,18 @@ function viewHome(){
   const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
   const entradas=r2(f.recAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
   const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
+  const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
+  const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
+  /* faixa de 7 dias: a semana (contada a partir de hoje) em que está o dia escolhido; as setas andam 7 dias */
+  const nd=s=>{const p=parseYMD(s);return Date.UTC(p.y,p.m,p.d)/864e5},ini=dateAdd(td,Math.floor((nd(dia)-nd(td))/7)*7);
+  const pi=parseYMD(ini),pf=parseYMD(dateAdd(ini,6)),mesFaixa=pi.m===m&&pi.y===y?"":pi.m===pf.m?MES3[pi.m]:MES3[pi.m]+"/"+MES3[pf.m];
+  const strip=[...Array(7)].map((_,i)=>{
+    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
+    return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${ds===td?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
+  const prox=S.lanc.filter(l=>l.data>dia).map(l=>l.data).sort()[0];
+  const enDia=entradasEm(dia);
+  const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
+  const enHtml=enDia.length?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}</p>`:"";
   /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
   const inicio=r<=0&&!S.lanc.length;
   const pg=podeGastar(f,d),al=alertas(f,y,m,d,td),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
@@ -1201,6 +1231,25 @@ function viewHome(){
     <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
     <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
     ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
+  </section>
+
+  <section data-b="painel-dia" class="panel" aria-label="Gastos do dia">
+    <div class="pagehead"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
+      <div class="diasnav">${mesFaixa?`<span class="hint">${mesFaixa}</span>`:""}
+        <div class="monthnav"><button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
+        <button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div></div>
+    <div class="strip" role="group" aria-label="Escolha o dia">${strip}</div>
+    <div class="daynav">
+      ${ini!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
+      <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
+      <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>
+    </div>
+    ${enHtml}
+    <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
+      <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
+      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
+      <span class="v num">${brl(l.valor)}</span></button>`).join("")
+      :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>`}`;
 }
 
@@ -2051,6 +2100,8 @@ document.addEventListener("click",async e=>{
     return doRender();
   }
   if(a==="today"){const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()};return doRender()}
+  if(a==="dia"){S.dia=t.dataset.d===todayStr()?null:t.dataset.d;return doRender()}
+  if(a==="diaprev"||a==="dianext"){S.dia=dateAdd(S.dia||todayStr(),a==="dianext"?7:-7);if(S.dia===todayStr())S.dia=null;return doRender()}
   if(a==="edit"){const l=S.lanc.find(x=>x.id===t.dataset.id);if(l)openForm(l);return}
   if(a==="closeform")return closeForm();
   if(a==="newfixa")return openFixaForm();
