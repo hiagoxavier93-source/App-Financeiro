@@ -2007,6 +2007,57 @@ def entradas_lancadas_no_modo_local(p):
     c.close()
 
 
+@teste
+def virada_do_dia_atualiza_a_tela(p):
+    """App aberto na memória do celular: ao voltar no outro dia, Painel e mês não podem continuar nos de ontem."""
+    VOLTAR = "document.dispatchEvent(new Event('visibilitychange'))"
+    c = Ctx(p, time="2026-12-30T22:00:00")
+    assert "30 de dezembro" in c.txt()
+    c.ev("S.dia='2026-12-31'")
+    c.pg.clock.set_fixed_time("2027-01-02T09:00:00")
+    c.ev(VOLTAR); c.pg.wait_for_timeout(100)
+    assert "2 de janeiro" in c.txt() and "30 de dezembro" not in c.txt(), c.txt()[:200]
+    assert c.ev("S.dia") is None and c.ev("[S.ym.y,S.ym.m]") == [2027, 0]
+    # quem estava olhando outro mês continua nele
+    c.ev("S.ym={y:2026,m:9}"); c.tab("lancamentos")
+    c.pg.clock.set_fixed_time("2027-01-03T09:00:00")
+    c.ev(VOLTAR); c.pg.wait_for_timeout(100)
+    assert "Outubro de 2026" in c.txt(), c.txt()[:80]
+    assert not c.erros, c.erros
+    c.close()
+    # app aberto na tela à meia-noite, sem sair dele; o que está sendo digitado no formulário fica
+    c = Ctx(p, time="2026-12-30T23:58:30")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "12,34")
+    c.pg.clock.run_for(180000); c.pg.wait_for_timeout(100)
+    assert "31 de dezembro" in c.txt(), c.txt()[:80]
+    assert c.pg.input_value("#f-valor") == "12,34"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def foco_continua_no_botao_depois_de_redesenhar(p):
+    """Teclado e leitor de tela: tocar num botão redesenha a tela e o foco não pode voltar ao começo da página."""
+    c = Ctx(p, width=1200)
+    for t, s in (("painel", "#view [data-act=dianext]"), ("painel", "#view .dchip:nth-child(3)"),
+                 ("lancamentos", "#view [data-act=prev]"), ("lancamentos", "#view [data-act=tipof][data-v=sai]"),
+                 ("caixa", "#view [data-act=sub][data-sub=resumo]"), ("reserva", "#view [data-act=res-edit]"),
+                 ("ajustes", "#view [data-act=cat-edit]"), ("painel", "#rail [data-tab=fluxo]")):
+        c.tab(t); c.pg.focus(s); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(50)
+        assert c.ev("s=>document.activeElement===document.querySelector(s)", s), f"{t}: foco saiu de {s}"
+    # salvar um lançamento devolve o foco ao item que abriu o formulário
+    c.ev("S.tipoF='';S.ym={y:2026,m:11}"); c.tab("lancamentos")
+    i = c.ev("document.querySelector('#view [data-act=edit]').dataset.id")
+    c.pg.focus(f"#view [data-act=edit][data-id='{i}']"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(100)
+    c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(200)
+    assert c.ev("$('#overlay').hidden") and c.ev("document.activeElement.dataset.id") == i
+    # com o mouse, o contorno de foco não aparece
+    c.tab("painel"); c.pg.click("#view [data-act=dianext]")
+    assert not c.ev("document.activeElement.matches(':focus-visible')"), "contorno de foco apareceu no clique"
+    assert not c.erros, c.erros
+    c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0

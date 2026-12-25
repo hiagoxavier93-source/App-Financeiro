@@ -53,7 +53,8 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 
 ### Convenções
 
-- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento.
+- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento. Ao redesenhar, o foco volta ao botão equivalente (`acharDepois`).
+- **Virada do dia:** `conferirDia()` roda ao voltar para o app e a cada minuto; se a data mudou, redesenha e leva para o mês novo quem estava no mês atual.
 - **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `addecat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** o + abre "Nova saída" com a chave Saída/Entrada (`paraent`/`parasaida`); a entrada usa `openEntForm(e,pre)`, com o campo "Confirma uma entrada prevista?" (`syncEntPrev`). `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
@@ -216,7 +217,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 
 ## 9. Testes
 
-- `testes/bateria.py` (testes de cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
+- `testes/bateria.py` (testes de cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, foco do teclado, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
 - `testes/smoke.py` valida: migração `e1/e2 → fixas`, Painel de 06/12/2026 ("Sem folga", faltam R$ 959,64; realizado R$ 1.575,00; disponível hoje R$ 3.425,00; a pagar R$ 6.210,64; exemplo com entradas fictícias de 5.000 no dia 3 e 3.800 no dia 18) e ausência de erros JS.
 - Outros cenários já verificados manualmente em navegador simulado: criar/editar/excluir de 1 a 4 entradas; 4 períodos no Painel e no Fluxo; parcelamento em 3 vezes; "Salvar e lançar outro"; desfazer exclusão; balões dentro da tela em 390 px e 1200 px; ausência de rolagem horizontal.
 - Ao testar, normalize o espaço não separável (` `) que o `Intl` coloca depois de "R$".
