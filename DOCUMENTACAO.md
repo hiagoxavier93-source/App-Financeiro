@@ -166,7 +166,7 @@ Caixa negativo previsto (primeiro dia ≥ hoje com saldo < 0); limite do períod
 Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso.
 
 ### 5.6 Padrões (Fluxo > Padrões, por ano)
-Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por motivo (e por pessoa, na casa) e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias e meses com gasto no ano, e "+ N categorias sem gasto"; Total e Média só com 2 ou mais meses). "Gasto pequeno" usa `reserva.pequeno`.
+Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra barras por motivo (e por pessoa, na casa) e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias e meses com gasto no ano, e "+ N categorias sem gasto"; Total e Média só com 2 ou mais meses). `reserva.pequeno` ficou sem uso na tela (só guardado na configuração) desde que o cartão "O que seus números dizem" saiu, em 25/12/2026.
 
 ### 5.7 Reserva (`reservaInfo`)
 - `guard = reserva.guardado + soma dos lançamentos da categoria reservaCat com data até hoje` (aportes futuros, ex.: repetidos, não contam).
