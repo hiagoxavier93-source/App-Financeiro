@@ -1651,8 +1651,10 @@ let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width
 function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?`Todo mês, ${n}x`:rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
 function syncResumo(){const r=$("#f-resumo"),pg=$("#f-pag"),o=pg&&!$("#f-pagwrap").hidden&&pg.value?objOf(pg.value):null;
   if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)+(o?" · Pago com "+o.nome:"")}
-/* Categoria "Guardar para objetivos" pede o objetivo; as outras oferecem "Pago com" (recolhido). */
+/* Depois de trocar a categoria (na lista, no atalho ou pela descrição): marca o atalho certo e ajusta os campos de objetivo.
+   Categoria "Guardar para objetivos" pede o objetivo; as outras oferecem "Pago com" (recolhido). */
 function syncObjForm(){
+  document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cat===$("#f-cat")?.value)));
   const cat=$("#f-cat")?.value,g=cat&&cat===S.cfg.objCat,w=$("#f-objwrap"),pw=$("#f-pagwrap");
   if(w)w.hidden=!g;if(pw)pw.hidden=g;
   const sel=$("#f-obj"),nm=$("#f-objnome");if(nm&&sel)nm.hidden=sel.value!=="__novo";
@@ -1782,14 +1784,15 @@ document.addEventListener("submit",async ev=>{
   if(rep!=="nao"&&ate&&ate<data){err.textContent="A data final precisa ser depois da data de entrada.";return}
   const prev=rep==="nao"&&!$("#e-prevwrap").hidden?$("#e-prev").value:"",px=prev?S.cfg.fixas.find(x=>x.id===prev):null;
   const e={id:S.eform.id,data,desc:$("#e-desc").value.trim()||(px?px.nome:catEntOf(cat).nome),cat,valor:Math.round(v*100)/100,rep,ate:rep==="nao"?"":ate,prev,por:S.eform.por||meuUid()};
-  const antes=S.ent.find(x=>x.id===e.id),aqui=semRede()?" neste aparelho":"";
+  const F=S.eform,antes=S.ent.find(x=>x.id===e.id),aqui=semRede()?" neste aparelho":"";
   ev.target.querySelectorAll("button").forEach(b=>b.disabled=true);
   if(!await saveEnt(e)){ev.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
-  closeForm();toast((px?`${px.nome} confirmado em ${fmtDM(data)}${aqui}.`:`Entrada salva${aqui}.`)+efeitoHoje([data,antes?.data]));
+  if(S.eform===F)closeForm();toast((px?`${px.nome} confirmado em ${fmtDM(data)}${aqui}.`:`Entrada salva${aqui}.`)+efeitoHoje([data,antes?.data]));
   render();
 });
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="lform")return;e.preventDefault();
+  const F=S.form; /* Esc ou toque fora fecha a janela (S.form=null) enquanto ainda grava: as parcelas que faltam seguem por aqui */
   const again=!!e.submitter?.dataset.again;
   const v=valorForm($("#f-valor").value),data=$("#f-data").value,cat=$("#f-cat").value,err=$("#ferr");
   if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 49,90.";$("#f-valor").focus();return}
@@ -1811,17 +1814,17 @@ document.addEventListener("submit",async e=>{
   if(novoObj){S.cfg.objetivos.push(novoObj);persistCfg()}
   const desc=$("#f-desc").value.trim()||(obj&&cat===S.cfg.objCat?"Guardar: "+objOf(obj).nome:catOf(cat).nome),valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
   S.lastForma=forma;S.lastMot=motivo;
-  const baseId=S.form.id,dataAntes=S.lanc.some(x=>x.id===baseId)?S.form.data:null; /* editar: o mês antigo também muda */
+  const baseId=F.id,dataAntes=S.lanc.some(x=>x.id===baseId)?F.data:null; /* editar: o mês antigo também muda */
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
-  let ok=true;const ids=S.form.ids||(S.form.ids=[]); /* tentar de novo depois de uma falha não duplica as parcelas */
+  let ok=true;const ids=F.ids||(F.ids=[]); /* tentar de novo depois de uma falha não duplica as parcelas */
   for(let k=0;k<n&&ok;k++){
-    ok=await saveLanc({id:k?ids[k]||(ids[k]=uid()):baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:S.form.por||meuUid(),...(obj?{obj}:{})});
+    ok=await saveLanc({id:k?ids[k]||(ids[k]=uid()):baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:F.por||meuUid(),...(obj?{obj}:{})});
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
-  toast((n>1?`${n} lançamentos criados${semRede()?" neste aparelho":""}.`:S.form.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${semRede()?" neste aparelho":""}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
-  if(again){render();openForm(null,{data,forma,motivo});return}
-  closeForm();render();
+  toast((n>1?`${n} lançamentos criados${semRede()?" neste aparelho":""}.`:F.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${semRede()?" neste aparelho":""}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
+  if(again&&S.form===F){render();openForm(null,{data,forma,motivo});return}
+  if(S.form===F)closeForm();render();
 });
 document.addEventListener("change",e=>{
   const t=e.target;
@@ -1840,7 +1843,6 @@ document.addEventListener("change",e=>{
     $("#f-cat").value=prev.cat;$("#f-forma").value=prev.forma||$("#f-forma").value;$("#f-mot").value=prev.motivo||$("#f-mot").value;
     if(prev.cat===S.cfg.objCat&&prev.obj&&$("#f-obj")&&objOf(prev.obj))$("#f-obj").value=prev.obj;syncObjForm();
     if(!$("#f-valor").value)$("#f-valor").value=moneyIn(prev.valor);
-    document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cat===prev.cat)));
     syncResumo();
   }
 });
@@ -2017,7 +2019,7 @@ document.addEventListener("click",async e=>{
   if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
   if(a==="ecat-edit"){S.ecatEdit=!S.ecatEdit;return doRender()}
-  if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));syncObjForm()}return}
+  if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;syncObjForm()}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
   if(a==="pagohoje"){const d=$("#f-data"),f=$("#lform");if(d&&f){d.value=todayStr();S.form.pagoHoje=true;f.requestSubmit()}return}
   if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}

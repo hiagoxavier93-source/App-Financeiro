@@ -106,6 +106,45 @@ def periodos_com_entradas_no_mesmo_dia(p):
 
 
 @teste
+def fechar_enquanto_salva_nao_perde_parcelas(p):
+    """Esc ou toque fora da janela durante a gravação parava as parcelas no meio, sem aviso."""
+    c = Ctx(p, local=True)
+    c.ev("(()=>{const o=saveLanc;saveLanc=async l=>{await new Promise(r=>{window.__segue=r});return o(l)}})()")
+    c.ev("openForm()")
+    c.pg.fill("#f-valor", "50"); c.pg.fill("#f-desc", "TV"); c.pg.select_option("#f-cat", "lazer")
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-rep", "parc"); c.pg.fill("#f-n", "3")
+    c.pg.click("#lform button[type=submit]"); c.pg.wait_for_function("!!window.__segue")
+    c.pg.keyboard.press("Escape")
+    c.ev("__segue()"); c.pg.wait_for_timeout(60)
+    # outro formulário aberto nesse meio tempo não pode ser fechado pelo primeiro
+    c.ev("openForm()"); c.pg.fill("#f-valor", "77")
+    for _ in range(2):
+        c.ev("__segue()"); c.pg.wait_for_timeout(60)
+    assert c.ev("S.lanc.filter(l=>l.desc.startsWith('TV')).map(l=>l.desc).join()") == "TV (1/3),TV (2/3),TV (3/3)", c.ev("S.lanc")
+    assert "3 lançamentos criados" in c.txt("#toast")
+    assert c.pg.input_value("#f-valor") == "77"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def atalho_de_categoria_acompanha_a_lista(p):
+    c = Ctx(p)
+    c.ev("openForm()")
+    marcados = "[...document.querySelectorAll('[data-act=qcat][aria-pressed=true]')].map(b=>b.dataset.cat).join()"
+    atalhos = c.ev("[...document.querySelectorAll('[data-act=qcat]')].map(b=>b.dataset.cat)")
+    c.pg.click(f"[data-act=qcat][data-cat={atalhos[0]}]")
+    assert c.ev(marcados) == atalhos[0] == c.pg.input_value("#f-cat")
+    c.pg.select_option("#f-cat", atalhos[1])
+    assert c.ev(marcados) == atalhos[1], c.ev(marcados)
+    fora = c.ev("a=>S.cfg.cats.find(k=>!a.includes(k.id)).id", atalhos)
+    c.pg.select_option("#f-cat", fora)
+    assert c.ev(marcados) == "", c.ev(marcados)
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def arredondamento_centavos(p):
     """0,10 + 0,20 de gastos contra 0,30 de entrada não pode virar 'Faltam R$ 0,00'."""
     cfg = {"fixas": [{"id": "a", "nome": "E1", "valor": 0.3, "dia": 1}, {"id": "b", "nome": "E2", "valor": 100, "dia": 20}], "limite": 1}
