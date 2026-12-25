@@ -171,6 +171,8 @@ button{cursor:pointer}
 .dchip.has-in{box-shadow:inset 0 3px 0 var(--good)}
 .dchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .dchip[aria-pressed="true"] span,.dchip[aria-pressed="true"] em{color:var(--accent-ink);opacity:.9}
+@media (max-width:359px){.diasnav .hint{display:none}} /* telas estreitas: as setas não mudam de lugar */
+.diasnav{display:flex;align-items:center;gap:8px}.diasnav .monthnav button{width:42px;height:38px}
 .daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .tablewrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
@@ -1171,9 +1173,12 @@ function viewHome(){
   const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
   const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
   const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
+  /* faixa de 7 dias: a semana (contada a partir de hoje) em que está o dia escolhido; as setas andam 7 dias */
+  const nd=s=>{const p=parseYMD(s);return Date.UTC(p.y,p.m,p.d)/864e5},ini=dateAdd(td,Math.floor((nd(dia)-nd(td))/7)*7);
+  const pi=parseYMD(ini),pf=parseYMD(dateAdd(ini,6)),mesFaixa=pi.m===m&&pi.y===y?"":pi.m===pf.m?MES3[pi.m]:MES3[pi.m]+"/"+MES3[pf.m];
   const strip=[...Array(7)].map((_,i)=>{
-    const ds=dateAdd(td,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
-    return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${i===0?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
+    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
+    return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${ds===td?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
   const prox=S.lanc.filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
   const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
@@ -1225,15 +1230,15 @@ function viewHome(){
   </section>
 
   <section data-b="painel-dia" class="panel" aria-label="Gastos do dia">
-    <h2>Gastos do dia${tip("Cada gasto aparece na data em que foi lançado.")}</h2>
-    <div class="strip" role="group" aria-label="Próximos sete dias">${strip}</div>
+    <div class="pagehead"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
+      <div class="diasnav">${mesFaixa?`<span class="hint">${mesFaixa}</span>`:""}
+        <div class="monthnav"><button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
+        <button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div></div>
+    <div class="strip" role="group" aria-label="Escolha o dia">${strip}</div>
     <div class="daynav">
-      <div class="monthnav"><button type="button" data-act="diaprev" aria-label="Dia anterior">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
-        <span class="lbl" style="min-width:150px">${fullDate(dia)}</span>
-        <button type="button" class="rot" data-act="dianext" aria-label="Próximo dia">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div>
-      ${dia!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
+      ${ini!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
       <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
-      <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>${tip("Saldo estimado em conta ao fim deste dia: entradas até a data menos todos os gastos lançados até a data.")}
+      <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>
     </div>
     ${enHtml}
     <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
@@ -2087,7 +2092,7 @@ document.addEventListener("click",async e=>{
   }
   if(a==="today"){const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()};return doRender()}
   if(a==="dia"){S.dia=t.dataset.d===todayStr()?null:t.dataset.d;return doRender()}
-  if(a==="diaprev"||a==="dianext"){S.dia=dateAdd(S.dia||todayStr(),a==="dianext"?1:-1);if(S.dia===todayStr())S.dia=null;return doRender()}
+  if(a==="diaprev"||a==="dianext"){S.dia=dateAdd(S.dia||todayStr(),a==="dianext"?7:-7);if(S.dia===todayStr())S.dia=null;return doRender()}
   if(a==="edit"){const l=S.lanc.find(x=>x.id===t.dataset.id);if(l)openForm(l);return}
   if(a==="closeform")return closeForm();
   if(a==="newfixa")return openFixaForm();

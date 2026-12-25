@@ -2056,9 +2056,22 @@ def telas_enxutas_sem_blocos_repetidos(p):
     assert c.ev("document.querySelectorAll('.dchip').length") == 7
     c.pg.click(".dchip:nth-child(3)")
     t = c.txt()
-    assert "Segunda-feira, 21 de dezembro" in t and "Previsto · R$ 126,00" in t, t
+    assert "21 de dezembro" not in t and "Previsto · R$ 126,00" in t, t
     assert "Disponível · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
-    c.pg.click("text=Voltar para hoje"); assert "Hoje · R$ 600,00" in c.txt(), c.txt()
+    # as setas andam 7 dias e mantêm o dia da semana; o dia escolhido fica sempre à vista
+    DIAS = "[...document.querySelectorAll('.dchip b')].map(b=>b.textContent).join()"
+    SEL = "document.querySelector('.dchip[aria-pressed=true]').dataset.d"
+    assert c.ev(DIAS) == "19,20,21,22,23,24,25" and not c.ev("!!document.querySelector('.daynav .today-btn')")
+    SETA = "document.querySelector('[data-act=dianext]').getBoundingClientRect().y+scrollY"; y0 = c.ev(SETA)
+    c.pg.click("[data-act=dianext]")
+    assert c.ev(SETA) == y0, "a seta mudou de lugar"
+    assert c.ev(DIAS) == "26,27,28,29,30,31,1" and c.ev(SEL) == "2026-12-28", c.ev(SEL)
+    c.pg.click("[data-act=dianext]")
+    assert "Jan" in c.txt(".diasnav") and c.ev(SEL) == "2027-01-04", c.txt(".diasnav")
+    c.pg.click(".daynav .today-btn"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
+    c.pg.click("[data-act=diaprev]")
+    assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
+    c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
     c.tab("padroes"); t = c.txt()
     assert "Por dia da semana" not in t and "Por forma de pagamento" not in t, t
     c.tab("reserva"); assert "Por onde começar" not in c.txt()
