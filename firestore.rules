@@ -30,6 +30,14 @@ service cloud.firestore {
       function souMembro() { return logado() && uid() in antes().membros; }
       function souDono() { return logado() && antes().dono == uid(); }
       function convidado() { return logado() && confirmado() && meuEmail() in antes().emails; }
+      // O e-mail em pessoas é o que o app usa para cancelar o convite de quem é removido: se a pessoa pudesse trocá-lo,
+      // o convite antigo continuaria valendo e ela voltaria sozinha. Ao entrar, é o e-mail da conta; depois não muda.
+      function entreiComMeuEmail() { return depois().pessoas[uid()].email == meuEmail(); }
+      function manteveMeuEmail() {
+        return uid() in antes().pessoas && 'email' in antes().pessoas[uid()]
+          ? depois().pessoas[uid()].email == antes().pessoas[uid()].email
+          : entreiComMeuEmail();
+      }
       function soMinhaPessoa() { return depois().pessoas.diff(antes().pessoas).affectedKeys().hasOnly([uid()]); }
 
       allow read: if souMembro() || convidado();
@@ -44,13 +52,13 @@ service cloud.firestore {
         // dono: convida, cancela convites, remove membros, edita nomes (não pode deixar de ser dono nem sair da lista)
         (souDono() && depois().dono == antes().dono && uid() in depois().membros
           && depois().emails is list && depois().emails.size() <= 10 && depois().pessoas is map)
-        // membro: muda só o próprio nome
-        || (souMembro() && mudou().hasOnly(['pessoas']) && soMinhaPessoa())
+        // membro: muda só o próprio nome (o e-mail registrado na entrada fica)
+        || (souMembro() && mudou().hasOnly(['pessoas']) && soMinhaPessoa() && manteveMeuEmail())
         // convidado com e-mail confirmado: entra na casa (só se acrescenta)
         || (convidado() && !(uid() in antes().membros)
           && mudou().hasOnly(['membros', 'pessoas'])
           && depois().membros == antes().membros.concat([uid()])
-          && soMinhaPessoa())
+          && soMinhaPessoa() && entreiComMeuEmail())
         // membro que não é dono: sai da casa (só se retira)
         || (souMembro() && !souDono()
           && mudou().hasOnly(['membros', 'pessoas'])
