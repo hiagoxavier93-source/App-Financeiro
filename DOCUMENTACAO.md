@@ -71,7 +71,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 | Caminho | Formato |
 |---|---|
 | `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). |
-| `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo, obj?}` (`obj` = id de um objetivo, ver 5.8) |
+| `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo, obj?}` (`obj` = id de um objetivo, ver 5.8). Gasto de todo mês: mais `{rep:"mes", dia, ate, pulos[]}`; mês mudado sozinho: mais `{serie, mes}` (ver 4.4) |
 | `entradas/<id>` | Entrada lançada ou extra: `{data, desc, cat, valor, rep, ate, prev?, por?}`. `prev` = id da entrada do mês (`cfg.fixas`) que ela confirma (só com `rep:"nao"`); `cat` = tipo de entrada (`catsEntrada`). |
 
 `id` de lançamento: `uid()` (`"l"` + tempo + aleatório). O app assina (`onSnapshot`) as três coleções no `boot()`; as mudanças locais voltam pelo snapshot.
@@ -127,7 +127,18 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 
 ### 4.4 Repetição de lançamentos (gastos)
 
-No formulário de **novo** lançamento, "Repetir" cria de 2 a 60 lançamentos **independentes** (um por mês, mesmo dia, mesmo valor, `addMonths` limita ao último dia). "Parcelado" acrescenta `(1/10)` à descrição. Não há vínculo entre eles depois de criados (editar um não muda os outros).
+No formulário de **novo** lançamento, "Repetir" oferece:
+- **Não repetir:** um lançamento.
+- **Parcelado:** pede quantas parcelas (2 a 60) e mostra total e mês da última. Cria um lançamento **independente** por parcela (mesmo dia e valor, `addMonths` limita ao último dia), com `(1/10)` na descrição.
+- **Todo mês:** não pede quantidade. Grava **um só registro** com `rep:"mes"`, sem data final; os meses são calculados na hora por `fixosEntre` (id `<registro>~<AAAA-MM>`). `dia` guarda o dia escolhido (31 vira 28 em fevereiro e volta a 31 em março), `ate` é o último mês (vazio = sem fim) e `pulos` são os meses excluídos.
+
+`S.lanc` tem os registros, não os meses repetidos: nas telas e cálculos use `monthLanc`, `yearLanc`, `lancEm` ou `fixosEntre`.
+
+Ao abrir um mês de um gasto que se repete, "Mudar ou excluir" vale para Salvar e Excluir:
+- **Só este mês** (padrão; "Paguei hoje" sempre usa este): grava um lançamento comum com `serie` e `mes` (id `<registro>-<AAAA-MM>`), que ocupa o lugar daquele mês. Excluir acrescenta o mês a `pulos`.
+- **Este e os próximos** (`mudarProximos`, `excluirFixo`): o registro termina no mês anterior (`ate`) e outro começa no mês aberto; o passado não muda. Meses futuros já mudados sozinhos continuam mudados ao salvar e saem ao excluir.
+
+`yearLanc` (médias, custo essencial e Padrões) conta os gastos de todo mês só até o mês atual e nos meses que já têm outros lançamentos, para a repetição sem fim não criar meses "com dados". Repetições criadas antes desta versão são lançamentos independentes e continuam assim. Versões antigas do app mostram só o primeiro mês do gasto.
 
 ## 5. Regras de negócio
 
@@ -238,7 +249,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 2. Aviso "Salvo" e validação ao lado dos campos em Ajustes.
 3. Exportar lançamentos em CSV (importar de planilha e backup em JSON já existem).
 4. Deslizar um item da lista para editar ou excluir; totais por forma de pagamento.
-5. Editar/excluir "este e os próximos" em lançamentos repetidos (hoje exigiria um campo `grupo` nos lançamentos).
+5. Editar/excluir "esta e as próximas" em compras parceladas (nos gastos de todo mês já existe, ver 4.4).
 6. Configurar o limite de alerta (80%) e permitir escolher o período em que o limite vale.
 7. Mostrar valores ao tocar nos pontos do gráfico de saldo.
 8. Conferir contraste de textos secundários (`--ink-2`) em 12–13 px.

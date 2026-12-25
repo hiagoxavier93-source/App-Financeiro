@@ -527,6 +527,150 @@ def lancamento_parcelado_fim_de_mes(p):
     c.close()
 
 
+def novo_gasto(c, valor, data, desc, cat, rep=None):
+    c.ev("openForm()"); c.pg.fill("#f-valor", valor); c.pg.fill("#f-data", data); c.pg.fill("#f-desc", desc)
+    c.pg.select_option("#f-cat", cat)
+    if rep: c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-rep", rep)
+
+
+def salvar(c):
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(150)
+
+
+def meses(c, desc, de, n):
+    """[(data, valor)] de um gasto em n meses a partir de (ano, mês 0-11), como as telas veem."""
+    return c.ev("([t,y,m,n])=>[...Array(n)].flatMap((_,i)=>monthLanc(y+Math.floor((m+i)/12),(m+i)%12)).filter(l=>l.desc===t).map(l=>[l.data,l.valor])", [desc, de[0], de[1], n])
+
+
+def abrir_mes(c, desc, y, m):
+    c.ev("([t,y,m])=>openForm(monthLanc(y,m).find(l=>l.desc===t))", [desc, y, m])
+
+
+@teste
+def todo_mes_repete_sem_fim_e_sem_pedir_meses(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "2000", "2026-12-31", "Aluguel", "moradia", "parc")
+        assert c.pg.is_visible("#f-n") and "Quantas parcelas" in c.txt("#f-nwrap")
+        assert c.txt("#f-rephint") == "10 parcelas de R$ 2.000,00 · total R$ 20.000,00 · última em set/27", c.txt("#f-rephint")
+        c.pg.fill("#f-n", "3")
+        assert "3 parcelas" in c.txt("#f-rephint") and "Parcelado em 3x" in c.txt("#f-resumo")
+        c.pg.select_option("#f-rep", "mes")
+        assert not c.pg.is_visible("#f-n") and "sem data final" in c.txt("#f-rephint") and c.txt("#f-resumo").endswith("Todo mês")
+        salvar(c)
+        assert c.ev("S.lanc.length") == 1 and "repete todo mês" in c.txt("#toast"), c.txt("#toast")
+        # sem fim, respeitando meses curtos e voltando ao dia 31
+        assert meses(c, "Aluguel", (2026, 10), 5) == [["2026-12-31", 2000], ["2027-01-31", 2000], ["2027-02-28", 2000], ["2027-03-31", 2000]]
+        assert meses(c, "Aluguel", (2040, 5), 1) == [["2040-06-30", 2000]]
+        assert c.ev("flowInfo(2028,0).per.reduce((t,P)=>t+P.g,0)") == 2000
+        # continua depois de recarregar e aparece na lista de um mês futuro
+        if local:
+            c.pg.reload(); c.pg.wait_for_function("S.ready")
+        c.ev("S.ym={y:2027,m:4}"); c.tab("lancamentos")
+        assert "Aluguel" in c.txt() and "Todo mês" in c.txt("#list"), c.txt()
+        c.pg.click("#list [data-act=edit]")
+        assert c.pg.input_value("#f-data") == "2027-05-31" and "Este e os próximos" in c.txt("#lform")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_mudar_so_um_ou_os_proximos(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "2000", "2026-12-31", "Aluguel", "moradia", "mes"); salvar(c)
+        # só fevereiro
+        abrir_mes(c, "Aluguel", 2027, 1); c.pg.fill("#f-valor", "2100"); salvar(c)
+        assert [v for _, v in meses(c, "Aluguel", (2026, 11), 4)] == [2000, 2000, 2100, 2000]
+        # junho sozinho, depois reajuste de março em diante: junho continua mudado e não duplica; o passado fica
+        abrir_mes(c, "Aluguel", 2027, 5); c.pg.fill("#f-valor", "999"); salvar(c)
+        abrir_mes(c, "Aluguel", 2027, 2); c.pg.fill("#f-valor", "2200"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "de mar/27 em diante" in c.txt("#toast"), c.txt("#toast")
+        assert [v for _, v in meses(c, "Aluguel", (2026, 11), 8)] == [2000, 2000, 2100, 2200, 2200, 2200, 999, 2200]
+        # a partir de fevereiro (dia 28) sem mexer na data: volta a cair no dia 31
+        assert meses(c, "Aluguel", (2027, 6), 1)[0][0] == "2027-07-31"
+        # data antes do mês aberto não pode valer para os próximos
+        abrir_mes(c, "Aluguel", 2027, 7); c.pg.fill("#f-data", "2027-05-10"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "ago/27 em diante" in c.txt("#ferr"), c.txt("#ferr")
+        c.ev("closeForm()")
+        # mudar todos a partir do primeiro mês não cria outro registro
+        n = c.ev("S.lanc.length")
+        abrir_mes(c, "Aluguel", 2026, 11); c.pg.fill("#f-desc", "Casa"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert c.ev("S.lanc.length") == n and len(meses(c, "Casa", (2026, 11), 3)) == 2
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_excluir_e_desfazer(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "50", "2026-12-10", "Internet", "contas", "mes"); salvar(c)
+        ver = lambda: [int(d[5:7]) for d, _ in meses(c, "Internet", (2026, 11), 6)]
+        assert ver() == [12, 1, 2, 3, 4, 5]
+        abrir_mes(c, "Internet", 2027, 1); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [12, 1, 3, 4, 5], ver()
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(100); assert ver() == [12, 1, 2, 3, 4, 5]
+        # mês mudado sozinho e depois excluído não traz de volta o valor de sempre
+        abrir_mes(c, "Internet", 2027, 1); c.pg.fill("#f-valor", "70"); salvar(c)
+        abrir_mes(c, "Internet", 2027, 1); assert "Este e os próximos" not in c.txt("#lform")
+        c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100); assert ver() == [12, 1, 3, 4, 5], ver()
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(100)
+        assert [v for _, v in meses(c, "Internet", (2026, 11), 4)] == [50, 50, 70, 50]
+        # parar de janeiro em diante leva junto o fevereiro mudado; desfazer devolve tudo
+        abrir_mes(c, "Internet", 2027, 0); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [12] and "a partir de jan/27" in c.txt("#toast"), (ver(), c.txt("#toast"))
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(150); assert ver() == [12, 1, 2, 3, 4, 5]
+        # desde o primeiro mês: some por completo
+        abrir_mes(c, "Internet", 2026, 11); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [] and c.ev("S.lanc.length") == 0
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_paguei_hoje_backup_e_importar(p):
+    c = Ctx(p, seed(lanc=[]))
+    novo_gasto(c, "2000", "2026-12-10", "Aluguel", "moradia", "mes"); salvar(c)
+    # pagar adiantado muda só este mês, mesmo com "Este e os próximos" marcado
+    abrir_mes(c, "Aluguel", 2026, 11); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("[data-act=pagohoje]"); c.pg.wait_for_timeout(150)
+    esperado = [["2026-12-06", 2000], ["2027-01-10", 2000], ["2027-02-10", 2000]]
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado, meses(c, "Aluguel", (2026, 11), 3)
+    # pagar janeiro ainda em dezembro: janeiro não aparece de novo
+    abrir_mes(c, "Aluguel", 2027, 0); c.pg.click("[data-act=pagohoje]"); c.pg.wait_for_timeout(150)
+    esperado = [["2026-12-06", 2000], ["2026-12-06", 2000], ["2027-02-10", 2000]]
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado
+    # backup leva a repetição
+    assert c.ev("(async()=>{const b=parseBackup(backupJSON());await importBackup(b);return b.ignorados})()") == 0
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado
+    # planilha com um mês que o app já repete não duplica
+    r = c.ev("(()=>{const r=parseImport('10/03/2027;Aluguel;Moradia;2000,00\\n10/03/2027;Outro;Moradia;5,00');return[r.itens.length,r.dup]})()")
+    assert r == [1, 1], r
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def todo_mes_nao_derruba_as_medias(p):
+    """Em janeiro, um aluguel sem fim não pode criar 12 meses 'com dados' e dividir o mercado por 12."""
+    m = {"id": "m1", "data": "2027-01-05", "desc": "Mercado", "cat": "mercado", "valor": 600, "forma": "Pix", "motivo": "Necessidade"}
+    c = Ctx(p, seed(lanc=[m]), time="2027-01-20T12:00:00")
+    novo_gasto(c, "2000", "2027-01-10", "Aluguel", "moradia", "mes"); salvar(c)
+    assert c.ev("reservaInfo(2027).custo") == 2600 and c.ev("catAvg(2027)") == {"mercado": 600, "moradia": 2000}
+    # com uma compra parcelada (meses futuros com dados, regra antiga), a média do aluguel continua certa
+    novo_gasto(c, "100", "2027-01-15", "TV", "compras", "parc"); salvar(c)
+    assert c.ev("catAvg(2027).moradia") == 2000, c.ev("catAvg(2027)")
+    # reserva e objetivos: só o que já venceu conta como guardado
+    novo_gasto(c, "300", "2027-01-10", "Aporte", "reserva", "mes"); salvar(c)
+    assert c.ev("reservaInfo(2027).guard") == 300
+    c.ev("(()=>{S.cfg.objetivos=[{id:'o1',nome:'Quarto',meta:900,prazo:'2027-03',guardado:0}];persistCfg()})()")
+    novo_gasto(c, "300", "2027-01-10", "Quarto", "objetivos", "mes"); c.pg.select_option("#f-obj", "o1"); salvar(c)
+    I = c.ev("objInfo(objOf('o1'))"); assert I["saldo"] == 300 and I["previsto"] == 900, I
+    for t in ("painel", "lancamentos", "fluxo", "resumo", "padroes", "reserva", "ajustes"): c.tab(t)
+    assert not c.erros, c.erros
+    c.close()
+
+
 @teste
 def formulario_valor_em_destaque_e_opcoes_recolhidas(p):
     for w in (390, 1200):
@@ -1280,6 +1424,15 @@ def nuvem_casal_em_tempo_real(b, url):
     assert l["valor"] == 123.45 and l["por"] == a.ev("NV.user.uid")
     bb.ev("setTab('lancamentos')")
     assert "por Hiago" in bb.txt(), bb.txt()
+    # gasto de todo mês: Hiago cria, Ana muda só um mês, Hiago vê os dois valores
+    novo_gasto(a, "2000", "2027-01-10", "Aluguel", "moradia", "mes"); a.pg.click("#lform button[type=submit]:not([data-again])")
+    bb.esperar("monthLanc(2028,4).some(l=>l.desc==='Aluguel')", 5000)
+    abrir_mes(bb, "Aluguel", 2027, 2); bb.pg.fill("#f-valor", "2100"); bb.pg.click("#lform button[type=submit]")
+    a.esperar("monthLanc(2027,2).filter(l=>l.desc==='Aluguel').map(l=>l.valor).join()==='2100'", 5000)
+    assert meses(a, "Aluguel", (2027, 1), 3) == [["2027-02-10", 2000], ["2027-03-10", 2100], ["2027-04-10", 2000]]
+    abrir_mes(a, "Aluguel", 2027, 1); a.pg.click("[data-act=escopo][data-v=prox]"); a.pg.click("#lform [data-act=del]")
+    bb.esperar("monthLanc(2027,1).concat(monthLanc(2027,2),monthLanc(2030,1)).length===0&&monthLanc(2027,0).length===1", 5000)
+    bb.ev("(()=>{const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()}})()")   # salvar levou Ana para março/2027
     # Ana muda uma configuração; Hiago recebe
     bb.ev("setTab('ajustes')"); bb.pg.fill("#m1", "55"); bb.pg.dispatch_event("#m1", "change")
     a.esperar("S.cfg.metas.ess===0.55", 5000)

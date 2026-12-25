@@ -354,6 +354,9 @@ const valorOk=v=>{const n=typeof v==="number"?v:parseMoney(v??"");return Number.
 function limpaLanc(l){const valor=valorOk(l?.valor);if(!l||l.id==null||!okYMD(l.data)||valor==null)return null;
   const r={...l,id:String(l.id),desc:txtOu(l.desc),cat:txtOu(l.cat),forma:txtOu(l.forma),motivo:txtOu(l.motivo),valor};
   if(typeof r.obj!=="string"||!/^[\w-]{1,64}$/.test(r.obj))delete r.obj; /* objetivo ligado (guardar para ele ou pago com ele) */
+  /* gasto de todo mês: dia escolhido, último mês (vazio = sem fim) e meses excluídos; ou o mês que foi mudado sozinho */
+  if(r.rep==="mes"){const n=Number(r.dia);r.dia=n>=1&&n<=31?Math.round(n):parseYMD(r.data).d;r.ate=okYM(r.ate)?r.ate:"";r.pulos=(Array.isArray(r.pulos)?r.pulos:[]).filter(okYM);delete r.serie;delete r.mes}
+  else{delete r.rep;delete r.dia;delete r.ate;delete r.pulos;if(!(typeof r.serie==="string"&&/^[\w-]{1,64}$/.test(r.serie)&&okYM(r.mes))){delete r.serie;delete r.mes}}
   return r}
 function limpaEnt(e){const valor=valorOk(e?.valor);if(!e||e.id==null||!okYMD(e.data)||valor==null)return null;
   return{...e,id:String(e.id),desc:txtOu(e.desc),cat:txtOu(e.cat),valor,rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okYMD(e.ate)?e.ate:"",
@@ -513,8 +516,32 @@ function entradasEm(ds){
   extrasDoMes(p.y,p.m).filter(x=>x.data===ds).forEach(x=>out.push({n:x.desc||catEntOf(x.cat)?.nome||"Entrada extra",valor:x.valor}));
   return out;
 }
-const monthLanc=(y,m)=>{const p=`${y}-${pad(m+1)}`;return S.lanc.filter(l=>l.data&&l.data.startsWith(p))};
-const yearLanc=y=>S.lanc.filter(l=>l.data&&l.data.startsWith(y+"-"));
+/* Gastos de todo mês (aluguel…): um só registro em S.lanc com rep:"mes", sem data final; cada mês é calculado na hora
+   (id "<registro>~<AAAA-MM>", serie = id do registro, mes = mês a que se refere). Um mês mudado sozinho vira um
+   lançamento comum com serie e mes, que ocupa o lugar daquele mês; um mês excluído entra em pulos.
+   Fora daqui, use monthLanc, yearLanc, lancEm ou fixosEntre: S.lanc sozinho não traz os meses repetidos. */
+const mesIdx=mk=>{const[y,m]=mk.split("-").map(Number);return y*12+m-1},mesDe=i=>`${Math.floor(i/12)}-${pad(i%12+1)}`;
+const avulsos=()=>S.lanc.filter(l=>l.rep!=="mes");
+function fixosEntre(de,ate,id){ /* meses "AAAA-MM", os dois incluídos; id opcional: só um registro */
+  const rs=S.lanc.filter(l=>l.rep==="mes"&&(!id||l.id===id)),out=[];if(!rs.length)return out;
+  const feitos=new Set(S.lanc.filter(l=>l.serie).map(l=>l.serie+"|"+l.mes));
+  rs.forEach(l=>{
+    const fim=mesIdx(l.ate&&l.ate<ate?l.ate:ate);
+    for(let i=Math.max(mesIdx(de),mesIdx(l.data.slice(0,7)));i<=fim;i++){
+      const mk=mesDe(i);if(l.pulos.includes(mk)||feitos.has(l.id+"|"+mk))continue;
+      const y=Math.floor(i/12),m=i%12;out.push({...l,id:l.id+"~"+mk,serie:l.id,mes:mk,data:ymd(y,m,Math.min(l.dia,dim(y,m)))});
+    }});
+  return out;
+}
+const monthLanc=(y,m)=>{const p=`${y}-${pad(m+1)}`;return avulsos().filter(l=>l.data&&l.data.startsWith(p)).concat(fixosEntre(p,p))};
+const lancEm=ds=>{const p=parseYMD(ds);return monthLanc(p.y,p.m).filter(l=>l.data===ds)};
+const lancPor=id=>{const[a,mk]=String(id).split("~");return mk?fixosEntre(mk,mk,a)[0]:S.lanc.find(l=>l.id===a)};
+/* Ano para médias e padrões: os gastos de todo mês contam até o mês atual e nos meses que já têm outros lançamentos.
+   Sem isso, um aluguel sem fim criaria 12 meses "com dados" e derrubaria a média das outras categorias. */
+function yearLanc(y){
+  const ls=avulsos().filter(l=>l.data&&l.data.startsWith(y+"-")),com=new Set(ls.map(l=>l.data.slice(0,7))),mk=todayStr().slice(0,7);
+  return ls.concat(fixosEntre(y+"-01",y+"-12").filter(l=>l.mes<=mk||com.has(l.mes)));
+}
 
 /* ============ cálculos ============ */
 function flowInfo(y,m){
@@ -571,6 +598,7 @@ function persistCfg(){
 }
 async function saveLanc(l){
   const body={data:l.data,desc:l.desc,cat:l.cat,valor:l.valor,forma:l.forma,motivo:l.motivo};if(l.por)body.por=l.por;if(l.obj)body.obj=l.obj;
+  if(l.rep==="mes")Object.assign(body,{rep:"mes",dia:l.dia,ate:l.ate||"",pulos:l.pulos||[]});else if(l.serie)Object.assign(body,{serie:l.serie,mes:l.mes});
   if(DB){try{await DB.doc("lancamentos/"+l.id).set(body)}catch{toast("Não foi possível salvar o lançamento.");return false}}
   else return gravaLocal("lanc",comItem(S.lanc,l));
   return true;
@@ -579,6 +607,34 @@ async function removeLanc(id){
   if(DB){try{await DB.doc("lancamentos/"+id).delete()}catch{toast("Não foi possível excluir.");return false}}
   else return gravaLocal("lanc",S.lanc.filter(x=>x.id!==id));
   return true;
+}
+/* Mudanças num gasto de todo mês a partir de um mês (o = o mês aberto no formulário). */
+const serieTemAntes=o=>mesIdx(o.mes)>0&&fixosEntre("0000-01",mesDe(mesIdx(o.mes)-1),o.serie).length>0;
+/* "Este e os próximos": o registro termina no mês anterior e outro começa aqui, para o passado não mudar.
+   O novo é gravado antes: se algo falhar no meio, sobra um mês repetido na tela, mas nada se perde. */
+async function mudarProximos(o,novo){
+  const s=S.lanc.find(l=>l.id===o.serie);if(!s){toast("Este gasto mudou em outro aparelho. Abra de novo.");return false}
+  const mk=novo.data.slice(0,7),dia=novo.data===o.data?s.dia:parseYMD(novo.data).d;
+  const reg={...novo,rep:"mes",dia,ate:s.ate&&s.ate<mk?mk:s.ate,pulos:s.pulos.filter(p=>p>mk)};
+  if(!serieTemAntes(o))return saveLanc({id:s.id,...reg});
+  o.novoId=o.novoId||uid();
+  const depois=S.lanc.filter(l=>l.serie===s.id&&l.mes>o.mes);
+  if(!await saveLanc({id:o.novoId,...reg}))return false;
+  for(const l of depois)if(!await saveLanc({...l,serie:o.novoId}))return false;
+  return saveLanc({...s,ate:mesDe(mesIdx(o.mes)-1)});
+}
+async function pularMes(id,mk,pular){
+  const s=S.lanc.find(l=>l.id===id&&l.rep==="mes");if(!s)return true;
+  return saveLanc({...s,pulos:s.pulos.filter(p=>p!==mk).concat(pular?mk:[])});
+}
+/* Exclui o mês aberto, ou ele e os próximos (inclusive os que foram mudados sozinhos e ainda não venceram). Devolve o desfazer. */
+async function excluirFixo(o,proximos){
+  if(!proximos)return await pularMes(o.serie,o.mes,true)&&(()=>pularMes(o.serie,o.mes,false));
+  const s=S.lanc.find(l=>l.id===o.serie);if(!s)return()=>{};
+  const td=todayStr(),depois=S.lanc.filter(l=>l.serie===s.id&&l.mes>o.mes&&l.data>td);
+  if(!await(serieTemAntes(o)?saveLanc({...s,ate:mesDe(mesIdx(o.mes)-1)}):removeLanc(s.id)))return null;
+  for(const l of depois)await removeLanc(l.id);
+  return async()=>{for(const l of [s,...depois])await saveLanc({...l})};
 }
 async function saveEnt(e){
   const body={data:e.data,desc:e.desc,cat:e.cat,valor:e.valor,rep:e.rep,ate:e.ate||""};if(e.prev)body.prev=e.prev;if(e.por)body.por=e.por;
@@ -1175,15 +1231,15 @@ function viewHome(){
   const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
   const entradas=r2(f.recAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
   const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
-  const dia=S.dia||td,diaLs=S.lanc.filter(l=>l.data===dia).sort((a,b)=>b.valor-a.valor);
+  const dia=S.dia||td,diaLs=lancEm(dia).sort((a,b)=>b.valor-a.valor);
   const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
   /* faixa de 7 dias: a semana (contada a partir de hoje) em que está o dia escolhido; as setas andam 7 dias */
   const nd=s=>{const p=parseYMD(s);return Date.UTC(p.y,p.m,p.d)/864e5},ini=dateAdd(td,Math.floor((nd(dia)-nd(td))/7)*7);
   const pi=parseYMD(ini),pf=parseYMD(dateAdd(ini,6)),mesFaixa=pi.m===m&&pi.y===y?"":pi.m===pf.m?MES3[pi.m]:MES3[pi.m]+"/"+MES3[pf.m];
   const strip=[...Array(7)].map((_,i)=>{
-    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(S.lanc.filter(l=>l.data===ds))),temIn=entradasEm(ds).length>0;
+    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(lancEm(ds))),temIn=entradasEm(ds).length>0;
     return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${ds===td?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
-  const prox=S.lanc.filter(l=>l.data>dia).map(l=>l.data).sort()[0];
+  const mkDia=dia.slice(0,7),prox=avulsos().concat(fixosEntre(mkDia,mesDe(mesIdx(mkDia)+12))).filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
   const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
   const enHtml=enDia.length?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}</p>`:"";
@@ -1247,7 +1303,7 @@ function viewHome(){
     ${enHtml}
     <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
       <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
+      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>`}`;
@@ -1341,7 +1397,7 @@ function listHTML(){
       return `<div class="daygroup"><h3>${asc?`<span><span class="quando">${quandoVence(d)}</span><small>${dt}</small></span>`:`<span>${dt}</span>`}${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
       <div class="dayc">${(eg[d]||[]).map(entItem).join("")}${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
         <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
+        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
         <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
   };
   /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
@@ -1488,7 +1544,7 @@ function reservaInfo(y=S.ym.y){
   const ess=yearLanc(y).filter(l=>tipoOf(l)==="Essencial");
   const calc=sum(ess)/ms,custo=rs.custo!=null&&rs.custo!==""?Number(rs.custo):calc;
   /* guardado e metas em centavos: aportes de 106,85+298,34+594,81 somam 999,9999999999999 e o colchão de R$ 1.000 aparecia como "faltam R$ 0,00 · ~1 mês" */
-  const td=todayStr(),aportes=S.lanc.filter(l=>l.cat===c.reservaCat&&l.data&&l.data<=td),guard=r2((rs.guardado||0)+sum(aportes));
+  const td=todayStr(),aportes=avulsos().concat(fixosEntre("0000-01",td.slice(0,7))).filter(l=>l.cat===c.reservaCat&&l.data&&l.data<=td),guard=r2((rs.guardado||0)+sum(aportes));
   const marcos=[["Primeiro colchão",null,rs.colchao],["Um mês de despesas essenciais",1,custo],["Três meses de despesas",3,custo*3],["Seis meses (reserva completa)",6,custo*6]]
     .map(([n,k,meta])=>{meta=r2(meta);const falta=r2(Math.max(0,meta-guard));return{n,k,meta,falta,p:meta>0?Math.min(1,guard/meta):1,meses:falta===0?0:rs.aporte>0?Math.ceil(falta/rs.aporte):null}});
   return{calc,custo,guard,aportes:r2(sum(aportes)),marcos};
@@ -1496,7 +1552,8 @@ function reservaInfo(y=S.ym.y){
 /* ============ OBJETIVOS (provisões de curto prazo) ============ */
 /* Saldo de um objetivo: já guardado + guardado até hoje − pago com ele até hoje. Lançamentos futuros entram só no previsto. */
 function objInfo(o,td=todayStr()){
-  const ls=S.lanc.filter(l=>l.obj===o.id&&l.data),ap=ls.filter(l=>!pagoObj(l)),us=ls.filter(pagoObj);
+  /* gastos de todo mês não têm fim: o previsto conta até o prazo do objetivo ou, sem prazo, até este mês */
+  const mk=td.slice(0,7),ls=avulsos().concat(fixosEntre("0000-01",o.prazo>mk?o.prazo:mk)).filter(l=>l.obj===o.id&&l.data),ap=ls.filter(l=>!pagoObj(l)),us=ls.filter(pagoObj);
   const ate=a=>sum(a.filter(l=>l.data<=td)),saldo=r2(o.guardado+ate(ap)-ate(us)),usado=r2(ate(us));
   const previsto=r2(o.guardado+sum(ap)-sum(us)),falta=o.meta>0?r2(Math.max(0,o.meta-saldo-usado)):0;
   let meses=null;if(o.prazo){const [py,pm]=o.prazo.split("-").map(Number),t=parseYMD(td);meses=(py*12+pm-1)-(t.y*12+t.m)+1}
@@ -1505,6 +1562,7 @@ function objInfo(o,td=todayStr()){
     concluido:o.meta>0&&usado>0&&saldo<=0};
 }
 const objTag=l=>{if(!l.obj)return"";const o=objOf(l.obj);return o?(pagoObj(l)?" · pago com "+esc(o.nome):" · para "+esc(o.nome)):""};
+const repTag=l=>l.rep==="mes"?" · Todo mês":"";
 const ymTxt=v=>{const [a,b]=v.split("-");return MES3[Number(b)-1].toLowerCase()+"/"+a.slice(2)};
 function objetivosHTML(){
   const os=S.cfg.objetivos,td=todayStr();
@@ -1715,9 +1773,18 @@ let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width
 
 /* ============ formulário de lançamento ============ */
 /* Linha-resumo das opções recolhidas do formulário de lançamento (forma · motivo · repetição). */
-function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?`Todo mês, ${n}x`:rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
+function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?"Todo mês":rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
 function syncResumo(){const r=$("#f-resumo"),pg=$("#f-pag"),o=pg&&!$("#f-pagwrap").hidden&&pg.value?objOf(pg.value):null;
-  if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)+(o?" · Pago com "+o.nome:"")}
+  if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)+(o?" · Pago com "+o.nome:"");syncRep()}
+/* Explica a repetição escolhida: no parcelado, quantas parcelas, o total e o mês da última. */
+function syncRep(){
+  const h=$("#f-rephint"),rep=$("#f-rep")?.value;if(!h)return;
+  $("#f-nwrap").hidden=rep!=="parc";
+  const n=Math.round(Number($("#f-n").value)),v=valorForm($("#f-valor").value),data=$("#f-data").value;
+  h.textContent=rep==="mes"?"Repete todo mês, sem data final."
+    :rep==="parc"&&n>=2&&n<=60?`${n} parcelas${v!=null?` de ${brl(v)} · total ${brl(r2(v*n))}`:""}${dataForm(data)?` · última em ${ymTxt(addMonths(data,n-1).slice(0,7))}`:""}`:"";
+  h.hidden=!h.textContent;
+}
 /* Depois de trocar a categoria (na lista, no atalho ou pela descrição): marca o atalho certo e ajusta os campos de objetivo.
    Categoria "Guardar para objetivos" pede o objetivo; as outras oferecem "Pago com" (recolhido). */
 function syncObjForm(){
@@ -1736,18 +1803,19 @@ function efeitoHoje(datas){
 }
 function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));b.querySelector(".a").textContent=abrir?"Recolher":"Alterar";if(abrir)$("#f-forma").focus()}
 function openForm(l,pre){
-  const novo=!l;
+  const novo=!l,fixo=!novo&&l.rep==="mes"; /* fixo: um mês de um gasto que se repete todo mês */
   l=l||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",forma:S.lastForma||"Pix",motivo:S.lastMot||"Necessidade",...(pre||{})};
   const cnt={},dcnt={};S.lanc.forEach(x=>{if(x.cat)cnt[x.cat]=(cnt[x.cat]||0)+1;const k=(x.desc||"").trim();if(k&&k!==catOf(x.cat)?.nome)dcnt[k]=(dcnt[k]||0)+1});
   const topCats=Object.keys(cnt).filter(id=>catOf(id)).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
   const topDescs=Object.keys(dcnt).sort((a,b)=>dcnt[b]-dcnt[a]).slice(0,40);
+  if(fixo)l={...l,escopo:"um"};
   S.form=l;S.confirmDel=false;
   const o=$("#overlay"),oc=S.cfg.objCat,os=S.cfg.objetivos;
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
   o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
     ${novo?`<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:10px"><button type="button" aria-pressed="true">Saída</button><button type="button" data-act="paraent" aria-pressed="false">Entrada</button></div>`:""}
-    <h2 id="ft">${novo?"Nova saída":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}
+    <h2 id="ft">${novo?"Nova saída":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}${fixo?`<p class="hint">Repete todo mês${l.ate?` até ${ymTxt(l.ate)}`:", sem data final"}.</p>`:""}
     ${!novo&&l.data>todayStr()?`<div class="pagohoje"><span>A pagar · vence ${quandoVence(l.data).toLowerCase()}, ${fmtDM(l.data)}</span><button type="button" class="btn" data-act="pagohoje">Paguei hoje</button></div>`:""}
     <div class="form2">
       <div class="field" style="grid-column:1/-1"><label for="f-valor">Valor</label><div class="vbig"><span aria-hidden="true">R$</span><input id="f-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div></div>
@@ -1762,11 +1830,14 @@ function openForm(l,pre){
       <div class="form2" id="f-mais" hidden style="grid-column:1/-1;margin-top:0">
       <div class="field"><label for="f-forma">Forma de pagamento</label><select id="f-forma">${opt(FORMAS,l.forma)}</select></div>
       ${os.length?`<div class="field" id="f-pagwrap" ${l.cat===oc?"hidden":""}>${lab("f-pag","Pago com","Escolha um objetivo quando a compra for paga com dinheiro que você já tinha separado. Conta como gasto da categoria, mas não sai do caixa do mês de novo.")}<select id="f-pag"><option value="">Dinheiro do mês</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat!==oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}</select></div>`:""}
-      ${novo?`<div class="field">${lab("f-rep","Repetir","Cria um lançamento por mês, no mesmo dia e com o mesmo valor. Parcelado acrescenta (1/10) na descrição. Depois de criados, cada um pode ser editado ou excluído separadamente.")}<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select></div>
-      <div class="field" id="f-nwrap" hidden><label for="f-n">Quantas vezes</label><input id="f-n" type="number" min="2" max="60" value="12" inputmode="numeric"></div>`:""}
+      ${novo?`<div class="field">${lab("f-rep","Repetir","Parcelado cria um lançamento por parcela, com (1/10) na descrição; o valor informado é o de cada parcela. Todo mês repete no mesmo dia, sem data final, como o aluguel: para mudar ou parar, abra o gasto em qualquer mês.")}<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select></div>
+      <div class="field" id="f-nwrap" hidden><label for="f-n">Quantas parcelas</label><input id="f-n" type="number" min="2" max="60" value="10" inputmode="numeric"></div>
+      <p class="hint" id="f-rephint" style="grid-column:1/-1" aria-live="polite" hidden></p>`:""}
       <div class="field" style="grid-column:1/-1">${lab("f-mot","Motivo do gasto","O motivo é o que mais ajuda a enxergar padrões de consumo: hábito, impulso, pressão social.")}<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select></div>
       </div>
     </div>
+    ${fixo?`<div class="field" style="margin-top:12px"><div class="lab"><b>Mudar ou excluir</b>${tip("Só este mês: os outros meses ficam como estão. Este e os próximos: vale deste mês em diante; os meses anteriores não mudam.")}</div>
+      <div class="seg" role="group" aria-label="Mudar ou excluir">${[["um","Só este mês"],["prox","Este e os próximos"]].map(([v,t])=>`<button type="button" data-act="escopo" data-v="${v}" aria-pressed="${v==="um"}">${t}</button>`).join("")}</div></div>`:""}
     <p class="hint" id="ferr" style="color:var(--bad);margin-top:10px" role="alert"></p>
     <div class="actions"><button type="submit" class="btn">Salvar</button>${novo?`<button type="submit" class="btn ghost" data-again="1">Salvar e lançar outro</button>`:""}<button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
       ${novo?"":`<button type="button" class="btn danger" data-act="del">Excluir</button>`}</div></form>`;
@@ -1876,21 +1947,28 @@ document.addEventListener("submit",async e=>{
     }else if(!sv){err.textContent="Escolha para qual objetivo é este dinheiro.";$("#f-obj").focus();return}
     else obj=sv;
   }else if($("#f-pag")&&!$("#f-pagwrap").hidden)obj=$("#f-pag").value;
-  const rep=$("#f-rep")?.value||"",n=rep?Math.round(Number($("#f-n").value)):1;
-  if(rep&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 vezes.";abrirMais(true);$("#f-n").focus();return}
+  const rep=$("#f-rep")?.value||"",n=rep==="parc"?Math.round(Number($("#f-n").value)):1;
+  if(rep==="parc"&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 parcelas.";abrirMais(true);$("#f-n").focus();return}
+  const fixo=F.rep==="mes",proximos=fixo&&!F.pagoHoje&&F.escopo==="prox";
+  if(proximos&&data.slice(0,7)<F.mes&&serieTemAntes(F)){err.textContent=`Para mudar os próximos, use uma data de ${ymTxt(F.mes)} em diante.`;$("#f-data").focus();return}
   if(novoObj){S.cfg.objetivos.push(novoObj);persistCfg()}
   const desc=$("#f-desc").value.trim()||(obj&&cat===S.cfg.objCat?"Guardar: "+objOf(obj).nome:catOf(cat).nome),valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
   S.lastForma=forma;S.lastMot=motivo;
-  const baseId=F.id,dataAntes=S.lanc.some(x=>x.id===baseId)?F.data:null; /* editar: o mês antigo também muda */
+  const baseId=F.id,dataAntes=fixo||S.lanc.some(x=>x.id===baseId)?F.data:null; /* editar: o mês antigo também muda */
   e.target.querySelectorAll("button").forEach(b=>b.disabled=true);
   let ok=true;const ids=F.ids||(F.ids=[]); /* tentar de novo depois de uma falha não duplica as parcelas */
-  for(let k=0;k<n&&ok;k++){
-    ok=await saveLanc({id:k?ids[k]||(ids[k]=uid()):baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,cat,valor,forma,motivo,por:F.por||meuUid(),...(obj?{obj}:{})});
+  const corpo={cat,valor,forma,motivo,por:F.por||meuUid(),...(obj?{obj}:{})};
+  if(proximos)ok=await mudarProximos(F,{data,desc,...corpo});
+  else if(fixo)ok=await saveLanc({id:F.serie+"-"+F.mes,data,desc,...corpo,serie:F.serie,mes:F.mes});
+  else if(rep==="mes")ok=await saveLanc({id:baseId,data,desc,...corpo,rep:"mes",dia:parseYMD(data).d,ate:"",pulos:[]});
+  else for(let k=0;k<n&&ok;k++){
+    ok=await saveLanc({id:k?ids[k]||(ids[k]=uid()):baseId,data:addMonths(data,k),desc:rep==="parc"?`${desc} (${k+1}/${n})`:desc,...corpo,...(F.serie?{serie:F.serie,mes:F.mes}:{})});
   }
   const p=parseYMD(data);S.ym={y:p.y,m:p.m};
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
   usar("salvou");if(rep)usar("salvou-repetido");if(forma!=="Pix")usar("salvou-sem-ser-pix");if(motivo!=="Necessidade")usar("salvou-outro-motivo");
-  toast((n>1?`${n} lançamentos criados${semRede()?" neste aparelho":""}.`:F.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${semRede()?" neste aparelho":""}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes)));
+  const aqui=semRede()?" neste aparelho":"",td=todayStr(),mexeHoje=(rep==="mes"||proximos)&&data.slice(0,7)<=td.slice(0,7)?[td]:[];
+  toast((rep==="mes"?`${desc} salvo${aqui}: repete todo mês.`:proximos?`${desc} atualizado${aqui} de ${ymTxt(data.slice(0,7))} em diante.`:n>1?`${n} lançamentos criados${aqui}.`:F.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${aqui}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes,mexeHoje)));
   if(again&&S.form===F){render();openForm(null,{data,forma,motivo});return}
   if(S.form===F)closeForm();render();
 });
@@ -1901,10 +1979,9 @@ document.addEventListener("change",e=>{
     /* tipo salário ou adiantamento: sugere a previsão do mesmo tipo ainda aberta no mês */
     const x=previsoesPara($("#e-data").value,S.eform).find(z=>tipoDaPrevisao(z)===t.value&&!z.ok);
     if(x){$("#e-prev").value=x.id;syncEntPrev()}return}
-  if(t.id==="f-rep"){const w=$("#f-nwrap");w.hidden=!t.value;if(t.value&&$("#f-n"))$("#f-n").value=t.value==="parc"?"10":"12";syncResumo();return}
-  if(["f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
+  if(["f-rep","f-data","f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
   if(t.id==="f-cat"||t.id==="f-obj"){syncObjForm();if(t.value==="__novo")$("#f-objnome")?.focus();return}
-  if(t.id==="f-desc"&&S.form&&!S.lanc.some(x=>x.id===S.form.id)){
+  if(t.id==="f-desc"&&S.form&&!lancPor(S.form.id)){
     const k=t.value.trim().toLowerCase();if(!k||$("#f-cat").value)return;
     const prev=S.lanc.filter(x=>(x.desc||"").trim().toLowerCase()===k).sort((a,b)=>b.data.localeCompare(a.data))[0];
     if(!prev)return;
@@ -1914,7 +1991,7 @@ document.addEventListener("change",e=>{
     syncResumo();
   }
 });
-document.addEventListener("input",e=>{if(e.target.id==="e-valor")syncEntPrev()});
+document.addEventListener("input",e=>{if(e.target.id==="e-valor")syncEntPrev();if(["f-valor","f-n","f-data"].includes(e.target.id))syncResumo()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeForm()});
 /* janela aberta: o resto da tela fica inerte (Tab não sai do formulário) e, ao fechar, o foco volta a quem abriu */
@@ -1937,7 +2014,8 @@ function parseBackup(txt){
   /* 1e999 no JSON vira Infinity: passava como válido e era gravado como null (item sumia) */
   const okV=v=>Number.isFinite(Number(v))&&Number(v)>0;
   const lanc=d.lancamentos.filter(l=>l&&okId(l.id)&&okD(l.data)&&okV(l.valor))
-    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{}),...(okId(l.obj)?{obj:l.obj}:{})}));
+    .map(l=>({id:l.id,data:l.data,desc:txtOf(l.desc),cat:txtOf(l.cat),valor:r2(Number(l.valor)),forma:txtOf(l.forma),motivo:txtOf(l.motivo),...(okId(l.por)?{por:l.por}:{}),...(okId(l.obj)?{obj:l.obj}:{}),
+      ...(l.rep==="mes"?{rep:"mes",dia:l.dia,ate:l.ate,pulos:l.pulos}:okId(l.serie)&&okYM(l.mes)?{serie:l.serie,mes:l.mes}:{})})).map(limpaLanc);
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&okV(e.valor))
     .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:"",
       ...(okId(e.prev)&&(e.rep||"nao")==="nao"?{prev:e.prev}:{}),...(okId(e.por)?{por:e.por}:{})}));
@@ -2023,7 +2101,8 @@ function parseImport(txt){
   const chave=l=>l.data+"|"+semAcento(l.desc)+"|"+l.valor.toFixed(2);
   /* Conta quantas vezes cada lançamento já existe no app: colar a mesma planilha de novo não duplica,
      mas duas compras iguais no mesmo dia (dois cafés de R$ 8,50) entram as duas. */
-  const existe=new Map(),itens=[],erros=[];let dup=0;S.lanc.forEach(l=>{const k=chave(l);existe.set(k,(existe.get(k)||0)+1)});
+  const existe=new Map(),itens=[],erros=[];let dup=0;const conta=l=>{const k=chave(l);existe.set(k,(existe.get(k)||0)+1)};avulsos().forEach(conta);
+  const vistos=new Set(); /* meses da planilha: os gastos de todo mês entram na conferência só neles */
   String(txt).split(/\r?\n/).forEach((linha,i)=>{
     if(!linha.trim())return;
     const c=(linha.includes("\t")?linha.split("\t"):linha.split(";")).map(x=>x.trim());
@@ -2032,7 +2111,8 @@ function parseImport(txt){
     const forma=achar(FORMAS,c[4],"Pix"),motivo=achar(MOTIVOS,c[5],"Necessidade");
     const falta=[!data&&"data",valor==null&&"valor",!cat&&(c[2]?`categoria "${c[2]}" não existe`:"categoria"),!forma&&`forma "${c[4]}"`,!motivo&&`motivo "${c[5]}"`].filter(Boolean);
     if(falta.length){erros.push(`Linha ${n}${desc?" ("+desc+")":""}: ${falta.join(", ")}`);return}
-    const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l);
+    const l={data,desc:desc||catOf(cat).nome,cat,valor,forma,motivo},k=chave(l),mk=data.slice(0,7);
+    if(!vistos.has(mk)){vistos.add(mk);fixosEntre(mk,mk).forEach(conta)}
     if(existe.get(k)>0){existe.set(k,existe.get(k)-1);dup++;return}
     itens.push(l);
   });
@@ -2091,8 +2171,9 @@ document.addEventListener("click",async e=>{
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;syncObjForm()}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
+  if(a==="escopo"){S.form.escopo=t.dataset.v;document.querySelectorAll("[data-act=escopo]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));return}
   if(a==="pagohoje"){const d=$("#f-data"),f=$("#lform");if(d&&f){d.value=todayStr();S.form.pagoHoje=true;f.requestSubmit()}return}
-  if(a==="dset"){const d=$("#f-data");if(d)d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);return}
+  if(a==="dset"){const d=$("#f-data");if(d){d.value=t.dataset.v==="hoje"?todayStr():dateAdd(todayStr(),-1);syncRep()}return}
   if(a==="prev"||a==="next"){
     const d=a==="next"?1:-1;
     if(S.tab==="reserva"||(S.tab==="fluxo"&&S.sub==="padroes"))S.ym.y+=d;
@@ -2102,7 +2183,7 @@ document.addEventListener("click",async e=>{
   if(a==="today"){const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()};return doRender()}
   if(a==="dia"){S.dia=t.dataset.d===todayStr()?null:t.dataset.d;return doRender()}
   if(a==="diaprev"||a==="dianext"){S.dia=dateAdd(S.dia||todayStr(),a==="dianext"?7:-7);if(S.dia===todayStr())S.dia=null;return doRender()}
-  if(a==="edit"){const l=S.lanc.find(x=>x.id===t.dataset.id);if(l)openForm(l);return}
+  if(a==="edit"){const l=lancPor(t.dataset.id);if(l)openForm(l);return}
   if(a==="closeform")return closeForm();
   if(a==="newfixa")return openFixaForm();
   if(a==="editfixa"){const x=S.cfg.fixas.find(z=>z.id===t.dataset.id);if(x)openFixaForm(x);return}
@@ -2134,7 +2215,15 @@ document.addEventListener("click",async e=>{
     const id=S.eform.id,old=S.ent.find(x=>x.id===id);closeForm();if(await removeEnt(id))toast("Entrada excluída.",old?()=>saveEnt({...old}):null);render();return;
   }
   if(a==="del"){
-    const id=S.form.id,old=S.lanc.find(x=>x.id===id);closeForm();if(await removeLanc(id))toast("Lançamento excluído.",old?()=>saveLanc({...old}):null);render();return;
+    const F=S.form,id=F.id,old=S.lanc.find(x=>x.id===id);closeForm();
+    if(F.rep==="mes"){
+      const prox=F.escopo==="prox",volta=await excluirFixo(F,prox);
+      if(volta)toast(prox?`${F.desc} não se repete mais a partir de ${ymTxt(F.mes)}.`:`${F.desc} excluído só em ${ymTxt(F.mes)}.`,volta);
+      render();return;
+    }
+    /* um mês mudado sozinho: sem pular o mês, o valor de sempre voltaria no lugar do que foi excluído */
+    if(F.serie&&!await pularMes(F.serie,F.mes,true)){render();return}
+    if(await removeLanc(id))toast("Lançamento excluído.",old?async()=>{await saveLanc({...old});if(old.serie)await pularMes(old.serie,old.mes,false)}:null);render();return;
   }
   if(a==="addcat"){
     S.catEdit=true;const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();
