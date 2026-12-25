@@ -88,7 +88,8 @@ button{cursor:pointer}
 .card.out{background:var(--out)}
 .card.in{background:var(--in)}
 .card .big{font-family:var(--font-head);font-weight:700;font-size:clamp(28px,7vw,38px);line-height:1.1;margin:6px 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
-.card .big.neg{color:var(--bad)}
+.card .big.neg,.emcaixa .big.neg{color:var(--bad)}
+.emcaixa{margin:0 0 16px}.emcaixa .big{font-family:var(--font-head);font-weight:700;font-size:clamp(28px,7vw,38px);line-height:1.1;margin:6px 0 0;letter-spacing:-.02em;overflow-wrap:anywhere}
 .card .sub{margin:0;font-size:14px}
 .card .note{margin:8px 0 0;font-size:12.5px;color:var(--ink-2)}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -106,6 +107,9 @@ button{cursor:pointer}
 
 .rows{display:grid;gap:12px;margin-top:12px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+/* linha que abre os lançamentos da categoria (Resumo): 44 px de toque sem afastar as linhas */
+button.row{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:5px 0;margin:-5px 0}
+button.row .name i{font-style:normal;color:var(--ink-2);margin-left:6px}button.row:hover .name{color:var(--accent)}
 .row .name{font-weight:500;min-width:0;overflow-wrap:anywhere}
 .row .val{font-weight:600;text-align:right}
 /* barra de progresso da reserva (Painel e Reserva) */
@@ -432,7 +436,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",tipoF:"",form:null,confirmDel:false,eform:null,resEdit:false,catEdit:false
+  q:"",catF:"",catVeio:false,tipoF:"",form:null,confirmDel:false,eform:null,resEdit:false,catEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -1237,13 +1241,14 @@ function viewResumo(){
   </section>
 
   <section data-b="resumo-categorias" class="panel">
-    <h2>Gastos por categoria${tip("A barra é este mês; a marca é a sua média mensal em "+y+".")}</h2>
+    <h2>Gastos por categoria${tip("A barra é este mês; a marca é a sua média mensal em "+y+". Toque em uma categoria para ver os lançamentos dela.")}</h2>
     ${shown.length?`<div class="rows">${shown.map(k=>{
       /* média e marca só quando diferem do mês: com um mês de dados repetiriam o mesmo valor em todas as linhas */
       const diff=k.v-k.a,dif=k.a>0&&Math.abs(diff)>=0.01;
-      return `<div class="row"><span class="name">${esc(k.nome)}</span><span class="val num">${brl(k.v)}</span>
-      <div class="track"><b style="width:${k.v/maxv*100}%"></b>${dif?`<em style="left:${Math.min(99,k.a/maxv*100)}%"></em>`:""}</div>
-      ${dif?`<div class="meta"><span class="num">média ${brl(k.a)}</span><span class="num ${diff>0?"up":"down"}">${diff>0?"+":""}${brl(diff)} vs. média</span></div>`:""}</div>`}).join("")}</div>`
+      const abre=k.v>0; /* só na média, sem gasto neste mês: não há lançamentos para abrir */
+      return `${abre?`<button type="button" class="row" data-act="vercat" data-cat="${esc(k.id)}">`:`<div class="row">`}<span class="name">${esc(k.nome)}${abre?`<i aria-hidden="true">›</i>`:""}</span><span class="val num">${brl(k.v)}</span>
+      <span class="track"><b style="width:${k.v/maxv*100}%"></b>${dif?`<em style="left:${Math.min(99,k.a/maxv*100)}%"></em>`:""}</span>
+      ${dif?`<span class="meta"><span class="num">média ${brl(k.a)}</span><span class="num ${diff>0?"up":"down"}">${diff>0?"+":""}${brl(diff)} vs. média</span></span>`:""}${abre?"</button>":"</div>"}`}).join("")}</div>`
     :`<div class="empty"><strong>Nenhum gasto neste mês</strong></div>`}
   </section>`;
 }
@@ -1267,7 +1272,7 @@ const entItem=e=>`<button type="button" class="item" data-act="editent" data-id=
 /* Bloco "A receber" de Lançamentos: entradas do mês ainda não confirmadas, com o botão Recebi. */
 function aReceberHTML(){
   const {y,m}=S.ym,td=todayStr(),ps=aReceber(y,m),fut=filteredEnt().filter(e=>e.data>td);
-  if(!ps.length&&!fut.length||S.tipoF==="sai")return"";
+  if(!ps.length&&!fut.length||S.tipoF==="sai"||S.catF)return""; /* categoria filtrada é de gasto: entradas não entram */
   const st=p=>p.st==="prev"?(p.data===td?"Previsto para hoje":"Previsto para "+fmtDM(p.data)):p.st==="atraso"?`Atrasado ${p.atraso} ${p.atraso===1?"dia":"dias"} · ainda conta no cálculo`:`Atrasado ${p.atraso} dias · fora do cálculo`;
   return `<div class="secao" id="sec-areceber"><h3>A receber${tip("Entradas do mês que você espera receber. Quando o dinheiro cair, toque em Recebi e confira a data e o valor. O app passa a usar a data real no Painel e no Fluxo. Uma entrada atrasada continua contando por até "+LIMITE_ATRASO+" dias.")}</h3><span class="num" style="color:var(--good)">+${brl(sum(ps.map(p=>({valor:p.prevista})))+sum(fut))}</span></div>
   <div class="dayc">${ps.map(p=>`<div class="item areceber"><span class="t">${esc(p.nome)}</span><span class="s">${st(p)} · <b class="num">${brl(p.prevista)}</b></span>
@@ -1346,21 +1351,22 @@ function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),td=todayStr(),tp=parseYMD(td),isNow=y===tp.y&&m===tp.m;
   const ls=doCaixa(monthLanc(y,m)),pagos=ls.filter(l=>l.data<=td),aPagar=ls.filter(l=>l.data>td);
   const entHoje=(isNow?f.recAte(tp.d)+sum(f.ex.filter(x=>parseYMD(x.data).d<=tp.d)):0);
+  const emCaixa=r2(entHoje-sum(pagos));
   const minP=f.series.reduce((a,p)=>p.saldo<a.saldo?p:a,f.series[0]);
   const per=(n,de,ate,ent,gas,sob,extra,exv)=>`<article class="panel"><h2>${n}</h2><p class="hint">Dias ${de} a ${ate}</p>
     <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
     <div class="sep"></div><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd>${extra||""}</dl></article>`;
   return head("Fluxo")+`
-  <section data-b="caixa-periodos" class="split">
-    ${f.per.map(P=>per("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra,P.i===f.K-1?`<dt>Caixa no fim do mês</dt><dd class="num ${f.acum<0?"up":""}">${brl(f.acum)}</dd>`:"",P.ex)).join("")}
-  </section>
   <section data-b="caixa-saldo" class="panel">
+    ${isNow?`<div class="emcaixa"><p class="eyebrow">Em caixa hoje</p><p class="big num ${emCaixa<0?"neg":""}">${brl(emCaixa)}</p></div>`:""}
     <h2>Saldo dia a dia${tip("Entradas somam nos dias "+f.E.map(e=>e.d).join(", ")+"; cada gasto abate na data lançada. Pontos vermelhos indicam saldo negativo."+(f.ex.length?" Losangos amarelos marcam entradas extras ("+f.ex.length+").":""))}</h2>
     ${saldoChart(f,y,m)}
     <p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">
       <span class="chip ${minP.saldo<0?"bad":"mute"}">Menor saldo: ${brl(minP.saldo)} no dia ${minP.d}</span>
-      ${isNow?`<span class="chip mute">Em caixa hoje: ${brl(entHoje-sum(pagos))}</span>`:""}
     </p>
+  </section>
+  <section data-b="caixa-periodos" class="split">
+    ${f.per.map(P=>per("Período "+(P.i+1),P.de,P.ate,P.in,P.g,P.sobra,P.i===f.K-1?`<dt>Caixa no fim do mês</dt><dd class="num ${f.acum<0?"up":""}">${brl(f.acum)}</dd>`:"",P.ex)).join("")}
   </section>
   ${f.temLimite?`<section data-b="caixa-limite" class="panel">
     <h2>Limite antes de ${esc(f.n2)}${tip("O período 1 vai do dia 1 até o dia anterior a "+f.n2+". A sobra ou a falta dele passa para o período seguinte. A data do lançamento define o período, inclusive para contas ainda por pagar. Entradas extras entram na renda total do mês e no período do dia em que caem.")}</h2>
@@ -1413,15 +1419,17 @@ function viewPadroes(){
   const colTot=Array(12).fill(0);grid.forEach(g=>g.row.forEach((v,i)=>colTot[i]+=v));
   /* Mês a mês só com categorias que tiveram gasto no ano; as outras viram uma linha abaixo da tabela. */
   const comGasto=grid.filter(g=>g.row.some(v=>v>0)),semGasto=grid.length-comGasto.length;
+  /* Só meses com gasto viram coluna; com um mês só, Total e Média repetiriam a mesma coluna. */
+  const mes=colTot.map((v,i)=>i).filter(i=>colTot[i]>0),varios=mes.length>1,totAno=colTot.reduce((a,b)=>a+b,0);
   return head("Fluxo",true)+`
   <section data-b="padroes-frases" class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
     <ul class="insights">${ins.map(t=>`<li>${t}</li>`).join("")}</ul></section>
   ${porPessoa(all,total)}
   <section data-b="padroes-motivo" class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
-  <section data-b="padroes-meses" class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês.")}</h2>
-    <div class="tablewrap"><table><thead><tr><th>Categoria</th>${MES3.map(x=>`<th>${x}</th>`).join("")}<th>Total</th><th>Média</th></tr></thead><tbody>
-    ${comGasto.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${row.map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td></tr>`}).join("")}
-    </tbody><tfoot><tr><td>Total</td>${colTot.map(v=>`<td class="num">${v?brl(v):"–"}</td>`).join("")}<td class="num">${brl(colTot.reduce((a,b)=>a+b,0))}</td><td class="num">${brl(colTot.reduce((a,b)=>a+b,0)/ms)}</td></tr></tfoot></table></div>
+  <section data-b="padroes-meses" class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês. Meses sem gasto não aparecem.")}</h2>
+    <div class="tablewrap"><table><thead><tr><th>Categoria</th>${mes.map(i=>`<th>${MES3[i]}</th>`).join("")}${varios?"<th>Total</th><th>Média</th>":""}</tr></thead><tbody>
+    ${comGasto.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${mes.map(i=>row[i]).map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}${varios?`<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td>`:""}</tr>`}).join("")}
+    </tbody><tfoot><tr><td>Total</td>${mes.map(i=>`<td class="num">${brl(colTot[i])}</td>`).join("")}${varios?`<td class="num">${brl(totAno)}</td><td class="num">${brl(totAno/ms)}</td>`:""}</tr></tfoot></table></div>
     ${semGasto?`<p class="hint semgasto">+ ${semGasto} ${semGasto===1?"categoria":"categorias"} sem gasto em ${y}</p>`:""}</section>`;
 }
 
@@ -2020,7 +2028,8 @@ document.addEventListener("click",async e=>{
   const a=t.dataset.act;
   if(USO_ACOES.includes(a))usar(a);
   if(a==="usocopiar")return usoCopiar();
-  if(a==="tab")return setTab(t.dataset.tab);
+  if(a==="tab"){if(S.catVeio){S.catF="";S.catVeio=false}return setTab(t.dataset.tab)} /* filtro que veio do Resumo não fica preso */
+  if(a==="vercat"){usar("vercat");S.catF=t.dataset.cat;S.catVeio=true;S.q="";S.tipoF="";return setTab("lancamentos")}
   if(a==="sub"){S.sub=t.dataset.sub;syncHash();return doRender()}
   if(a==="bkcopy")return copyBackup();
   if(a==="bksave")return saveBackupFile();
@@ -2093,7 +2102,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;refreshList();return}
+  if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;S.catVeio=false;refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
     if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else k.tipo=t.value;

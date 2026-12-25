@@ -287,7 +287,7 @@ def virada_de_dia_com_app_aberto(p):
     c = Ctx(p, time="2026-12-31T23:59:00")
     c.pg.clock.set_system_time("2027-01-01T08:00:00")
     c.ev("S.ym={y:2027,m:0}"); c.tab("fluxo")
-    assert "Em caixa hoje" in c.txt(), "Fluxo de janeiro não reconhece que é o mês atual após a virada"
+    assert "EM CAIXA HOJE" in c.txt().upper(), "Fluxo de janeiro não reconhece que é o mês atual após a virada"
     assert c.ev("document.querySelector('[data-act=today]')") is None, "botão 'Mês atual' aparece no mês atual"
     c.close()
 
@@ -876,6 +876,62 @@ def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
     c.ev("()=>{S.lanc=S.lanc.filter(l=>l.valor<500);render()}"); c.pg.wait_for_timeout(100)
     selos = c.ev("[...document.querySelectorAll('#limsel .chip')].map(x=>x.textContent)")
     assert selos == ["Dentro do limite"], selos
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_padroes_mes_a_mes_so_com_meses_com_gasto(p):
+    cab = "[...document.querySelectorAll('.tablewrap thead th')].map(x=>x.textContent)"
+    c = Ctx(p); c.tab("padroes")
+    assert c.ev(cab) == ["Categoria", "Dez"], c.ev(cab)   # um mês só: Total e Média repetiriam a coluna
+    assert c.ev("(()=>{const w=document.querySelector('.tablewrap');return w.scrollWidth<=w.clientWidth})()"), "a tabela de um mês deveria caber em 390 px"
+    c.close()
+    extra = [{"id": "o1", "data": "2026-10-10", "desc": "Mercado", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"}]
+    c = Ctx(p, seed(lanc=LANC + extra)); c.tab("padroes")
+    assert c.ev(cab) == ["Categoria", "Out", "Dez", "Total", "Média"], c.ev(cab)
+    linha = c.ev("[...document.querySelectorAll('.tablewrap tbody tr')].find(r=>r.cells[0].textContent==='Mercado').innerText")
+    assert re.sub(r"\s+", " ", linha.replace(NB, " ")).strip() == "Mercado R$ 400,00 R$ 1.000,00 R$ 1.400,00 R$ 700,00", linha
+    pe = c.ev("[...document.querySelectorAll('.tablewrap tfoot td')].map(x=>x.textContent)")
+    assert pe[1].replace(NB, " ") == "R$ 400,00" and len(pe) == 5, pe
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_caixa_em_caixa_hoje_no_topo(p):
+    c = Ctx(p); c.tab("caixa")
+    blocos = "[...document.querySelectorAll('#view [data-b]')].map(x=>x.dataset.b)"
+    assert c.ev(blocos) == ["caixa-saldo", "caixa-periodos", "caixa-limite"], c.ev(blocos)
+    assert c.txt().upper().count("EM CAIXA HOJE") == 1, c.txt()
+    assert c.txt(".emcaixa .big") == "R$ 3.425,00", c.txt(".emcaixa .big")   # igual ao "Disponível hoje" do Painel
+    c.pg.click("#view [data-act=next]")
+    assert not c.ev("!!document.querySelector('.emcaixa')"), "em outro mês não existe 'hoje'"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_resumo_categoria_abre_lancamentos_filtrados(p):
+    nov = [{"id": "n1", "data": "2026-11-10", "desc": "Feira de novembro", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"},
+           {"id": "n2", "data": "2026-11-11", "desc": "Passeio", "cat": "viagens", "valor": 90, "forma": "Pix", "motivo": "Social"}]
+    c = Ctx(p, seed(cfg=cfg_entradas(), lanc=LANC + nov)); c.tab("lancamentos")
+    c.pg.fill("#q", "nada disso"); c.pg.click("[data-act=tipof][data-v=ent]")
+    c.tab("resumo")
+    assert not c.ev("!!document.querySelector('[data-act=vercat][data-cat=viagens]')"), "sem gasto no mês não abre lista vazia"
+    b = "[data-act=vercat][data-cat=mercado]"
+    assert c.ev("s=>document.querySelector(s).getBoundingClientRect().height", b) >= 44
+    c.pg.click(b); c.pg.wait_for_timeout(50)
+    assert c.ev("[S.tab,S.catF,S.q,S.tipoF,$('#catf').value,scrollY]") == ["lancamentos", "mercado", "", "", "mercado", 0]
+    t = c.txt("#list")
+    assert "Feira de novembro" not in t and "A receber" not in t, t
+    assert "R$ 1.000,00" in c.txt("#lsum"), c.txt("#lsum")   # o mesmo valor mostrado no Resumo
+    # sair pela barra tira o filtro que veio do Resumo; Fluxo volta ao Resumo
+    c.pg.click("#tabbar [data-tab=fluxo]"); assert c.ev("S.sub") == "resumo"
+    c.pg.click("#tabbar [data-tab=lancamentos]"); assert c.ev("S.catF") == ""
+    # filtro escolhido na própria lista continua valendo, como antes
+    c.pg.select_option("#catf", "saude"); c.pg.click("#tabbar [data-tab=painel]"); c.pg.click("#tabbar [data-tab=lancamentos]")
+    assert c.ev("S.catF") == "saude"
     assert not c.erros, c.erros
     c.close()
 
