@@ -2048,11 +2048,30 @@ def foco_continua_no_botao_depois_de_redesenhar(p):
 
 @teste
 def telas_enxutas_sem_blocos_repetidos(p):
-    # cortes aprovados em 25/12 (mapa de uso): o Painel cabe em uma tela e os dados das configurações antigas continuam guardados
+    # cortes aprovados em 25/12 (mapa de uso); os dados das configurações antigas continuam guardados
     c = Ctx(p, seed(cfg=cfg_entradas("2027-01")), time="2026-12-19T12:00:00")
     t = c.txt()
-    assert "Gastos do dia" not in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
-    assert c.ev("document.querySelector('#view').lastElementChild.getBoundingClientRect().bottom<=$('#tabbar').getBoundingClientRect().top"), "o Painel deveria caber na tela do celular"
+    assert "Gastos do dia" in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
+    # Gastos do dia voltou a pedido do Hiago: 7 dias, saldo no fim do dia e entradas do dia
+    assert c.ev("document.querySelectorAll('.dchip').length") == 7
+    c.pg.click(".dchip:nth-child(3)")
+    t = c.txt()
+    assert "21 de dezembro" not in t and "Previsto · R$ 126,00" in t, t
+    assert "Disponível · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
+    # as setas andam 7 dias e mantêm o dia da semana; o dia escolhido fica sempre à vista
+    DIAS = "[...document.querySelectorAll('.dchip b')].map(b=>b.textContent).join()"
+    SEL = "document.querySelector('.dchip[aria-pressed=true]').dataset.d"
+    assert c.ev(DIAS) == "19,20,21,22,23,24,25" and not c.ev("!!document.querySelector('.daynav .today-btn')")
+    SETA = "document.querySelector('[data-act=dianext]').getBoundingClientRect().y+scrollY"; y0 = c.ev(SETA)
+    c.pg.click("[data-act=dianext]")
+    assert c.ev(SETA) == y0, "a seta mudou de lugar"
+    assert c.ev(DIAS) == "26,27,28,29,30,31,1" and c.ev(SEL) == "2026-12-28", c.ev(SEL)
+    c.pg.click("[data-act=dianext]")
+    assert "Jan" in c.txt(".diasnav") and c.ev(SEL) == "2027-01-04", c.txt(".diasnav")
+    c.pg.click(".daynav .today-btn"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
+    c.pg.click("[data-act=diaprev]")
+    assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
+    c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
     c.tab("padroes"); t = c.txt()
     assert "Por dia da semana" not in t and "Por forma de pagamento" not in t, t
     c.tab("reserva"); assert "Por onde começar" not in c.txt()
