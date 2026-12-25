@@ -2048,11 +2048,17 @@ def foco_continua_no_botao_depois_de_redesenhar(p):
 
 @teste
 def telas_enxutas_sem_blocos_repetidos(p):
-    # cortes aprovados em 25/12 (mapa de uso): o Painel cabe em uma tela e os dados das configurações antigas continuam guardados
+    # cortes aprovados em 25/12 (mapa de uso); os dados das configurações antigas continuam guardados
     c = Ctx(p, seed(cfg=cfg_entradas("2027-01")), time="2026-12-19T12:00:00")
     t = c.txt()
-    assert "Gastos do dia" not in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
-    assert c.ev("document.querySelector('#view').lastElementChild.getBoundingClientRect().bottom<=$('#tabbar').getBoundingClientRect().top"), "o Painel deveria caber na tela do celular"
+    assert "Gastos do dia" in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
+    # Gastos do dia voltou a pedido do Hiago: 7 dias, saldo no fim do dia e entradas do dia
+    assert c.ev("document.querySelectorAll('.dchip').length") == 7
+    c.pg.click(".dchip:nth-child(3)")
+    t = c.txt()
+    assert "Segunda-feira, 21 de dezembro" in t and "Previsto · R$ 126,00" in t, t
+    assert "Disponível · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
+    c.pg.click("text=Voltar para hoje"); assert "Hoje · R$ 600,00" in c.txt(), c.txt()
     c.tab("padroes"); t = c.txt()
     assert "Por dia da semana" not in t and "Por forma de pagamento" not in t, t
     c.tab("reserva"); assert "Por onde começar" not in c.txt()
