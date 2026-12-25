@@ -947,7 +947,7 @@ function painelCasa(){
       ${dono?"":`<button type="button" class="btn danger${arm("sair")?" armed":""}" data-act="nv-sair">${arm("sair")?"Toque de novo para sair":"Sair da casa"}</button>`}</div></section>`;
 }
 /* O app não manda e-mail de convite: monta uma mensagem com o link e o e-mail, para enviar pelo WhatsApp etc. */
-const linkApp=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:"https://hiagoxavier93-source.github.io/App-Financeiro/";
+const linkApp=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:"https://dapragastar.com.br/";
 const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app Dá pra Gastar.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar nesta casa"`;
 async function enviarConvite(m){
   const t=textoConvite(m);
