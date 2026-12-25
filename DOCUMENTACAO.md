@@ -42,7 +42,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 | utilidades | `brl`, `pct`, `esc` (escape de HTML, **obrigatório** para texto do usuário), `pad`, `ymd`, `parseYMD`, `todayStr`, `dim`, `fmtDM`, `sum`, `parseMoney` (aceita `1.250,50`), `moneyIn`, `uid`. Constantes `FORMAS`, `MOTIVOS`, `DIAS`, `MESES`, `MES3`. |
 | configuração padrão | `DEFAULT_CFG` e `mergeCfg(saved)` (mescla e **migra** formatos antigos). |
 | estado | Objeto `S` e vetor `TABS`. |
-| entradas | `renda()`, `fixas()`, `extrasDoMes(y,m)`, `rendaMes(y,m)`, `entradasEm(data)`. |
+| entradas | `renda()`, `fixas()`, `extrasDoMes(y,m)`, `rendaMes(y,m)`. |
 | cálculos | `flowInfo(y,m)` (núcleo do fluxo de caixa), `catTotals`, `monthsWithData`, `catAvg`. |
 | persistência | `persistCfg`, `saveLanc`, `removeLanc`, `saveEnt`, `removeEnt`, `lsRead/lsWrite`, `boot`. |
 | componentes | `tip` (balão), `lab`, `showPop/hidePop`, `toast(msg, desfazer)`, `ICON`, `monthNav`, `head`, `gear`, `segHTML`, `chipFor`, `chartW`, `niceStep`, `shortBRL`. |
@@ -53,8 +53,9 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 
 ### Convenções
 
-- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento.
-- **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `dia`, `diaprev`, `dianext`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `addecat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
+- **Renderização:** as telas são funções que devolvem string HTML; `doRender()` troca `#view.innerHTML`. `render()` adia a renderização enquanto um `input/select/textarea` dentro de `#view` tem foco (evita perder o que o usuário digita quando o banco atualiza) e também quando o foco está em trânsito (o `change` de um campo dispara ao tocar em outro); `focusout` termina o adiamento. Ao redesenhar, o foco volta ao botão equivalente (`acharDepois`).
+- **Virada do dia:** `conferirDia()` roda ao voltar para o app e a cada minuto; se a data mudou, redesenha e leva para o mês novo quem estava no mês atual.
+- **Eventos:** um único `click` no `document` lê `data-act` (`tab`, `sub`, `prev`, `next`, `today`, `edit`, `closeform`, `del`, `newfixa`, `editfixa`, `delfixa`, `newent`, `editent`, `delent`, `addcat`, `qcat`, `dset`). Para criar uma ação nova, adicione um `data-act` no HTML e um `if(a==="...")` no handler.
 - **Segurança:** todo texto vindo do usuário passa por `esc()` antes de entrar em string HTML. Os balões usam `data-t="${esc(texto)}"` e `textContent`.
 - **Formulários modais:** o + abre "Nova saída" com a chave Saída/Entrada (`paraent`/`parasaida`); a entrada usa `openEntForm(e,pre)`, com o campo "Confirma uma entrada prevista?" (`syncEntPrev`). `#overlay` recebe um `<form class="sheet">`; o estado fica em `S.form` (lançamento), `S.xform` (entrada do mês) ou `S.eform` (entrada extra). `closeForm()` limpa os três.
 - **Tema:** variáveis CSS em `:root`, redefinidas em `@media (prefers-color-scheme: dark)` e em `:root[data-theme="dark"]` (atributo do visualizador do Claude). A escolha do usuário em Ajustes > Aparência (`cfg.tema`) vira `data-tema="claro"|"escuro"` no `<html>` via `applyTema()` e vence os dois; "auto" remove o atributo. Uma cópia fica em `localStorage` (`caixa-reserva-tema`) só para pintar o tema certo antes de os dados chegarem. Não use cores fixas.
@@ -97,7 +98,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
   entradasDesde:"2026-12",          // mês a partir do qual as entradas do mês precisam ser confirmadas (gravado na migração)
   limite:0.7,                        // fração da renda do mês que pode ser gasta no período 1
   metas:{ess:0.6,des:0.3,fut:0.1},   // regra 60/30/10 (devem somar 100%)
-  aportePct:0.1,                     // aporte sugerido = renda fixa × 10%
+  aportePct:0.1,                     // aporte sugerido = renda fixa × 10% (sem campo na tela desde 25/12/2026)
   cats:[{id,nome,tipo}],             // tipo: "Essencial" | "Desejo" | "Futuro"; 16 categorias padrão
   reservaCat:"reserva",              // id da categoria cujos lançamentos contam como aporte
   objCat:"objetivos",                // categoria "Guardar para objetivos" (tipo Futuro); mergeCfg acrescenta se faltar
@@ -153,7 +154,7 @@ Caixa negativo previsto (primeiro dia ≥ hoje com saldo < 0); limite do períod
 Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso.
 
 ### 5.6 Padrões (Fluxo > Padrões, por ano)
-Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por dia da semana, forma de pagamento, motivo, e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias com gasto no ano e "+ N categorias sem gasto"). "Gasto pequeno" usa `reserva.pequeno`.
+Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra frases-resumo, barras por motivo (e por pessoa, na casa) e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias com gasto no ano e "+ N categorias sem gasto"). "Gasto pequeno" usa `reserva.pequeno`.
 
 ### 5.7 Reserva (`reservaInfo`)
 - `guard = reserva.guardado + soma dos lançamentos da categoria reservaCat com data até hoje` (aportes futuros, ex.: repetidos, não contam).
@@ -170,21 +171,28 @@ Dinheiro separado para um gasto planejado (ex.: quarto das crianças). Não é i
 - **Saldo:** `guardado` inicial + guardado até hoje − pago até hoje. Lançamentos futuros só entram no "previsto". `falta = meta − saldo − usado`; com prazo, `porMes = falta ÷ meses até o prazo (incluindo o atual)`.
 - Excluir um objetivo só é possível sem lançamentos ligados. Backup e `limpaLanc` mantêm `obj` só se for um id válido.
 
+### 5.9 Contagem de uso (temporária: `usar`, `usoTela`, `usoEnviar`, `usoCopiar`, `painelUso`)
+- Serve para decidir o que tirar do app. Conta por `USO_DIAS` (14) a partir da primeira abertura em cada aparelho e para sozinha.
+- `USO = {id, desde, n:{chave:quantidade}}`: `id` é aleatório por aparelho; as chaves são nomes fixos (`tela-…`, `bloco-…` dos `data-b`, ações de `USO_ACOES`, `salvou…`). Nunca guarda valores, descrições nem a pessoa.
+- Fica em `localStorage` (`caixa-reserva-uso`) e, na nuvem ou no Claude, em `config/uso-<id>` (as regras do Firestore já permitem). O envio não passa pelo `fbAdapter`, para não aparecer como "alteração por enviar". Não entra no backup.
+- Ajustes > Contagem de uso > "Copiar contagem" soma os aparelhos da casa.
+- Para remover depois da medição: a seção "contagem de uso", `painelUso()` em `viewAjustes`, as chamadas `usar`/`usoTela`, os `data-b` e os documentos `config/uso-*`.
+
 ## 6. Telas e navegação
 
-Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Padrões por `S.sub`, lista em `SUBS`; padrão `caixa`), **Reserva** e **Ajustes** (ícone de engrenagem no celular; item na lateral no desktop). A antiga aba Análises foi unificada em Fluxo. Rotas por hash (`rotaDe`, `routeHash`, `syncHash`): `#painel`, `#lancamentos`, `#fluxo` (visão Caixa), `#resumo`, `#padroes`, `#reserva`, `#ajustes`; `#caixa` também abre Fluxo > Caixa e a rota antiga `#analises` abre Fluxo > Resumo. Trocar de visão atualiza o hash. Tocar em Fluxo na navegação volta à última visão usada; "Abrir fluxo" no Painel sempre abre Caixa.
+Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Caixa/Resumo/Padrões por `S.sub`, lista em `SUBS`; padrão `caixa`), **Reserva** e **Ajustes** (ícone de engrenagem no celular; item na lateral no desktop). A antiga aba Análises foi unificada em Fluxo. Rotas por hash (`rotaDe`, `routeHash`, `syncHash`): `#painel`, `#lancamentos`, `#fluxo` (visão Caixa), `#resumo`, `#padroes`, `#reserva`, `#ajustes`; `#caixa` também abre Fluxo > Caixa e a rota antiga `#analises` abre Fluxo > Resumo. Trocar de visão atualiza o hash. Tocar em Fluxo na navegação volta à última visão usada.
 
 | Tela | O que mostra |
 |---|---|
-| **Painel** | Aviso para cada entrada prevista atrasada ("ainda conta por mais N dias" ou "saiu do cálculo") com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; resumo do fluxo (um mini-bloco por período); progresso da reserva até o próximo marco; **Gastos do dia** (7 dias a partir de hoje, navegação por dia, entradas do dia, chips de gasto e **Disponível** = saldo estimado em conta no fim do dia). |
+| **Painel** | Aviso para cada entrada prevista atrasada ("ainda conta por mais N dias" ou "saiu do cálculo") com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: "Pode gastar por dia"; alertas; Realizado até hoje e Disponível hoje; chips A pagar e Sobra prevista; progresso da reserva até o próximo marco. Cabe em uma tela de celular: o detalhe por período fica em Fluxo > Caixa e os gastos por dia em Lançamentos. |
 | **Lançamentos** | Busca por texto e filtro por categoria na mesma linha; Tudo / Saídas / Entradas (`S.tipoF`); bloco **A receber** no topo (previsões não confirmadas do mês, com **Recebi**, e entradas futuras); entradas lançadas aparecem em verde com "+" no dia em que caíram; lista agrupada por data (do mais recente ao mais antigo; bloco "A pagar" para datas futuras, com o dia escrito como "Amanhã" / "Em N dias"). Toque no item abre a edição; numa conta a pagar, o botão **Paguei hoje** muda a data para hoje e salva. |
 | **Fluxo > Caixa** | Um cartão por período; gráfico de saldo dia a dia com linhas das entradas, marca "hoje", pontos vermelhos de saldo negativo e losangos de entradas extras; "Menor saldo" e "Em caixa hoje"; painel do limite (só com 2+ entradas), com um selo só: falta de caixa no período 1, senão acima/dentro do limite. É o único lugar do Fluxo com o limite. |
-| **Reserva** | Título "Reserva e objetivos". Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; **Objetivos** (5.8: saldo, meta, quanto por mês, criar/editar/"Guardar dinheiro"); marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar; "Por onde começar" (5 passos com balão). |
+| **Reserva** | Título "Reserva e objetivos". Cartão "Na reserva hoje" com barra até o próximo marco e o custo essencial como linha secundária; **Objetivos** (5.8: saldo, meta, quanto por mês, criar/editar/"Guardar dinheiro"); marcos (prazo em anos e meses); projeção de 36 meses; "Seus números da reserva" recolhido em uma linha com botão Editar. |
 | **Fluxo > Resumo** | Gastos e disponível do mês, regra 60/30/10, gastos por categoria vs. média (média e marca só quando diferem do valor do mês). |
 | **Fluxo > Padrões** | Ver 5.6 (por ano). |
-| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (previsões, até 4: criar, editar, excluir), limite e aporte sugerido, entradas extras (lista, categorias), metas da renda, categorias (nome e tipo). As duas listas de categorias ficam recolhidas em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, `S.ecatEdit`, só da tela); "Adicionar" abre a edição. |
+| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (previsões, até 4: criar, editar, excluir), limite, entradas extras (lista), contagem de uso (temporária, 5.9), metas da renda, categorias (nome e tipo). A lista de categorias fica recolhida em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, só da tela); "Adicionar" abre a edição. |
 
-Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
+Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo > Padrões a seta troca o **ano**.
 
 ## 7. Comportamentos de UX já implementados
 
@@ -211,12 +219,12 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Reserva e em Fluxo
 1. O limite de 70% considera a **renda do mês com extras**, e vale só para o período 1. Ainda não foi respondido se extras que chegam depois da segunda entrada devem entrar na base do limite (hoje entram).
 2. A regra 60/30/10 usa a renda do mês **com** extras; a sugestão de aporte usa só a renda **fixa**.
 3. "Pode gastar por dia" usa o menor entre margem do limite e caixa, para nunca prometer o que o caixa não cobre.
-4. "Disponível" em Gastos do dia = saldo no **fim** do dia, incluindo todos os lançamentos com data até ele.
+4. (Removida em 25/12/2026 junto com "Gastos do dia" do Painel.)
 5. Alerta de 80% do limite fixo no código.
 
 ## 9. Testes
 
-- `testes/bateria.py` (testes de cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
+- `testes/bateria.py` (testes de cálculos, períodos, centavos, reserva, XSS, rotas, virada do dia, foco do teclado, formulários, entradas extras, modo local, layout em 390/1200 px). Rodar `python testes/bateria.py [nome_do_teste] [-v]`.
 - `testes/smoke.py` valida: migração `e1/e2 → fixas`, Painel de 06/12/2026 ("Sem folga", faltam R$ 959,64; realizado R$ 1.575,00; disponível hoje R$ 3.425,00; a pagar R$ 6.210,64; exemplo com entradas fictícias de 5.000 no dia 3 e 3.800 no dia 18) e ausência de erros JS.
 - Outros cenários já verificados manualmente em navegador simulado: criar/editar/excluir de 1 a 4 entradas; 4 períodos no Painel e no Fluxo; parcelamento em 3 vezes; "Salvar e lançar outro"; desfazer exclusão; balões dentro da tela em 390 px e 1200 px; ausência de rolagem horizontal.
 - Ao testar, normalize o espaço não separável (` `) que o `Intl` coloca depois de "R$".
