@@ -1,6 +1,6 @@
 ---
 name: revisao-diaria
-description: Rotina diária de qualidade do Caixa e Reserva. Corrige bugs pequenos em um PR (sem merge) e propõe 1 a 3 melhorias de UX/UI para o Hiago aprovar, mandar ao backlog ou descartar. Use na tarefa agendada da manhã, quando pedirem "rodar a revisão do app" ou quando o Hiago responder às propostas.
+description: Rotina diária de qualidade do Dá pra Gastar. Corrige bugs pequenos em um PR (sem merge) e propõe 1 a 3 melhorias de UX/UI para o Hiago aprovar, mandar ao backlog ou descartar. Use na tarefa agendada da manhã, quando pedirem "rodar a revisão do app" ou quando o Hiago responder às propostas.
 ---
 
 # Revisão diária do app

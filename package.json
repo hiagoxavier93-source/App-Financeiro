@@ -1,7 +1,7 @@
 {
   "name": "caixa-reserva",
   "private": true,
-  "description": "Ferramentas de teste do Caixa e Reserva (o app não precisa de build).",
+  "description": "Ferramentas de teste do Dá pra Gastar (o app não precisa de build).",
   "scripts": {
     "test:regras": "firebase emulators:exec --only firestore --project demo-caixa \"node testes/regras.mjs\"",
     "test:tudo": "firebase emulators:exec --only firestore,auth --project demo-caixa \"node testes/regras.mjs && python3 testes/bateria.py && python3 testes/smoke.py\""

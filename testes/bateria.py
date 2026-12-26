@@ -1967,7 +1967,7 @@ def navegacao_nomes_inteiros_e_novo_no_menu(p):
     # computador: "Novo lançamento" no menu lateral no lugar do + flutuante; sem o mês repetido
     c = Ctx(p, width=1200)
     assert not c.pg.is_visible("#fab"), "o + flutuante não deve aparecer no computador"
-    assert c.txt("#rail .brand") == "Caixa e Reserva"
+    assert c.txt("#rail .brand") == "Dá pra Gastar"
     c.pg.click("#rail [data-act=novo]"); c.pg.wait_for_timeout(100)
     assert c.pg.is_visible("#f-valor"), "Novo lançamento deveria abrir o formulário"
     assert not c.erros, c.erros

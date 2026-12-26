@@ -1,4 +1,4 @@
-# Caixa e Reserva
+# Dá pra Gastar
 
 App de controle financeiro pessoal: fluxo de caixa por período, quanto dá para gastar por dia, lançamentos, análises de padrões de consumo e reserva de emergência. É um único arquivo HTML, sem build e sem servidor, e pode ser instalado no celular como um aplicativo.
 
@@ -29,7 +29,7 @@ Com o Firebase configurado, cada pessoa entra com e-mail e senha, e todos os mem
 
 1. Acesse https://console.firebase.google.com e clique em **Criar um projeto** (pode desativar o Google Analytics).
 2. **Authentication** → **Vamos começar** → **E-mail/senha** → ative a primeira opção → **Salvar**.
-3. **Authentication** → **Configurações** → **Domínios autorizados** → **Adicionar domínio** → `SEU-USUARIO.github.io`.
+3. **Authentication** → **Configurações** → **Domínios autorizados** → **Adicionar domínio** → `dapragastar.com.br`.
 4. **Firestore Database** → **Criar banco de dados** → local `southamerica-east1 (São Paulo)` → **modo de produção**.
 5. **Firestore Database** → aba **Regras** → apague tudo, cole o conteúdo de [`firestore.rules`](firestore.rules) → **Publicar**.
 6. **Configurações do projeto** (engrenagem) → **Seus apps** → ícone **</>** (Web) → apelido `Caixa` → **Registrar app** (sem Firebase Hosting).
@@ -52,6 +52,8 @@ Funciona sem internet: o que for lançado offline sincroniza quando a conexão v
 1. Envie estes arquivos para um repositório público no GitHub.
 2. No repositório: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, pasta `/ (root)` → **Save**.
 3. Em um ou dois minutos o app fica em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+
+O endereço oficial é `https://dapragastar.com.br/`, definido no arquivo `CNAME` (não apague). No Registro.br, a zona DNS tem quatro registros A apontando para o GitHub Pages (`185.199.108.153` a `185.199.111.153`) e `www` como CNAME de `hiagoxavier93-source.github.io`.
 
 Para publicar uma nova versão, basta enviar as mudanças para a branch `main`. O app instalado recebe a atualização na próxima vez que abrir com internet.
 

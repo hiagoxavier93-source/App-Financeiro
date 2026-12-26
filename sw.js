@@ -1,4 +1,4 @@
-/* Service worker do Caixa e Reserva: deixa o app abrir sem internet.
+/* Service worker do Dá pra Gastar: deixa o app abrir sem internet.
    Arquivos do próprio site vêm da rede primeiro (para receber atualizações) e do cache sem conexão ou se a rede demorar.
    O SDK do Firebase (endereço com versão fixa) e as fontes vêm do cache primeiro.
    Tudo o que o app precisa para abrir na nuvem (configuração e SDK) é guardado já na primeira visita.
