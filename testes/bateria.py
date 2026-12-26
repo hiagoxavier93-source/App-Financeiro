@@ -2282,8 +2282,9 @@ def telas_enxutas_sem_blocos_repetidos(p):
     assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
     c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
     c.tab("padroes"); t = c.txt()
-    assert "Por dia da semana" not in t and "Por forma de pagamento" not in t, t
-    c.tab("reserva"); assert "Por onde começar" not in c.txt()
+    assert "Por dia da semana" not in t and "Por forma de pagamento" not in t and "O que seus números dizem" not in t, t
+    assert "Por motivo do gasto" in t and "Mês a mês" in t, t
+    c.tab("reserva"); c.pg.click("[data-act=res-edit]"); assert "Por onde começar" not in c.txt() and "Gasto pequeno" not in c.txt() and c.pg.is_visible("#r-col")
     c.tab("ajustes"); t = c.txt()
     assert "Aporte sugerido" not in t and "Categorias de entrada" not in t, t
     c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)

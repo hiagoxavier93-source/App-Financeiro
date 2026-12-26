@@ -184,8 +184,6 @@ th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px soli
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
 thead th{background:var(--surface-2);font-weight:600;color:var(--ink-2)}
 tfoot td{font-weight:700;background:var(--surface-2)}
-.insights{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.insights li{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:14px}
 .chart{width:100%;display:block;margin-top:10px}
 .chart text{fill:var(--ink-2);font-size:11px;font-family:var(--font-body)}
 .chart .gl{stroke:var(--line);stroke-width:1}
@@ -1503,21 +1501,8 @@ function porPessoa(all,total){
 function viewPadroes(){
   const {y}=S.ym,all=yearLanc(y).filter(l=>tipoOf(l)!=="Futuro"),total=sum(all);
   if(!all.length)return head("Fluxo",true)+`<section class="panel"><div class="empty"><strong>Sem dados em ${y}</strong></div></section>`;
-  const dow=DIAS.map((n,i)=>({n,v:0,c:0})),forma=FORMAS.map(n=>({n,v:0,c:0})),mot=MOTIVOS.map(n=>({n,v:0,c:0}));
-  all.forEach(l=>{
-    const p=parseYMD(l.data),i=(new Date(p.y,p.m,p.d).getDay()+6)%7;dow[i].v+=l.valor;dow[i].c++;
-    const f=forma.find(x=>x.n===l.forma);if(f){f.v+=l.valor;f.c++}
-    const k=mot.find(x=>x.n===l.motivo);if(k){k.v+=l.valor;k.c++}
-  });
-  const top=a=>a.reduce((b,x)=>x.v>b.v?x:b,a[0]);
-  const lim=S.cfg.reserva.pequeno,peq=all.filter(l=>l.valor<=lim),sp=sum(peq);
-  const ins=[];
-  const td=top(dow);if(td.v>0)ins.push(`O dia que mais pesa é <b>${td.n}</b>: ${brl(td.v)} (${pct(td.v/total)} dos gastos).`);
-  const tf=top(forma);if(tf.v>0)ins.push(`Você paga mais por <b>${tf.n}</b>: ${brl(tf.v)}.`);
-  const tm=top(mot);if(tm.v>0){
-    const disc=mot.filter(x=>x.n!=="Necessidade").reduce((s,x)=>s+x.v,0);
-    ins.push(`Fora o que é necessidade, ${pct(total?disc/total:0)} do gasto veio de hábito, social, estresse, promoção ou pressa (${brl(disc)}).`)}
-  if(peq.length)ins.push(`Gastos de até ${brl(lim)} somam <b>${brl(sp)}</b> em ${peq.length} ${peq.length===1?"lançamento":"lançamentos"} (${pct(total?sp/total:0,1)}).`);
+  const mot=MOTIVOS.map(n=>({n,v:0,c:0}));
+  all.forEach(l=>{const k=mot.find(x=>x.n===l.motivo);if(k){k.v+=l.valor;k.c++}});
   const ms=monthsWithData(y).length||1,tot=catTotals,heat={};
   const cats=S.cfg.cats;let mxCell=1;
   const grid=cats.map(k=>{const row=Array(12).fill(0);yearLanc(y).forEach(l=>{if(l.cat===k.id)row[parseYMD(l.data).m]+=l.valor});mxCell=Math.max(mxCell,...row);return{k,row}});
@@ -1527,10 +1512,8 @@ function viewPadroes(){
   /* Só meses com gasto viram coluna; com um mês só, Total e Média repetiriam a mesma coluna. */
   const mes=colTot.map((v,i)=>i).filter(i=>colTot[i]>0),varios=mes.length>1,totAno=colTot.reduce((a,b)=>a+b,0);
   return head("Fluxo",true)+`
-  <section data-b="padroes-frases" class="panel"><h2>O que seus números dizem${tip("Considera os gastos de "+y+", sem reserva e dívidas. O valor de gasto pequeno pode ser mudado em Reserva.")}</h2>
-    <ul class="insights">${ins.map(t=>`<li>${t}</li>`).join("")}</ul></section>
   ${porPessoa(all,total)}
-  <section data-b="padroes-motivo" class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social.")}</h2>${barRows(mot,total)}</section>
+  <section data-b="padroes-motivo" class="panel"><h2>Por motivo do gasto${tip("O campo Motivo do lançamento é o que revela hábito, impulso e pressão social. Considera os gastos de "+y+", sem reserva, objetivos e dívidas.")}</h2>${barRows(mot,total)}</section>
   <section data-b="padroes-meses" class="panel"><h2>Mês a mês${tip("Quanto mais forte a cor, maior o gasto da categoria no mês. Meses sem gasto não aparecem.")}</h2>
     <div class="tablewrap"><table><thead><tr><th>Categoria</th>${mes.map(i=>`<th>${MES3[i]}</th>`).join("")}${varios?"<th>Total</th><th>Média</th>":""}</tr></thead><tbody>
     ${comGasto.map(({k,row})=>{const t=row.reduce((a,b)=>a+b,0);return `<tr><td>${esc(k.nome)}</td>${mes.map(i=>row[i]).map(v=>`<td class="num" style="${v?`background:color-mix(in srgb,var(--accent) ${Math.round(8+v/mxCell*42)}%,var(--surface))`:""}">${v?brl(v):"–"}</td>`).join("")}${varios?`<td class="num"><b>${t?brl(t):"–"}</b></td><td class="num">${t?brl(t/ms):"–"}</td>`:""}</tr>`}).join("")}
@@ -1655,7 +1638,6 @@ function viewReserva(){
       <div class="field">${lab("r-custo","Custo essencial (R$)","Opcional. Em branco, usa a média dos lançamentos ("+brl(R.calc)+").")}<input id="r-custo" inputmode="decimal" data-cfg="reserva.custo" data-kind="moneyopt" value="${rs.custo==null?"":moneyIn(rs.custo)}" placeholder="${moneyIn(R.calc)}"></div>
       <div class="field"><label for="r-guard">Já guardado (R$)</label><input id="r-guard" inputmode="decimal" data-cfg="reserva.guardado" data-kind="money" value="${moneyIn(rs.guardado)}"></div>
       <div class="field"><label for="r-col">Primeiro colchão (R$)</label><input id="r-col" inputmode="decimal" data-cfg="reserva.colchao" data-kind="money" value="${moneyIn(rs.colchao)}"></div>
-      <div class="field"><label for="r-peq">Gasto pequeno até (R$)</label><input id="r-peq" inputmode="decimal" data-cfg="reserva.pequeno" data-kind="money" value="${moneyIn(rs.pequeno)}"></div>
     </div>`:""}</section>`;
 }
 
