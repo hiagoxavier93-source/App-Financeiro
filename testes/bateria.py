@@ -629,6 +629,46 @@ def todo_mes_excluir_e_desfazer(p):
 
 
 @teste
+def todo_mes_com_ultimo_mes_diz_ate_onde_vale(p):
+    """Mudar de fevereiro em diante deixa o gasto antigo até janeiro. Mexer nele por dezembro dizia "não se repete mais
+    a partir de dez/26" (ou "de dez/26 em diante"), mas o valor novo continuava de fevereiro em diante."""
+    fixo = {"id": "alu", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix",
+            "motivo": "Necessidade", "rep": "mes", "dia": 10, "ate": "", "pulos": []}
+    for acao in ("excluir", "mudar"):
+        c = Ctx(p, seed(lanc=[fixo]))
+        abrir_mes(c, "Aluguel", 2027, 1)
+        c.pg.fill("#f-valor", "1100"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "de fev/27 em diante" in c.txt("#toast"), c.txt("#toast")
+        abrir_mes(c, "Aluguel", 2026, 11)
+        c.pg.click("[data-act=escopo][data-v=prox]")
+        if acao == "excluir":
+            c.pg.click("[data-act=del]"); c.pg.wait_for_timeout(150)
+        else:
+            c.pg.fill("#f-valor", "900"); salvar(c)
+        t = c.txt("#toast")
+        assert "de dez/26 a jan/27" in t and "a partir de" not in t and "em diante" not in t, t
+        assert c.ev("monthLanc(2027,1).map(l=>l.valor)") == [1100]
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def paguei_hoje_que_falhou_nao_muda_o_proximo_salvar(p):
+    """"Paguei hoje" com o valor vazio dá erro; depois disso, "Este e os próximos" + Salvar mudava só um mês, sem avisar."""
+    c = Ctx(p, seed(lanc=[{"id": "alu", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix",
+                          "motivo": "Necessidade", "rep": "mes", "dia": 10, "ate": "", "pulos": []}]))
+    abrir_mes(c, "Aluguel", 2026, 11)
+    c.pg.fill("#f-valor", ""); c.pg.click("[data-act=pagohoje]")
+    assert "Informe um valor" in c.txt("#ferr")
+    c.pg.fill("#f-valor", "1200"); c.pg.fill("#f-data", "2026-12-10")
+    c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+    assert c.ev("[monthLanc(2026,11),monthLanc(2027,0),monthLanc(2027,5)].map(a=>a.map(l=>l.valor))") == [[1200]] * 3
+    assert "em diante" in c.txt("#toast"), c.txt("#toast")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def todo_mes_paguei_hoje_backup_e_importar(p):
     c = Ctx(p, seed(lanc=[]))
     novo_gasto(c, "2000", "2026-12-10", "Aluguel", "moradia", "mes"); salvar(c)

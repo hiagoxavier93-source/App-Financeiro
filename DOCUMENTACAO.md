@@ -136,7 +136,7 @@ No formulário de **novo** lançamento, "Repetir" oferece:
 
 Ao abrir um mês de um gasto que se repete, "Mudar ou excluir" vale para Salvar e Excluir:
 - **Só este mês** (padrão; "Paguei hoje" sempre usa este): grava um lançamento comum com `serie` e `mes` (id `<registro>-<AAAA-MM>`), que ocupa o lugar daquele mês. Excluir acrescenta o mês a `pulos`.
-- **Este e os próximos** (`mudarProximos`, `excluirFixo`): o registro termina no mês anterior (`ate`) e outro começa no mês aberto; o passado não muda. Meses futuros já mudados sozinhos continuam mudados ao salvar e saem ao excluir.
+- **Este e os próximos** (`mudarProximos`, `excluirFixo`): o registro termina no mês anterior (`ate`) e outro começa no mês aberto; o passado não muda. Meses futuros já mudados sozinhos continuam mudados ao salvar e saem ao excluir. Se o gasto já tem último mês (o valor mudou depois), a mudança para nele e o aviso diz até onde vale ("de dez/26 a jan/27").
 
 `yearLanc` (médias, custo essencial e Padrões) conta os gastos de todo mês só até o mês atual e nos meses que já têm outros lançamentos, para a repetição sem fim não criar meses "com dados". Repetições criadas antes desta versão são lançamentos independentes e continuam assim. Versões antigas do app mostram só o primeiro mês do gasto.
 

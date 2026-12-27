@@ -607,6 +607,8 @@ async function removeLanc(id){
   return true;
 }
 /* Mudanças num gasto de todo mês a partir de um mês (o = o mês aberto no formulário). */
+/* Até onde vale "este e os próximos": se o gasto já tem último mês (o valor mudou depois), a mudança para nele. */
+const faixaFixo=(mk,ate,semFim)=>!ate?semFim:ate<=mk?"em "+ymTxt(mk):`de ${ymTxt(mk)} a ${ymTxt(ate)}`;
 const serieTemAntes=o=>mesIdx(o.mes)>0&&fixosEntre("0000-01",mesDe(mesIdx(o.mes)-1),o.serie).length>0;
 /* "Este e os próximos": o registro termina no mês anterior e outro começa aqui, para o passado não mudar.
    O novo é gravado antes: se algo falhar no meio, sobra um mês repetido na tela, mas nada se perde. */
@@ -1914,6 +1916,7 @@ document.addEventListener("submit",async e=>{
   if(e.target.id!=="lform")return;e.preventDefault();
   const F=S.form; /* Esc ou toque fora fecha a janela (S.form=null) enquanto ainda grava: as parcelas que faltam seguem por aqui */
   const again=!!e.submitter?.dataset.again;
+  const pagoHoje=!!F.pagoHoje;F.pagoHoje=false; /* vale só para este toque: se a validação ou a gravação falhar, o próximo Salvar respeita "Este e os próximos" */
   const v=valorForm($("#f-valor").value),data=$("#f-data").value,cat=$("#f-cat").value,err=$("#ferr");
   if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 49,90.";$("#f-valor").focus();return}
   if(!data){err.textContent="Escolha a data do gasto.";return}
@@ -1931,7 +1934,7 @@ document.addEventListener("submit",async e=>{
   }else if($("#f-pag")&&!$("#f-pagwrap").hidden)obj=$("#f-pag").value;
   const rep=$("#f-rep")?.value||"",n=rep==="parc"?Math.round(Number($("#f-n").value)):1;
   if(rep==="parc"&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 parcelas.";abrirMais(true);$("#f-n").focus();return}
-  const fixo=F.rep==="mes",proximos=fixo&&!F.pagoHoje&&F.escopo==="prox";
+  const fixo=F.rep==="mes",proximos=fixo&&!pagoHoje&&F.escopo==="prox";
   if(proximos&&data.slice(0,7)<F.mes&&serieTemAntes(F)){err.textContent=`Para mudar os próximos, use uma data de ${ymTxt(F.mes)} em diante.`;$("#f-data").focus();return}
   if(novoObj){S.cfg.objetivos.push(novoObj);persistCfg()}
   const desc=$("#f-desc").value.trim()||(obj&&cat===S.cfg.objCat?"Guardar: "+objOf(obj).nome:catOf(cat).nome),valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
@@ -1950,7 +1953,7 @@ document.addEventListener("submit",async e=>{
   if(!ok){e.target.querySelectorAll("button").forEach(b=>b.disabled=false);return}
   usar("salvou");if(rep)usar("salvou-repetido");if(forma!=="Pix")usar("salvou-sem-ser-pix");if(motivo!=="Necessidade")usar("salvou-outro-motivo");
   const aqui=semRede()?" neste aparelho":"",td=todayStr(),mexeHoje=(rep==="mes"||proximos)&&data.slice(0,7)<=td.slice(0,7)?[td]:[];
-  toast((rep==="mes"?`${desc} salvo${aqui}: repete todo mês.`:proximos?`${desc} atualizado${aqui} de ${ymTxt(data.slice(0,7))} em diante.`:n>1?`${n} lançamentos criados${aqui}.`:F.pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${aqui}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes,mexeHoje)));
+  toast((rep==="mes"?`${desc} salvo${aqui}: repete todo mês.`:proximos?`${desc} atualizado${aqui} ${faixaFixo(data.slice(0,7),F.ate,`de ${ymTxt(data.slice(0,7))} em diante`)}.`:n>1?`${n} lançamentos criados${aqui}.`:pagoHoje?`${desc} marcado como pago hoje.`:`Lançamento salvo${aqui}.`)+efeitoHoje([...Array(n)].map((_,k)=>addMonths(data,k)).concat(dataAntes,mexeHoje)));
   if(again&&S.form===F){render();openForm(null,{data,forma,motivo});return}
   if(S.form===F)closeForm();render();
 });
@@ -2200,7 +2203,7 @@ document.addEventListener("click",async e=>{
     const F=S.form,id=F.id,old=S.lanc.find(x=>x.id===id);closeForm();
     if(F.rep==="mes"){
       const prox=F.escopo==="prox",volta=await excluirFixo(F,prox);
-      if(volta)toast(prox?`${F.desc} não se repete mais a partir de ${ymTxt(F.mes)}.`:`${F.desc} excluído só em ${ymTxt(F.mes)}.`,volta);
+      if(volta)toast(prox?`${F.desc} não se repete mais ${faixaFixo(F.mes,F.ate,"a partir de "+ymTxt(F.mes))}.`:`${F.desc} excluído só em ${ymTxt(F.mes)}.`,volta);
       render();return;
     }
     /* um mês mudado sozinho: sem pular o mês, o valor de sempre voltaria no lugar do que foi excluído */
