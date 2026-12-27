@@ -1143,6 +1143,43 @@ def primeiro_aporte_fora_do_formato_nao_quebra_a_reserva(p):
 
 
 @teste
+def resumo_em_centavos_na_borda(p):
+    """Gastar exatamente a renda (ou a meta) não é passar dela: a soma com sobras de 0,0000000000001 acusava."""
+    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 1000, "dia": 5}]}
+    L = lambda i, cat, v: {"id": i, "data": "2026-12-05", "desc": i, "cat": cat, "valor": v, "forma": "Pix", "motivo": "Necessidade"}
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "mercado", 450.30), L("b", "lazer", 300.10), L("c", "reserva", 249.60)]))
+    c.tab("resumo")
+    assert "Acima da renda" not in c.txt() and not c.pg.query_selector(".card.in .big.neg"), c.txt()[:300]
+    c.close()
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "lazer", 122.66), L("b", "lazer", 166.05), L("c", "lazer", 11.29)]))
+    c.tab("resumo"); t = c.txt("[data-b=resumo-metas]")
+    assert "R$ 300,00 30% · meta 30% dentro da meta" in t, t
+    c.close()
+    # um centavo a mais continua sendo "acima"
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "lazer", 300.01), L("b", "mercado", 700)]))
+    c.tab("resumo"); t = c.txt("[data-b=resumo-metas]")
+    assert t.count("acima da meta") == 2 and "Acima da renda" in c.txt(), t
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def filtro_de_categoria_sai_de_entradas(p):
+    """Com "Entradas" marcado, escolher uma categoria (que é de gasto) deixava a lista sempre vazia."""
+    c = Ctx(p)
+    c.tab("lancamentos"); c.pg.click("[data-act=tipof][data-v=ent]"); c.pg.select_option("#catf", "mercado")
+    assert "Nada encontrado" not in c.txt("#list") and c.pg.query_selector("#list [data-act=edit]"), c.txt("#list")
+    assert c.pg.get_attribute("[data-act=tipof][data-v='']", "aria-pressed") == "true"
+    assert c.pg.get_attribute("[data-act=tipof][data-v=ent]", "aria-pressed") == "false"
+    # voltar a "Entradas" limpa a categoria, como antes; com "Saídas" o filtro não muda o tipo
+    c.pg.click("[data-act=tipof][data-v=ent]"); assert c.ev("[S.tipoF,S.catF]") == ["ent", ""]
+    c.pg.click("[data-act=tipof][data-v=sai]"); c.pg.select_option("#catf", "mercado")
+    assert c.ev("[S.tipoF,S.catF]") == ["sai", "mercado"]
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def resumo_mostra_media_quando_difere(p):
     # com gasto em novembro e dezembro, a média aparece onde é diferente do mês
     extra = [{"id": "nov1", "data": "2026-11-10", "desc": "Mercado nov", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"}]

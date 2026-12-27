@@ -1311,9 +1311,9 @@ function viewHome(){
 
 /* ============ RESUMO (antigo painel) ============ */
 function viewResumo(){
-  const {y,m}=S.ym,c=S.cfg,ls=doCaixa(monthLanc(y,m)),r=rendaMes(y,m),g=sum(ls),disp=r-g,f=flowInfo(y,m);
+  const {y,m}=S.ym,c=S.cfg,ls=doCaixa(monthLanc(y,m)),r=rendaMes(y,m),g=r2(sum(ls)),disp=r2(r-g),f=flowInfo(y,m); /* em centavos: 1.000 − (450,30+300,10+249,60) dava −0,0000000000001 e "Acima da renda do mês" */
   const usoObj=sum(monthLanc(y,m).filter(pagoObj));
-  const tipos={Essencial:0,Desejo:0,Futuro:0};ls.forEach(l=>{tipos[tipoOf(l)]+=l.valor});
+  const tipos={Essencial:0,Desejo:0,Futuro:0};ls.forEach(l=>{tipos[tipoOf(l)]+=l.valor});for(const t in tipos)tipos[t]=r2(tipos[t]);
   const metas=[["Essencial",c.metas.ess,"max"],["Desejo",c.metas.des,"max"],["Futuro",c.metas.fut,"min"]];
   const tot=catTotals(y,m),avg=catAvg(y);
   const cats=c.cats.map(k=>({...k,v:tot[k.id]||0,a:avg[k.id]||0}));
@@ -1337,7 +1337,7 @@ function viewResumo(){
   <section data-b="resumo-metas" class="panel">
     <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta. Dinheiro guardado para objetivos conta em Futuro no mês em que foi guardado; o que depois é pago com ele não conta de novo.")}</h2>
     <div class="rows">${metas.map(([t,meta,kind])=>{
-      const v=tipos[t],p=r?v/r:0,ok=kind==="max"?p<=meta:p>=meta;
+      const v=tipos[t],p=r?v/r:0,alvo=r2(meta*r),ok=r?(kind==="max"?v<=alvo:v>=alvo):(kind==="max"?p<=meta:p>=meta);
       const sc=Math.max(p,meta,.01)*1.08,cls=kind==="max"?(ok?"good":"bad"):(ok?"good":"warn");
       const txt=kind==="max"?(ok?"dentro da meta":"acima da meta"):(ok?"meta atingida":"abaixo da meta");
       return `<div class="row"><span class="name">${t}</span><span class="val num">${brl(v)}</span>
@@ -2227,7 +2227,10 @@ document.addEventListener("input",e=>{
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;S.catVeio=false;refreshList();return}
+  if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;S.catVeio=false;
+    /* categoria é de gasto: com "Entradas" marcado a lista ficaria sempre vazia; volta para "Tudo" */
+    if(S.catF&&S.tipoF==="ent"){S.tipoF="";document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")))}
+    refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
     if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else k.tipo=t.value;
