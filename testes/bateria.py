@@ -2071,6 +2071,17 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
 
 
 @teste
+def painel_gastos_do_dia_antes_da_reserva(p):
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        ordem = c.ev("[...document.querySelectorAll('#view [data-b]')].map(e=>e.dataset.b)")
+        assert ordem == ["painel-realizado", "painel-dia", "painel-reserva"], ordem
+        c.pg.click("[data-act=dianext]"); c.pg.click("[data-act=tab][data-tab=reserva]:visible >> nth=0")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
 def painel_cartoes_neutros_e_mais_na_barra(p):
     # UX-20261219-1/2: Realizado e Disponível com o fundo dos outros cartões; no celular o + fica no meio da barra de abas
     for tema in ("claro", "escuro"):
