@@ -1292,13 +1292,6 @@ function viewHome(){
       <span class="chip ${fim<0?"bad":"good"}">${fim<0?"Falta prevista":"Sobra prevista"}: ${brl(fim)}</span>${tip("A pagar: lançamentos com data depois de hoje, até o fim do mês. Sobra ou falta prevista: caixa acumulado no fim do mês.")}</p>
   </section>
 
-  <section data-b="painel-reserva" class="panel" aria-label="Reserva de emergência">
-    <div class="pagehead"><h2>Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}</h2><button type="button" class="today-btn" data-act="tab" data-tab="reserva">Abrir</button></div>
-    <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
-    <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
-    ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
-  </section>
-
   <section data-b="painel-dia" class="panel" aria-label="Gastos do dia">
     <div class="pagehead"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
       <div class="diasnav">${mesFaixa?`<span class="hint">${mesFaixa}</span>`:""}
@@ -1316,6 +1309,13 @@ function viewHome(){
       <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
       <span class="v num">${brl(l.valor)}</span></button>`).join("")
       :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
+  </section>
+
+  <section data-b="painel-reserva" class="panel" aria-label="Reserva de emergência">
+    <div class="pagehead"><h2>Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}</h2><button type="button" class="today-btn" data-act="tab" data-tab="reserva">Abrir</button></div>
+    <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
+    <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
+    ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
   </section>`}`;
 }
 

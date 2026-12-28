@@ -2108,6 +2108,17 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
 
 
 @teste
+def painel_gastos_do_dia_antes_da_reserva(p):
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        ordem = c.ev("[...document.querySelectorAll('#view [data-b]')].map(e=>e.dataset.b)")
+        assert ordem == ["painel-realizado", "painel-dia", "painel-reserva"], ordem
+        c.pg.click("[data-act=dianext]"); c.pg.click("[data-act=tab][data-tab=reserva]:visible >> nth=0")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
 def mes_na_linha_do_titulo_no_celular(p):
     """Lançamentos e Fluxo: título, mês e engrenagem numa linha só no celular; no computador o mês continua por extenso."""
     alt = "(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2})"
