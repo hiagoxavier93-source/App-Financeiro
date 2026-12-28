@@ -1,4 +1,4 @@
-# Dá pra Gastar — documentação técnica e funcional
+# dá pra gastar? — documentação técnica e funcional
 
 App de controle financeiro pessoal em **um único arquivo HTML** (`index.html`, ~1.100 linhas, JavaScript puro, sem build e sem dependências). Foi criado como Artifact do Claude e pode ser continuado no Claude Code.
 

@@ -1,4 +1,4 @@
-# Dá pra Gastar
+# dá pra gastar?
 
 App financeiro pessoal em um único arquivo (`index.html`, JS puro, sem build). Detalhes completos em `DOCUMENTACAO.md`; leia esse arquivo antes de mudar regras de cálculo.
 
