@@ -182,6 +182,43 @@ def painel_reserva_independe_do_ano_navegado(p):
 
 
 @teste
+def custo_essencial_nao_zera_na_virada_do_ano(p):
+    ls = [{"id": "a", "data": "2026-11-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix", "motivo": "Necessidade"},
+          {"id": "b", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 2000, "forma": "Pix", "motivo": "Necessidade"},
+          {"id": "c", "data": "2027-01-05", "desc": "Pão", "cat": "mercado", "valor": 50, "forma": "Pix", "motivo": "Necessidade"}]
+    # sem mês encerrado e sem ano anterior: continua a média do próprio ano
+    c = Ctx(p, seed(lanc=ls[1:]), time="2026-12-31T12:00:00")
+    assert c.ev("[reservaInfo(2026).custo,reservaInfo(2026).anoCusto].join()") == "2000,2026"
+    c.close()
+    for hoje, lanc in (("2027-01-01T12:00:00", ls[:2]), ("2027-01-31T12:00:00", ls)):
+        c = Ctx(p, seed(lanc=lanc), time=hoje)
+        assert c.ev("reservaInfo(2027).custo") == 1500, (hoje, c.ev("reservaInfo(2027)"))
+        c.tab("reserva"); t = c.txt()
+        assert "R$ 1.500,00 por mês (média dos lançamentos de 2026)" in t and "Informe o custo essencial" not in t, t[:500]
+        assert not c.erros, c.erros
+        c.close()
+    # em fevereiro, janeiro já encerrou: volta a valer o ano atual; o custo informado sempre manda
+    c = Ctx(p, seed(lanc=ls), time="2027-02-01T12:00:00")
+    assert c.ev("reservaInfo(2027).custo") == 50 and c.ev("reservaInfo(2026).custo") == 1500
+    c.close()
+    c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG["reserva"], custo=3000)), lanc=ls), time="2027-01-31T12:00:00")
+    assert c.ev("reservaInfo(2027).custo") == 3000
+    c.close()
+
+
+@teste
+def resumo_sem_renda_nao_diz_dentro_da_meta(p):
+    cfg = dict(CFG, fixas=[{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}])
+    for w in (390, 1200):
+        c = Ctx(p, seed(cfg=cfg), width=w)
+        c.tab("resumo"); t = c.txt()
+        assert "Sem renda em dezembro" in t and "Sem renda no mês" in t, t[:500]
+        assert "dentro da meta" not in t and "abaixo da meta" not in t and "da renda" not in t and "NaN" not in t, t[:500]
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
 def marco_com_meta_zero(p):
     """Sem custo essencial, o marco de 1 mês não pode aparecer como 'R$ 1.000 de R$ 0,00' no Painel."""
     cfg = dict(CFG, reserva=dict(CFG["reserva"], guardado=1500))

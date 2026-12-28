@@ -1324,25 +1324,25 @@ function viewResumo(){
     <article class="card out">
       <p class="eyebrow">Gastos em ${MESES[m].toLowerCase()}${tip("Soma de tudo que foi lançado no mês, inclusive reserva, dívidas e dinheiro guardado para objetivos."+(usoObj?" Não inclui "+brl(usoObj)+" pagos com objetivos: esse dinheiro saiu do caixa quando foi guardado.":""))}</p>
       <p class="big num">${brl(g)}</p>
-      <p class="sub">${ls.length} ${ls.length===1?"lançamento":"lançamentos"} · ${pct(r?g/r:0)} da renda</p>
+      <p class="sub">${ls.length} ${ls.length===1?"lançamento":"lançamentos"}${r>0?` · ${pct(g/r)} da renda`:""}</p>
     </article>
     <article class="card in">
       <p class="eyebrow">Disponível no mês${tip("Renda do mês de "+brl(r)+(f.ex.length?" (com "+brl(sum(f.ex))+" de entradas extras)":"")+" menos os gastos lançados no mês.")}</p>
       <p class="big num ${disp<0?"neg":""}">${brl(disp)}</p>
-      <p class="sub">${disp<0?"Acima da renda do mês":`${pct(r?disp/r:0)} da renda`}</p>
+      <p class="sub">${r<=0?"Sem renda no mês":disp<0?"Acima da renda do mês":`${pct(disp/r)} da renda`}</p>
     </article>
   </section>
 
 
   <section data-b="resumo-metas" class="panel">
     <h2>Regra ${Math.round(c.metas.ess*100)}/${Math.round(c.metas.des*100)}/${Math.round(c.metas.fut*100)}${tip("Quanto da renda de "+MESES[m].toLowerCase()+" foi para cada grupo, comparado à sua meta. Dinheiro guardado para objetivos conta em Futuro no mês em que foi guardado; o que depois é pago com ele não conta de novo.")}</h2>
-    <div class="rows">${metas.map(([t,meta,kind])=>{
-      const v=tipos[t],p=r?v/r:0,alvo=r2(meta*r),ok=r?(kind==="max"?v<=alvo:v>=alvo):(kind==="max"?p<=meta:p>=meta);
+    ${r<=0?/* sem renda não há o que comparar: dava "0% · dentro da meta" mesmo com gastos */`<div class="empty"><strong>Sem renda em ${MESES[m].toLowerCase()}</strong>A comparação aparece quando houver uma entrada no mês.</div>`:`<div class="rows">${metas.map(([t,meta,kind])=>{
+      const v=tipos[t],p=v/r,alvo=r2(meta*r),ok=kind==="max"?v<=alvo:v>=alvo;
       const sc=Math.max(p,meta,.01)*1.08,cls=kind==="max"?(ok?"good":"bad"):(ok?"good":"warn");
       const txt=kind==="max"?(ok?"dentro da meta":"acima da meta"):(ok?"meta atingida":"abaixo da meta");
       return `<div class="row"><span class="name">${t}</span><span class="val num">${brl(v)}</span>
         <div class="track"><b class="${cls}" style="width:${p/sc*100}%"></b><em style="left:${meta/sc*100}%"></em></div>
-        <div class="meta"><span class="num">${pct(p,1)} · meta ${pct(meta)}</span><span class="${ok?"down":"up"}">${txt}</span></div></div>`}).join("")}</div>
+        <div class="meta"><span class="num">${pct(p,1)} · meta ${pct(meta)}</span><span class="${ok?"down":"up"}">${txt}</span></div></div>`}).join("")}</div>`}
   </section>
 
   <section data-b="resumo-categorias" class="panel">
@@ -1524,15 +1524,23 @@ function viewPadroes(){
 }
 
 /* ============ RESERVA ============ */
+/* Ano que serve de base para o custo essencial: o pedido, se já tem um mês encerrado com dados. Em janeiro (ou num ano
+   futuro) ainda não tem: vale o último ano anterior com gastos essenciais; sem isso as metas da reserva zeravam na virada. */
+function anoDoCusto(y){
+  const mk=todayStr().slice(0,7);if(yearLanc(y).some(l=>l.data.slice(0,7)<mk))return y;
+  const min=Math.min(y,...S.lanc.map(l=>parseYMD(l.data).y));
+  for(let a=y-1;a>=min;a--)if(yearLanc(a).some(l=>tipoOf(l)==="Essencial"))return a;
+  return y;
+}
 function reservaInfo(y=S.ym.y){
-  const c=S.cfg,rs=c.reserva,ms=monthsWithData(y).length||1;
-  const ess=yearLanc(y).filter(l=>tipoOf(l)==="Essencial");
+  const c=S.cfg,rs=c.reserva,anoCusto=anoDoCusto(y),ms=monthsWithData(anoCusto).length||1;
+  const ess=yearLanc(anoCusto).filter(l=>tipoOf(l)==="Essencial");
   const calc=sum(ess)/ms,custo=rs.custo!=null&&rs.custo!==""?Number(rs.custo):calc;
   /* guardado e metas em centavos: aportes de 106,85+298,34+594,81 somam 999,9999999999999 e o colchão de R$ 1.000 aparecia como "faltam R$ 0,00 · ~1 mês" */
   const td=todayStr(),aportes=avulsos().concat(fixosEntre("0000-01",td.slice(0,7))).filter(l=>l.cat===c.reservaCat&&l.data&&l.data<=td),guard=r2((rs.guardado||0)+sum(aportes));
   const marcos=[["Primeiro colchão",null,rs.colchao],["Um mês de despesas essenciais",1,custo],["Três meses de despesas",3,custo*3],["Seis meses (reserva completa)",6,custo*6]]
     .map(([n,k,meta])=>{meta=r2(meta);const falta=r2(Math.max(0,meta-guard));return{n,k,meta,falta,p:meta>0?Math.min(1,guard/meta):1,meses:falta===0?0:rs.aporte>0?Math.ceil(falta/rs.aporte):null}});
-  return{calc,custo,guard,aportes:r2(sum(aportes)),marcos};
+  return{calc,custo,anoCusto,guard,aportes:r2(sum(aportes)),marcos};
 }
 /* ============ OBJETIVOS (provisões de curto prazo) ============ */
 /* Saldo de um objetivo: já guardado + guardado até hoje − pago com ele até hoje. Lançamentos futuros entram só no previsto. */
@@ -1623,7 +1631,7 @@ function viewReserva(){
     <article class="card in"><p class="eyebrow">Na reserva hoje${tip(brl(rs.guardado||0)+" que você já tinha + "+brl(R.aportes)+" lançados em "+(catOf(c.reservaCat)?.nome||"Reserva")+".")}</p><p class="big num">${brl(R.guard)}</p>
       <div class="meter" role="img" aria-label="${pct(nx.p,1)} de ${esc(nx.n)}"><div class="fill" style="width:${nx.p*100}%"></div></div>
       <p class="sub">${nx.p>=1?(R.custo>0?"Reserva completa: seis meses de despesas essenciais guardados.":"Primeiro colchão atingido. Informe o custo essencial para ver os próximos marcos."):`Faltam <b class="num">${brl(nx.falta)}</b> para ${esc(nx.n.charAt(0).toLowerCase()+nx.n.slice(1))}${nx.meses?" · ~"+prazo(nx.meses):""}`}</p>
-      <p class="note">Custo essencial: <span class="num">${brl(R.custo)}</span> por mês (${rs.custo!=null&&rs.custo!==""?"informado por você":"média dos lançamentos"})${tip("Base para as metas de 1, 3 e 6 meses. Para mudar, use Editar em Seus números da reserva.")}</p></article>
+      <p class="note">Custo essencial: <span class="num">${brl(R.custo)}</span> por mês (${rs.custo!=null&&rs.custo!==""?"informado por você":"média dos lançamentos"+(R.anoCusto!==S.ym.y?" de "+R.anoCusto:"")})${tip("Base para as metas de 1, 3 e 6 meses. Para mudar, use Editar em Seus números da reserva.")}</p></article>
   </section>
   ${objetivosHTML()}
   <section data-b="reserva-marcos" class="panel"><h2>Marcos${tip("Metas pequenas primeiro. Chegar no colchão cria o hábito.")}</h2>
