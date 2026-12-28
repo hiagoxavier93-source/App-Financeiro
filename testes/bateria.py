@@ -2119,6 +2119,55 @@ def painel_gastos_do_dia_antes_da_reserva(p):
 
 
 @teste
+def mes_na_linha_do_titulo_no_celular(p):
+    """Lançamentos e Fluxo: título, mês e engrenagem numa linha só no celular; no computador o mês continua por extenso."""
+    alt = "(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2})"
+    for w in (320, 375, 390, 1200):
+        c = Ctx(p, width=w)
+        for tela in ("lancamentos", "caixa", "resumo", "padroes"):
+            c.tab(tela)
+            rot = c.pg.inner_text(".topo .lbl").strip()
+            if tela != "padroes": assert rot == ("dez/26" if w in (375, 390) else "Dezembro de 2026"), (w, tela, rot)
+            h, n = c.ev(alt + "('.topo h1')"), c.ev(alt + "('.topo .monthnav')")
+            assert (abs(h - n) < 8) == (w != 320), (w, tela, h, n)
+            if w < 900: assert abs(h - c.ev(alt + "('.topo .gear')")) < 8, (w, tela)
+            c.pg.click("[data-act=next]")
+            assert c.pg.is_visible("[data-act=today]") and c.ev("document.documentElement.scrollWidth<=innerWidth"), (w, tela)
+            if w in (375, 390): assert abs(n - c.ev(alt + "('.topo .monthnav')")) < 1, "as setas mudaram de lugar"
+            c.pg.click("[data-act=today]")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def ajustes_volta_para_a_tela_anterior(p):
+    c = Ctx(p)
+    for rota in ("painel", "lancamentos", "fluxo", "resumo", "padroes", "reserva"):
+        c.tab(rota); antes = c.ev("hashAtual()")
+        c.pg.click("#view .gear"); assert c.ev("S.tab") == "ajustes"
+        c.pg.click("[data-act=voltar]"); assert c.ev("hashAtual()") == antes, rota
+    # o filtro que veio do Resumo continua ao voltar, mas não fica preso ao trocar de aba
+    c.tab("resumo"); c.pg.click("[data-act=vercat]"); cat = c.ev("S.catF"); assert cat
+    c.pg.click("#view .gear"); c.pg.click("[data-act=voltar]"); assert c.ev("[S.tab,S.catF]") == ["lancamentos", cat]
+    c.pg.click("#view .gear"); c.pg.click("#tabbar [data-tab=lancamentos]"); assert c.ev("S.catF") == ""
+    c.close()
+    c = Ctx(p, hash="#ajustes")   # aberto direto em Ajustes: volta ao Painel
+    c.pg.click("[data-act=voltar]"); assert c.ev("S.tab") == "painel"
+    assert not c.erros, c.erros
+    c.close()
+    c = Ctx(p, width=1200); c.tab("ajustes"); assert not c.pg.is_visible("[data-act=voltar]")
+    c.close()
+
+
+@teste
+def painel_numero_principal_em_negrito(p):
+    c = Ctx(p)
+    e = c.ev("['.hero .big','.card .big'].map(s=>{const g=getComputedStyle(document.querySelector(s));return[g.fontWeight,g.fontFamily]})")
+    assert e[0] == e[1] and e[0][0] == "700", e
+    c.close()
+
+
+@teste
 def painel_cartoes_neutros_e_mais_na_barra(p):
     # UX-20261219-1/2: Realizado e Disponível com o fundo dos outros cartões; no celular o + fica no meio da barra de abas
     for tema in ("claro", "escuro"):
@@ -2345,7 +2394,7 @@ def virada_do_dia_atualiza_a_tela(p):
     c.ev("S.ym={y:2026,m:9}"); c.tab("lancamentos")
     c.pg.clock.set_fixed_time("2027-01-03T09:00:00")
     c.ev(VOLTAR); c.pg.wait_for_timeout(100)
-    assert "Outubro de 2026" in c.txt(), c.txt()[:80]
+    assert "out/26" in c.txt(), c.txt()[:80]
     assert not c.erros, c.erros
     c.close()
     # app aberto na tela à meia-noite, sem sair dele; o que está sendo digitado no formulário fica

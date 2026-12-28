@@ -246,7 +246,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero{border-radius:18px;padding:18px;background:var(--accent);color:var(--accent-ink)}
 .hero .eyebrow{color:inherit;opacity:.85}.hero .info{color:inherit;border-color:currentColor}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
-.hero .big{font-size:34px;margin:2px 0}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
+.hero .big{font-family:var(--font-head);font-weight:700;letter-spacing:-.02em;font-size:34px;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
 .hero.tight{background:var(--bad-soft);color:var(--bad)}
 /* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
 .passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
@@ -297,6 +297,13 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
 .pessoa .btn{grid-row:1/3;grid-column:2;min-height:36px;padding:6px 12px}
 #toast .undo{margin-left:12px;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:6px 4px}
 @media (min-width:900px){.gear{display:none}.hl{flex:0 1 auto}}
+.hl.volta{justify-content:flex-start}
+/* celular: em Lançamentos e Fluxo o mês fica na linha do título; "Mês atual" desce para a linha de baixo quando aparece */
+.topo .curto{display:none}
+@media (min-width:370px) and (max-width:899px){
+  .topo{gap:8px}.topo h1{flex:1;font-size:22px}.topo .tools{display:contents}.topo .today-btn{order:1}
+  .topo .longo{display:none}.topo .curto{display:inline}.topo .monthnav .lbl{min-width:56px}}
+@media (max-width:369px){.topo h1{flex:1}.topo .tools{order:1;flex:1 1 100%}}
 </style>
 
 <div id="shell">
@@ -1186,15 +1193,18 @@ function monthNav(yearOnly){
   const t=new Date(),isNow=y===t.getFullYear()&&(yearOnly||m===t.getMonth());
   return `<div class="tools" style="align-items:center">
     <div class="monthnav"><button type="button" data-act="prev" aria-label="Anterior">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
-    <span class="lbl">${lbl}</span>
+    <span class="lbl">${yearOnly?lbl:`<span class="longo">${lbl}</span><span class="curto">${ymTxt(ymd(y,m,1).slice(0,7))}</span>`}</span>
     <button type="button" class="rot" data-act="next" aria-label="Próximo">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div>
     ${isNow?"":`<button type="button" class="today-btn" data-act="today">${yearOnly?"Este ano":"Mês atual"}</button>`}</div>`;
 }
 const gear=()=>`<button type="button" class="gear" data-act="tab" data-tab="ajustes" aria-label="Ajustes">${ICON(AJ_ICON)}</button>`;
+/* Ajustes não tem aba na barra do celular: o botão leva de volta à tela de onde a pessoa veio (S.volta, uma rota). */
+const voltar=()=>{const v=S.volta||"painel",n=(TABS.find(t=>t[0]===v)||["","Fluxo"])[1];return `<button type="button" class="gear" data-act="voltar" aria-label="Voltar para ${n}">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>`};
 /* Fluxo junta três visões: Caixa (saldo e períodos do mês), Resumo (do mês) e Padrões (do ano). */
 const SUBS=[["caixa","Caixa"],["resumo","Resumo"],["padroes","Padrões"]];
 const segHTML=()=>`<div class="seg" role="group" aria-label="Visão do fluxo">${SUBS.map(([k,n])=>`<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${S.sub===k}">${n}</button>`).join("")}</div>`;
-function head(title,yearOnly){return `<div class="pagehead"><div class="hl"><h1>${title}</h1>${gear()}</div>${monthNav(yearOnly)}</div>`+(S.tab==="fluxo"?segHTML():"")}
+function head(title,yearOnly){return (S.tab==="reserva"?`<div class="pagehead"><div class="hl"><h1>${title}</h1>${gear()}</div>${monthNav(yearOnly)}</div>`
+  :`<div class="pagehead topo"><h1>${title}</h1>${monthNav(yearOnly)}${gear()}</div>`)+(S.tab==="fluxo"?segHTML():"")}
 function chipFor(ok,yes,no){return `<span class="chip ${ok?"good":"bad"}">${ok?yes:no}</span>`}
 function chartW(){return Math.max(280,Math.min(820,($("#view").clientWidth||320)-34))}
 function niceStep(range,n){const raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
@@ -1657,7 +1667,7 @@ function viewAjustes(){
   const lista=S.ent.filter(e=>!e.prev).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   const repTxt=e=>{const p=parseYMD(e.data);return e.rep==="mes"?`Todo mês, desde ${fmtDM(e.data)}/${p.y}`:e.rep==="ano"?`Todo ano em ${pad(p.d)}/${pad(p.m+1)}`:`${fmtDM(e.data)}/${p.y}`};
   const tp=parseYMD(todayStr()),exMesAtual=sum(extrasDoMes(tp.y,tp.m));
-  return `<div class="pagehead"><h1>Ajustes</h1></div>
+  return `<div class="pagehead"><div class="hl volta">${voltar()}<h1>Ajustes</h1></div></div>
   ${S.mode==="nuvem"?painelCasa():""}
   ${S.mode==="local"&&window.FIREBASE_CONFIG?.apiKey?`<section class="panel"><h2>Dividir as contas</h2><p class="hint" style="margin-top:4px">Entre com uma conta para ver as mesmas contas em vários aparelhos e com quem divide as despesas com você.</p><div style="margin-top:12px"><button type="button" class="btn" data-act="nv-nuvem">Entrar ou criar conta</button></div></section>`:""}
   ${S.mode==="local"?`<div class="banner">Dados salvos só neste aparelho. Faça um backup de vez em quando (fim da página).${tip("Os dados ficam no navegador deste aparelho. Instalado na tela inicial, o app não perde os dados sozinho, mas limpar os dados do navegador ou trocar de celular apaga tudo. Use Backup para guardar uma cópia ou levar para outro aparelho.")}</div>`:""}
@@ -1757,7 +1767,7 @@ setInterval(conferirDia,60000);
 function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
 const hashAtual=()=>S.tab==="fluxo"&&S.sub!=="caixa"?S.sub:S.tab;
 function syncHash(){const h=hashAtual();try{history.replaceState(null,"","#"+h)}catch{location.hash=h}}
-function setTab(t){S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
+function setTab(t){if(t==="ajustes"&&S.tab!=="ajustes")S.volta=hashAtual();S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
 function routeHash(){const h=location.hash.slice(1);if(!h)return false;const sub0=S.sub,t=rotaDe(h==="fluxo"?"caixa":h);if(TABS.some(x=>x[0]===t)&&(t!==S.tab||S.sub!==sub0)){S.tab=t;return true}return false}
 window.addEventListener("hashchange",()=>{if(routeHash())doRender()});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0));
@@ -2150,7 +2160,8 @@ document.addEventListener("click",async e=>{
   const a=t.dataset.act;
   if(USO_ACOES.includes(a))usar(a);
   if(a==="usocopiar")return usoCopiar();
-  if(a==="tab"){if(S.catVeio){S.catF="";S.catVeio=false}return setTab(t.dataset.tab)} /* filtro que veio do Resumo não fica preso */
+  if(a==="voltar")return setTab(S.volta||"painel");
+  if(a==="tab"){if(S.catVeio&&t.dataset.tab!=="ajustes"){S.catF="";S.catVeio=false}return setTab(t.dataset.tab)} /* filtro que veio do Resumo não fica preso */
   if(a==="vercat"){usar("vercat");S.catF=t.dataset.cat;S.catVeio=true;S.q="";S.tipoF="";return setTab("lancamentos")}
   if(a==="sub"){S.sub=t.dataset.sub;syncHash();return doRender()}
   if(a==="bkcopy")return copyBackup();
