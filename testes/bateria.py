@@ -106,6 +106,45 @@ def periodos_com_entradas_no_mesmo_dia(p):
 
 
 @teste
+def fechar_enquanto_salva_nao_perde_parcelas(p):
+    """Esc ou toque fora da janela durante a gravação parava as parcelas no meio, sem aviso."""
+    c = Ctx(p, local=True)
+    c.ev("(()=>{const o=saveLanc;saveLanc=async l=>{await new Promise(r=>{window.__segue=r});return o(l)}})()")
+    c.ev("openForm()")
+    c.pg.fill("#f-valor", "50"); c.pg.fill("#f-desc", "TV"); c.pg.select_option("#f-cat", "lazer")
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-rep", "parc"); c.pg.fill("#f-n", "3")
+    c.pg.click("#lform button[type=submit]"); c.pg.wait_for_function("!!window.__segue")
+    c.pg.keyboard.press("Escape")
+    c.ev("__segue()"); c.pg.wait_for_timeout(60)
+    # outro formulário aberto nesse meio tempo não pode ser fechado pelo primeiro
+    c.ev("openForm()"); c.pg.fill("#f-valor", "77")
+    for _ in range(2):
+        c.ev("__segue()"); c.pg.wait_for_timeout(60)
+    assert c.ev("S.lanc.filter(l=>l.desc.startsWith('TV')).map(l=>l.desc).join()") == "TV (1/3),TV (2/3),TV (3/3)", c.ev("S.lanc")
+    assert "3 lançamentos criados" in c.txt("#toast")
+    assert c.pg.input_value("#f-valor") == "77"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def atalho_de_categoria_acompanha_a_lista(p):
+    c = Ctx(p)
+    c.ev("openForm()")
+    marcados = "[...document.querySelectorAll('[data-act=qcat][aria-pressed=true]')].map(b=>b.dataset.cat).join()"
+    atalhos = c.ev("[...document.querySelectorAll('[data-act=qcat]')].map(b=>b.dataset.cat)")
+    c.pg.click(f"[data-act=qcat][data-cat={atalhos[0]}]")
+    assert c.ev(marcados) == atalhos[0] == c.pg.input_value("#f-cat")
+    c.pg.select_option("#f-cat", atalhos[1])
+    assert c.ev(marcados) == atalhos[1], c.ev(marcados)
+    fora = c.ev("a=>S.cfg.cats.find(k=>!a.includes(k.id)).id", atalhos)
+    c.pg.select_option("#f-cat", fora)
+    assert c.ev(marcados) == "", c.ev(marcados)
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def arredondamento_centavos(p):
     """0,10 + 0,20 de gastos contra 0,30 de entrada não pode virar 'Faltam R$ 0,00'."""
     cfg = {"fixas": [{"id": "a", "nome": "E1", "valor": 0.3, "dia": 1}, {"id": "b", "nome": "E2", "valor": 100, "dia": 20}], "limite": 1}
@@ -140,6 +179,43 @@ def painel_reserva_independe_do_ano_navegado(p):
     assert c.txt() == m_antes, "Painel (reserva) muda conforme o ano navegado em Padrões/Reserva"
     assert antes > 0
     c.close()
+
+
+@teste
+def custo_essencial_nao_zera_na_virada_do_ano(p):
+    ls = [{"id": "a", "data": "2026-11-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix", "motivo": "Necessidade"},
+          {"id": "b", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 2000, "forma": "Pix", "motivo": "Necessidade"},
+          {"id": "c", "data": "2027-01-05", "desc": "Pão", "cat": "mercado", "valor": 50, "forma": "Pix", "motivo": "Necessidade"}]
+    # sem mês encerrado e sem ano anterior: continua a média do próprio ano
+    c = Ctx(p, seed(lanc=ls[1:]), time="2026-12-31T12:00:00")
+    assert c.ev("[reservaInfo(2026).custo,reservaInfo(2026).anoCusto].join()") == "2000,2026"
+    c.close()
+    for hoje, lanc in (("2027-01-01T12:00:00", ls[:2]), ("2027-01-31T12:00:00", ls)):
+        c = Ctx(p, seed(lanc=lanc), time=hoje)
+        assert c.ev("reservaInfo(2027).custo") == 1500, (hoje, c.ev("reservaInfo(2027)"))
+        c.tab("reserva"); t = c.txt()
+        assert "R$ 1.500,00 por mês (média dos lançamentos de 2026)" in t and "Informe o custo essencial" not in t, t[:500]
+        assert not c.erros, c.erros
+        c.close()
+    # em fevereiro, janeiro já encerrou: volta a valer o ano atual; o custo informado sempre manda
+    c = Ctx(p, seed(lanc=ls), time="2027-02-01T12:00:00")
+    assert c.ev("reservaInfo(2027).custo") == 50 and c.ev("reservaInfo(2026).custo") == 1500
+    c.close()
+    c = Ctx(p, seed(cfg=dict(CFG, reserva=dict(CFG["reserva"], custo=3000)), lanc=ls), time="2027-01-31T12:00:00")
+    assert c.ev("reservaInfo(2027).custo") == 3000
+    c.close()
+
+
+@teste
+def resumo_sem_renda_nao_diz_dentro_da_meta(p):
+    cfg = dict(CFG, fixas=[{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}])
+    for w in (390, 1200):
+        c = Ctx(p, seed(cfg=cfg), width=w)
+        c.tab("resumo"); t = c.txt()
+        assert "Sem renda em dezembro" in t and "Sem renda no mês" in t, t[:500]
+        assert "dentro da meta" not in t and "abaixo da meta" not in t and "da renda" not in t and "NaN" not in t, t[:500]
+        assert not c.erros, c.erros
+        c.close()
 
 
 @teste
@@ -236,12 +312,9 @@ def fluxo_unifica_analises(p):
         assert "Gastos por categoria" in c.txt() and c.pg.inner_text("#view h1") == "Fluxo"
         assert c.ev("location.hash") == "#resumo"
         c.pg.click("[data-act=sub][data-sub=padroes]")
-        assert "Por dia da semana" in c.txt() and c.ev("location.hash") == "#padroes"
+        assert "Por motivo do gasto" in c.txt() and c.ev("location.hash") == "#padroes"
         c.pg.click("[data-act=sub][data-sub=caixa]")
         assert "Saldo dia a dia" in c.txt() and c.ev("location.hash") == "#fluxo"
-        # "Abrir fluxo" no Painel sempre leva à visão Caixa
-        c.ev("S.sub='padroes'"); c.tab("painel"); c.pg.click("text=Abrir fluxo")
-        assert c.ev("[S.tab,S.sub]") == ["fluxo", "caixa"]
         assert not c.erros, c.erros
         c.close()
 
@@ -251,7 +324,7 @@ def virada_de_dia_com_app_aberto(p):
     c = Ctx(p, time="2026-12-31T23:59:00")
     c.pg.clock.set_system_time("2027-01-01T08:00:00")
     c.ev("S.ym={y:2027,m:0}"); c.tab("fluxo")
-    assert "Em caixa hoje" in c.txt(), "Fluxo de janeiro não reconhece que é o mês atual após a virada"
+    assert "EM CAIXA HOJE" in c.txt().upper(), "Fluxo de janeiro não reconhece que é o mês atual após a virada"
     assert c.ev("document.querySelector('[data-act=today]')") is None, "botão 'Mês atual' aparece no mês atual"
     c.close()
 
@@ -311,11 +384,11 @@ def trocar_de_campo_nao_perde_o_toque(p):
     c.tab("ajustes")
     assert not c.pg.is_visible("#fab"), "botão + não deve aparecer em Ajustes"
     c.pg.click("#lim"); c.pg.fill("#lim", "65")
-    c.pg.click("#apo")          # o "change" do limite dispara aqui, com o foco em trânsito
+    c.pg.click("#m1")           # o "change" do limite dispara aqui, com o foco em trânsito
     c.pg.wait_for_timeout(100)
-    assert c.ev("document.activeElement.id") == "apo", "o campo tocado perdeu o foco (tela redesenhada)"
-    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("15"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
-    assert c.ev("[S.cfg.limite,S.cfg.aportePct]") == [0.65, 0.15]
+    assert c.ev("document.activeElement.id") == "m1", "o campo tocado perdeu o foco (tela redesenhada)"
+    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("55"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
+    assert c.ev("[S.cfg.limite,S.cfg.metas.ess]") == [0.65, 0.55]
     c.close()
 
 
@@ -352,16 +425,6 @@ def reserva_um_numero_principal_e_numeros_recolhidos(p):
     c.tab("reserva")
     t = c.txt()
     assert "Reserva completa" not in t and "Informe o custo essencial" in t, t
-    c.close()
-
-
-@teste
-def dica_pague_se_primeiro_usa_nome(p):
-    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 5000, "dia": 5}]}
-    c = Ctx(p, seed(cfg=cfg, lanc=[]))
-    c.tab("reserva")
-    dicas = c.ev("[...document.querySelectorAll('.info')].map(b=>b.dataset.t).join('|')")
-    assert "Salário" in dicas and "Entrada 1" not in dicas, dicas
     c.close()
 
 
@@ -498,6 +561,190 @@ def lancamento_parcelado_fim_de_mes(p):
     assert c.ev("S.ym") == {"y": 2027, "m": 0}
     # parcelas só em 2027: o aviso não fala do "pode gastar" de hoje (dezembro/2026)
     assert c.txt("#toast").startswith("3 lançamentos criados.") and "gastar" not in c.txt("#toast"), c.txt("#toast")
+    c.close()
+
+
+def novo_gasto(c, valor, data, desc, cat, rep=None):
+    c.ev("openForm()"); c.pg.fill("#f-valor", valor); c.pg.fill("#f-data", data); c.pg.fill("#f-desc", desc)
+    c.pg.select_option("#f-cat", cat)
+    if rep: c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-rep", rep)
+
+
+def salvar(c):
+    c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(150)
+
+
+def meses(c, desc, de, n):
+    """[(data, valor)] de um gasto em n meses a partir de (ano, mês 0-11), como as telas veem."""
+    return c.ev("([t,y,m,n])=>[...Array(n)].flatMap((_,i)=>monthLanc(y+Math.floor((m+i)/12),(m+i)%12)).filter(l=>l.desc===t).map(l=>[l.data,l.valor])", [desc, de[0], de[1], n])
+
+
+def abrir_mes(c, desc, y, m):
+    c.ev("([t,y,m])=>openForm(monthLanc(y,m).find(l=>l.desc===t))", [desc, y, m])
+
+
+@teste
+def todo_mes_repete_sem_fim_e_sem_pedir_meses(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "2000", "2026-12-31", "Aluguel", "moradia", "parc")
+        assert c.pg.is_visible("#f-n") and "Quantas parcelas" in c.txt("#f-nwrap")
+        assert c.txt("#f-rephint") == "10 parcelas de R$ 2.000,00 · total R$ 20.000,00 · última em set/27", c.txt("#f-rephint")
+        c.pg.fill("#f-n", "3")
+        assert "3 parcelas" in c.txt("#f-rephint") and "Parcelado em 3x" in c.txt("#f-resumo")
+        c.pg.select_option("#f-rep", "mes")
+        assert not c.pg.is_visible("#f-n") and "sem data final" in c.txt("#f-rephint") and c.txt("#f-resumo").endswith("Todo mês")
+        salvar(c)
+        assert c.ev("S.lanc.length") == 1 and "repete todo mês" in c.txt("#toast"), c.txt("#toast")
+        # sem fim, respeitando meses curtos e voltando ao dia 31
+        assert meses(c, "Aluguel", (2026, 10), 5) == [["2026-12-31", 2000], ["2027-01-31", 2000], ["2027-02-28", 2000], ["2027-03-31", 2000]]
+        assert meses(c, "Aluguel", (2040, 5), 1) == [["2040-06-30", 2000]]
+        assert c.ev("flowInfo(2028,0).per.reduce((t,P)=>t+P.g,0)") == 2000
+        # continua depois de recarregar e aparece na lista de um mês futuro
+        if local:
+            c.pg.reload(); c.pg.wait_for_function("S.ready")
+        c.ev("S.ym={y:2027,m:4}"); c.tab("lancamentos")
+        assert "Aluguel" in c.txt() and "Todo mês" in c.txt("#list"), c.txt()
+        c.pg.click("#list [data-act=edit]")
+        assert c.pg.input_value("#f-data") == "2027-05-31" and "Este e os próximos" in c.txt("#lform")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_mudar_so_um_ou_os_proximos(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "2000", "2026-12-31", "Aluguel", "moradia", "mes"); salvar(c)
+        # só fevereiro
+        abrir_mes(c, "Aluguel", 2027, 1); c.pg.fill("#f-valor", "2100"); salvar(c)
+        assert [v for _, v in meses(c, "Aluguel", (2026, 11), 4)] == [2000, 2000, 2100, 2000]
+        # junho sozinho, depois reajuste de março em diante: junho continua mudado e não duplica; o passado fica
+        abrir_mes(c, "Aluguel", 2027, 5); c.pg.fill("#f-valor", "999"); salvar(c)
+        abrir_mes(c, "Aluguel", 2027, 2); c.pg.fill("#f-valor", "2200"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "de mar/27 em diante" in c.txt("#toast"), c.txt("#toast")
+        assert [v for _, v in meses(c, "Aluguel", (2026, 11), 8)] == [2000, 2000, 2100, 2200, 2200, 2200, 999, 2200]
+        # a partir de fevereiro (dia 28) sem mexer na data: volta a cair no dia 31
+        assert meses(c, "Aluguel", (2027, 6), 1)[0][0] == "2027-07-31"
+        # data antes do mês aberto não pode valer para os próximos
+        abrir_mes(c, "Aluguel", 2027, 7); c.pg.fill("#f-data", "2027-05-10"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "ago/27 em diante" in c.txt("#ferr"), c.txt("#ferr")
+        c.ev("closeForm()")
+        # mudar todos a partir do primeiro mês não cria outro registro
+        n = c.ev("S.lanc.length")
+        abrir_mes(c, "Aluguel", 2026, 11); c.pg.fill("#f-desc", "Casa"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert c.ev("S.lanc.length") == n and len(meses(c, "Casa", (2026, 11), 3)) == 2
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_excluir_e_desfazer(p):
+    for local in (False, True):
+        c = Ctx(p, seed(lanc=[]), local=local)
+        novo_gasto(c, "50", "2026-12-10", "Internet", "contas", "mes"); salvar(c)
+        ver = lambda: [int(d[5:7]) for d, _ in meses(c, "Internet", (2026, 11), 6)]
+        assert ver() == [12, 1, 2, 3, 4, 5]
+        abrir_mes(c, "Internet", 2027, 1); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [12, 1, 3, 4, 5], ver()
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(100); assert ver() == [12, 1, 2, 3, 4, 5]
+        # mês mudado sozinho e depois excluído não traz de volta o valor de sempre
+        abrir_mes(c, "Internet", 2027, 1); c.pg.fill("#f-valor", "70"); salvar(c)
+        abrir_mes(c, "Internet", 2027, 1); assert "Este e os próximos" not in c.txt("#lform")
+        c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100); assert ver() == [12, 1, 3, 4, 5], ver()
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(100)
+        assert [v for _, v in meses(c, "Internet", (2026, 11), 4)] == [50, 50, 70, 50]
+        # parar de janeiro em diante leva junto o fevereiro mudado; desfazer devolve tudo
+        abrir_mes(c, "Internet", 2027, 0); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [12] and "a partir de jan/27" in c.txt("#toast"), (ver(), c.txt("#toast"))
+        c.pg.click("#toast button"); c.pg.wait_for_timeout(150); assert ver() == [12, 1, 2, 3, 4, 5]
+        # desde o primeiro mês: some por completo
+        abrir_mes(c, "Internet", 2026, 11); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("#lform [data-act=del]"); c.pg.wait_for_timeout(100)
+        assert ver() == [] and c.ev("S.lanc.length") == 0
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def todo_mes_com_ultimo_mes_diz_ate_onde_vale(p):
+    """Mudar de fevereiro em diante deixa o gasto antigo até janeiro. Mexer nele por dezembro dizia "não se repete mais
+    a partir de dez/26" (ou "de dez/26 em diante"), mas o valor novo continuava de fevereiro em diante."""
+    fixo = {"id": "alu", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix",
+            "motivo": "Necessidade", "rep": "mes", "dia": 10, "ate": "", "pulos": []}
+    for acao in ("excluir", "mudar"):
+        c = Ctx(p, seed(lanc=[fixo]))
+        abrir_mes(c, "Aluguel", 2027, 1)
+        c.pg.fill("#f-valor", "1100"); c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+        assert "de fev/27 em diante" in c.txt("#toast"), c.txt("#toast")
+        abrir_mes(c, "Aluguel", 2026, 11)
+        c.pg.click("[data-act=escopo][data-v=prox]")
+        if acao == "excluir":
+            c.pg.click("[data-act=del]"); c.pg.wait_for_timeout(150)
+        else:
+            c.pg.fill("#f-valor", "900"); salvar(c)
+        t = c.txt("#toast")
+        assert "de dez/26 a jan/27" in t and "a partir de" not in t and "em diante" not in t, t
+        assert c.ev("monthLanc(2027,1).map(l=>l.valor)") == [1100]
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def paguei_hoje_que_falhou_nao_muda_o_proximo_salvar(p):
+    """"Paguei hoje" com o valor vazio dá erro; depois disso, "Este e os próximos" + Salvar mudava só um mês, sem avisar."""
+    c = Ctx(p, seed(lanc=[{"id": "alu", "data": "2026-12-10", "desc": "Aluguel", "cat": "moradia", "valor": 1000, "forma": "Pix",
+                          "motivo": "Necessidade", "rep": "mes", "dia": 10, "ate": "", "pulos": []}]))
+    abrir_mes(c, "Aluguel", 2026, 11)
+    c.pg.fill("#f-valor", ""); c.pg.click("[data-act=pagohoje]")
+    assert "Informe um valor" in c.txt("#ferr")
+    c.pg.fill("#f-valor", "1200"); c.pg.fill("#f-data", "2026-12-10")
+    c.pg.click("[data-act=escopo][data-v=prox]"); salvar(c)
+    assert c.ev("[monthLanc(2026,11),monthLanc(2027,0),monthLanc(2027,5)].map(a=>a.map(l=>l.valor))") == [[1200]] * 3
+    assert "em diante" in c.txt("#toast"), c.txt("#toast")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def todo_mes_paguei_hoje_backup_e_importar(p):
+    c = Ctx(p, seed(lanc=[]))
+    novo_gasto(c, "2000", "2026-12-10", "Aluguel", "moradia", "mes"); salvar(c)
+    # pagar adiantado muda só este mês, mesmo com "Este e os próximos" marcado
+    abrir_mes(c, "Aluguel", 2026, 11); c.pg.click("[data-act=escopo][data-v=prox]"); c.pg.click("[data-act=pagohoje]"); c.pg.wait_for_timeout(150)
+    esperado = [["2026-12-06", 2000], ["2027-01-10", 2000], ["2027-02-10", 2000]]
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado, meses(c, "Aluguel", (2026, 11), 3)
+    # pagar janeiro ainda em dezembro: janeiro não aparece de novo
+    abrir_mes(c, "Aluguel", 2027, 0); c.pg.click("[data-act=pagohoje]"); c.pg.wait_for_timeout(150)
+    esperado = [["2026-12-06", 2000], ["2026-12-06", 2000], ["2027-02-10", 2000]]
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado
+    # backup leva a repetição
+    assert c.ev("(async()=>{const b=parseBackup(backupJSON());await importBackup(b);return b.ignorados})()") == 0
+    assert meses(c, "Aluguel", (2026, 11), 3) == esperado
+    # planilha com um mês que o app já repete não duplica
+    r = c.ev("(()=>{const r=parseImport('10/03/2027;Aluguel;Moradia;2000,00\\n10/03/2027;Outro;Moradia;5,00');return[r.itens.length,r.dup]})()")
+    assert r == [1, 1], r
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def todo_mes_nao_derruba_as_medias(p):
+    """Em janeiro, um aluguel sem fim não pode criar 12 meses 'com dados' e dividir o mercado por 12."""
+    m = {"id": "m1", "data": "2027-01-05", "desc": "Mercado", "cat": "mercado", "valor": 600, "forma": "Pix", "motivo": "Necessidade"}
+    c = Ctx(p, seed(lanc=[m]), time="2027-01-20T12:00:00")
+    novo_gasto(c, "2000", "2027-01-10", "Aluguel", "moradia", "mes"); salvar(c)
+    assert c.ev("reservaInfo(2027).custo") == 2600 and c.ev("catAvg(2027)") == {"mercado": 600, "moradia": 2000}
+    # com uma compra parcelada (meses futuros com dados, regra antiga), a média do aluguel continua certa
+    novo_gasto(c, "100", "2027-01-15", "TV", "compras", "parc"); salvar(c)
+    assert c.ev("catAvg(2027).moradia") == 2000, c.ev("catAvg(2027)")
+    # reserva e objetivos: só o que já venceu conta como guardado
+    novo_gasto(c, "300", "2027-01-10", "Aporte", "reserva", "mes"); salvar(c)
+    assert c.ev("reservaInfo(2027).guard") == 300
+    c.ev("(()=>{S.cfg.objetivos=[{id:'o1',nome:'Quarto',meta:900,prazo:'2027-03',guardado:0}];persistCfg()})()")
+    novo_gasto(c, "300", "2027-01-10", "Quarto", "objetivos", "mes"); c.pg.select_option("#f-obj", "o1"); salvar(c)
+    I = c.ev("objInfo(objOf('o1'))"); assert I["saldo"] == 300 and I["previsto"] == 900, I
+    for t in ("painel", "lancamentos", "fluxo", "resumo", "padroes", "reserva", "ajustes"): c.tab(t)
+    assert not c.erros, c.erros
     c.close()
 
 
@@ -749,17 +996,14 @@ def primeiro_uso_mostra_tres_passos(p):
 def ajustes_categorias_recolhidas(p):
     c = Ctx(p)
     c.tab("ajustes")
-    assert c.ev("document.querySelectorAll('[data-cat],[data-ecat]').length") == 0
+    assert c.ev("document.querySelectorAll('[data-cat]').length") == 0
     t = c.txt()
-    assert "Essencial · 7" in t and "Moradia" in t and "Bonificação" in t, t
+    assert "Essencial · 7" in t and "Moradia" in t, t
     c.pg.click("[data-act=cat-edit]")
     assert c.ev("document.querySelectorAll('input[data-cat]').length") == c.ev("S.cfg.cats.length")
     c.pg.fill("input[data-cat=moradia]", "Casa"); c.pg.press("input[data-cat=moradia]", "Tab")
     c.pg.click("[data-act=cat-edit]")
     assert "Casa" in c.txt() and c.ev("catOf('moradia').nome") == "Casa"
-    c.pg.click("[data-act=ecat-edit]")
-    assert c.ev("document.querySelectorAll('input[data-ecat]').length") == len(c.ev("S.cfg.catsEntrada"))
-    c.pg.click("[data-act=ecat-edit]")
     # adicionar abre a edição
     c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
     assert c.ev("document.activeElement.dataset.cat") and c.ev("S.catEdit")
@@ -836,8 +1080,7 @@ def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
     t = c.txt()
     # Padrões: nada de "R$ 0,00 0% · 0 lançamentos"; os sem gasto viram uma linha
     assert "· 0 lançamentos" not in t and "R$ 0,00" not in t.replace(NB, " "), t
-    assert "+ 2 sem gasto: Qua, Sex" in t, t
-    assert "+ 4 sem gasto: Débito, Crédito, Dinheiro, Boleto" in t, t
+    assert re.search(r"\+ \d+ sem gasto: ", t), t
     linhas = c.ev("[...document.querySelectorAll('.tablewrap tbody tr')].map(r=>r.cells[0].textContent)")
     assert "Moradia" in linhas and "Viagens" not in linhas, linhas
     assert re.search(r"\+ \d+ categorias sem gasto em 2026", t), t
@@ -854,6 +1097,62 @@ def fluxo_sem_linhas_zeradas_e_sem_limite_repetido(p):
     c.ev("()=>{S.lanc=S.lanc.filter(l=>l.valor<500);render()}"); c.pg.wait_for_timeout(100)
     selos = c.ev("[...document.querySelectorAll('#limsel .chip')].map(x=>x.textContent)")
     assert selos == ["Dentro do limite"], selos
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_padroes_mes_a_mes_so_com_meses_com_gasto(p):
+    cab = "[...document.querySelectorAll('.tablewrap thead th')].map(x=>x.textContent)"
+    c = Ctx(p); c.tab("padroes")
+    assert c.ev(cab) == ["Categoria", "Dez"], c.ev(cab)   # um mês só: Total e Média repetiriam a coluna
+    assert c.ev("(()=>{const w=document.querySelector('.tablewrap');return w.scrollWidth<=w.clientWidth})()"), "a tabela de um mês deveria caber em 390 px"
+    c.close()
+    extra = [{"id": "o1", "data": "2026-10-10", "desc": "Mercado", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"}]
+    c = Ctx(p, seed(lanc=LANC + extra)); c.tab("padroes")
+    assert c.ev(cab) == ["Categoria", "Out", "Dez", "Total", "Média"], c.ev(cab)
+    linha = c.ev("[...document.querySelectorAll('.tablewrap tbody tr')].find(r=>r.cells[0].textContent==='Mercado').innerText")
+    assert re.sub(r"\s+", " ", linha.replace(NB, " ")).strip() == "Mercado R$ 400,00 R$ 1.000,00 R$ 1.400,00 R$ 700,00", linha
+    pe = c.ev("[...document.querySelectorAll('.tablewrap tfoot td')].map(x=>x.textContent)")
+    assert pe[1].replace(NB, " ") == "R$ 400,00" and len(pe) == 5, pe
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_caixa_em_caixa_hoje_no_topo(p):
+    c = Ctx(p); c.tab("caixa")
+    blocos = "[...document.querySelectorAll('#view [data-b]')].map(x=>x.dataset.b)"
+    assert c.ev(blocos) == ["caixa-saldo", "caixa-periodos", "caixa-limite"], c.ev(blocos)
+    assert c.txt().upper().count("EM CAIXA HOJE") == 1, c.txt()
+    assert c.txt(".emcaixa .big") == "R$ 3.425,00", c.txt(".emcaixa .big")   # igual ao "Disponível hoje" do Painel
+    c.pg.click("#view [data-act=next]")
+    assert not c.ev("!!document.querySelector('.emcaixa')"), "em outro mês não existe 'hoje'"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def fluxo_resumo_categoria_abre_lancamentos_filtrados(p):
+    nov = [{"id": "n1", "data": "2026-11-10", "desc": "Feira de novembro", "cat": "mercado", "valor": 400, "forma": "Pix", "motivo": "Necessidade"},
+           {"id": "n2", "data": "2026-11-11", "desc": "Passeio", "cat": "viagens", "valor": 90, "forma": "Pix", "motivo": "Social"}]
+    c = Ctx(p, seed(cfg=cfg_entradas(), lanc=LANC + nov)); c.tab("lancamentos")
+    c.pg.fill("#q", "nada disso"); c.pg.click("[data-act=tipof][data-v=ent]")
+    c.tab("resumo")
+    assert not c.ev("!!document.querySelector('[data-act=vercat][data-cat=viagens]')"), "sem gasto no mês não abre lista vazia"
+    b = "[data-act=vercat][data-cat=mercado]"
+    assert c.ev("s=>document.querySelector(s).getBoundingClientRect().height", b) >= 44
+    c.pg.click(b); c.pg.wait_for_timeout(50)
+    assert c.ev("[S.tab,S.catF,S.q,S.tipoF,$('#catf').value,scrollY]") == ["lancamentos", "mercado", "", "", "mercado", 0]
+    t = c.txt("#list")
+    assert "Feira de novembro" not in t and "A receber" not in t, t
+    assert "R$ 1.000,00" in c.txt("#lsum"), c.txt("#lsum")   # o mesmo valor mostrado no Resumo
+    # sair pela barra tira o filtro que veio do Resumo; Fluxo volta ao Resumo
+    c.pg.click("#tabbar [data-tab=fluxo]"); assert c.ev("S.sub") == "resumo"
+    c.pg.click("#tabbar [data-tab=lancamentos]"); assert c.ev("S.catF") == ""
+    # filtro escolhido na própria lista continua valendo, como antes
+    c.pg.select_option("#catf", "saude"); c.pg.click("#tabbar [data-tab=painel]"); c.pg.click("#tabbar [data-tab=lancamentos]")
+    assert c.ev("S.catF") == "saude"
     assert not c.erros, c.erros
     c.close()
 
@@ -876,6 +1175,43 @@ def primeiro_aporte_fora_do_formato_nao_quebra_a_reserva(p):
     assert c.ev("S.cfg.reserva.inicio") == antes, c.ev("S.cfg.reserva.inicio")
     assert "AAAA-MM" in c.txt("#toast") or "mês" in c.txt("#toast"), c.txt("#toast")
     c.tab("painel"); c.tab("reserva")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def resumo_em_centavos_na_borda(p):
+    """Gastar exatamente a renda (ou a meta) não é passar dela: a soma com sobras de 0,0000000000001 acusava."""
+    cfg = {"fixas": [{"id": "a", "nome": "Salário", "valor": 1000, "dia": 5}]}
+    L = lambda i, cat, v: {"id": i, "data": "2026-12-05", "desc": i, "cat": cat, "valor": v, "forma": "Pix", "motivo": "Necessidade"}
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "mercado", 450.30), L("b", "lazer", 300.10), L("c", "reserva", 249.60)]))
+    c.tab("resumo")
+    assert "Acima da renda" not in c.txt() and not c.pg.query_selector(".card.in .big.neg"), c.txt()[:300]
+    c.close()
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "lazer", 122.66), L("b", "lazer", 166.05), L("c", "lazer", 11.29)]))
+    c.tab("resumo"); t = c.txt("[data-b=resumo-metas]")
+    assert "R$ 300,00 30% · meta 30% dentro da meta" in t, t
+    c.close()
+    # um centavo a mais continua sendo "acima"
+    c = Ctx(p, seed(cfg=cfg, lanc=[L("a", "lazer", 300.01), L("b", "mercado", 700)]))
+    c.tab("resumo"); t = c.txt("[data-b=resumo-metas]")
+    assert t.count("acima da meta") == 2 and "Acima da renda" in c.txt(), t
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def filtro_de_categoria_sai_de_entradas(p):
+    """Com "Entradas" marcado, escolher uma categoria (que é de gasto) deixava a lista sempre vazia."""
+    c = Ctx(p)
+    c.tab("lancamentos"); c.pg.click("[data-act=tipof][data-v=ent]"); c.pg.select_option("#catf", "mercado")
+    assert "Nada encontrado" not in c.txt("#list") and c.pg.query_selector("#list [data-act=edit]"), c.txt("#list")
+    assert c.pg.get_attribute("[data-act=tipof][data-v='']", "aria-pressed") == "true"
+    assert c.pg.get_attribute("[data-act=tipof][data-v=ent]", "aria-pressed") == "false"
+    # voltar a "Entradas" limpa a categoria, como antes; com "Saídas" o filtro não muda o tipo
+    c.pg.click("[data-act=tipof][data-v=ent]"); assert c.ev("[S.tipoF,S.catF]") == ["ent", ""]
+    c.pg.click("[data-act=tipof][data-v=sai]"); c.pg.select_option("#catf", "mercado")
+    assert c.ev("[S.tipoF,S.catF]") == ["sai", "mercado"]
     assert not c.erros, c.erros
     c.close()
 
@@ -1202,9 +1538,24 @@ def nuvem_casal_em_tempo_real(b, url):
     assert l["valor"] == 123.45 and l["por"] == a.ev("NV.user.uid")
     bb.ev("setTab('lancamentos')")
     assert "por Hiago" in bb.txt(), bb.txt()
+    # gasto de todo mês: Hiago cria, Ana muda só um mês, Hiago vê os dois valores
+    novo_gasto(a, "2000", "2027-01-10", "Aluguel", "moradia", "mes"); a.pg.click("#lform button[type=submit]:not([data-again])")
+    bb.esperar("monthLanc(2028,4).some(l=>l.desc==='Aluguel')", 5000)
+    abrir_mes(bb, "Aluguel", 2027, 2); bb.pg.fill("#f-valor", "2100"); bb.pg.click("#lform button[type=submit]")
+    a.esperar("monthLanc(2027,2).filter(l=>l.desc==='Aluguel').map(l=>l.valor).join()==='2100'", 5000)
+    assert meses(a, "Aluguel", (2027, 1), 3) == [["2027-02-10", 2000], ["2027-03-10", 2100], ["2027-04-10", 2000]]
+    abrir_mes(a, "Aluguel", 2027, 1); a.pg.click("[data-act=escopo][data-v=prox]"); a.pg.click("#lform [data-act=del]")
+    bb.esperar("monthLanc(2027,1).concat(monthLanc(2027,2),monthLanc(2030,1)).length===0&&monthLanc(2027,0).length===1", 5000)
+    bb.ev("(()=>{const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()}})()")   # salvar levou Ana para março/2027
     # Ana muda uma configuração; Hiago recebe
-    bb.ev("setTab('ajustes')"); bb.pg.fill("#apo", "15"); bb.pg.dispatch_event("#apo", "change")
-    a.esperar("S.cfg.aportePct===0.15", 5000)
+    bb.ev("setTab('ajustes')"); bb.pg.fill("#m1", "55"); bb.pg.dispatch_event("#m1", "change")
+    a.esperar("S.cfg.metas.ess===0.55", 5000)
+    # a contagem de uso soma os dois celulares e não aparece como alteração por enviar
+    for x in (a, bb): x.ev("usoEnviar()")
+    a.esperar("FB.F.getDocs(FB.F.collection(FB.db,`casas/${NV.casaId}/config`)).then(q=>q.docs.filter(d=>d.id.startsWith('uso-')).length===2)", 10000)
+    a.ev("usoLer();navigator.clipboard.writeText=async t=>{window.__uso=t}"); a.ev("usoCopiar()")
+    t = json.loads(a.ev("window.__uso"))
+    assert len(t["aparelhos"]) == 2 and t["n"]["tela-ajustes"] == a.ev("USO.n['tela-ajustes']||0") + bb.ev("USO.n['tela-ajustes']||0"), t
     # Ana muda o próprio nome
     bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.dispatch_event("#nv-meunome", "change")
     a.esperar("NV.casa.pessoas[Object.keys(NV.casa.pessoas).find(k=>k!==NV.user.uid)].nome==='Ana Paula'", 5000)
@@ -1757,6 +2108,66 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
 
 
 @teste
+def painel_gastos_do_dia_antes_da_reserva(p):
+    for w in (390, 1200):
+        c = Ctx(p, width=w)
+        ordem = c.ev("[...document.querySelectorAll('#view [data-b]')].map(e=>e.dataset.b)")
+        assert ordem == ["painel-realizado", "painel-dia", "painel-reserva"], ordem
+        c.pg.click("[data-act=dianext]"); c.pg.click("[data-act=tab][data-tab=reserva]:visible >> nth=0")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def mes_na_linha_do_titulo_no_celular(p):
+    """Lançamentos e Fluxo: título, mês e engrenagem numa linha só no celular; no computador o mês continua por extenso."""
+    alt = "(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2})"
+    for w in (320, 375, 390, 1200):
+        c = Ctx(p, width=w)
+        for tela in ("lancamentos", "caixa", "resumo", "padroes"):
+            c.tab(tela)
+            rot = c.pg.inner_text(".topo .lbl").strip()
+            if tela != "padroes": assert rot == ("dez/26" if w in (375, 390) else "Dezembro de 2026"), (w, tela, rot)
+            h, n = c.ev(alt + "('.topo h1')"), c.ev(alt + "('.topo .monthnav')")
+            assert (abs(h - n) < 8) == (w != 320), (w, tela, h, n)
+            if w < 900: assert abs(h - c.ev(alt + "('.topo .gear')")) < 8, (w, tela)
+            c.pg.click("[data-act=next]")
+            assert c.pg.is_visible("[data-act=today]") and c.ev("document.documentElement.scrollWidth<=innerWidth"), (w, tela)
+            if w in (375, 390): assert abs(n - c.ev(alt + "('.topo .monthnav')")) < 1, "as setas mudaram de lugar"
+            c.pg.click("[data-act=today]")
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def ajustes_volta_para_a_tela_anterior(p):
+    c = Ctx(p)
+    for rota in ("painel", "lancamentos", "fluxo", "resumo", "padroes", "reserva"):
+        c.tab(rota); antes = c.ev("hashAtual()")
+        c.pg.click("#view .gear"); assert c.ev("S.tab") == "ajustes"
+        c.pg.click("[data-act=voltar]"); assert c.ev("hashAtual()") == antes, rota
+    # o filtro que veio do Resumo continua ao voltar, mas não fica preso ao trocar de aba
+    c.tab("resumo"); c.pg.click("[data-act=vercat]"); cat = c.ev("S.catF"); assert cat
+    c.pg.click("#view .gear"); c.pg.click("[data-act=voltar]"); assert c.ev("[S.tab,S.catF]") == ["lancamentos", cat]
+    c.pg.click("#view .gear"); c.pg.click("#tabbar [data-tab=lancamentos]"); assert c.ev("S.catF") == ""
+    c.close()
+    c = Ctx(p, hash="#ajustes")   # aberto direto em Ajustes: volta ao Painel
+    c.pg.click("[data-act=voltar]"); assert c.ev("S.tab") == "painel"
+    assert not c.erros, c.erros
+    c.close()
+    c = Ctx(p, width=1200); c.tab("ajustes"); assert not c.pg.is_visible("[data-act=voltar]")
+    c.close()
+
+
+@teste
+def painel_numero_principal_em_negrito(p):
+    c = Ctx(p)
+    e = c.ev("['.hero .big','.card .big'].map(s=>{const g=getComputedStyle(document.querySelector(s));return[g.fontWeight,g.fontFamily]})")
+    assert e[0] == e[1] and e[0][0] == "700", e
+    c.close()
+
+
+@teste
 def painel_cartoes_neutros_e_mais_na_barra(p):
     # UX-20261219-1/2: Realizado e Disponível com o fundo dos outros cartões; no celular o + fica no meio da barra de abas
     for tema in ("claro", "escuro"):
@@ -1965,6 +2376,126 @@ def entradas_lancadas_no_modo_local(p):
     c.pg.reload(); c.pg.wait_for_function("S.ready")
     assert c.ev("S.ent.filter(e=>e.prev==='sal').length") == 1 and c.ev("aReceber(2026,11).map(p=>p.id).join()") == "adi"
     assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def virada_do_dia_atualiza_a_tela(p):
+    """App aberto na memória do celular: ao voltar no outro dia, Painel e mês não podem continuar nos de ontem."""
+    VOLTAR = "document.dispatchEvent(new Event('visibilitychange'))"
+    c = Ctx(p, time="2026-12-30T22:00:00")
+    assert "30 de dezembro" in c.txt()
+    c.ev("S.dia='2026-12-31'")
+    c.pg.clock.set_fixed_time("2027-01-02T09:00:00")
+    c.ev(VOLTAR); c.pg.wait_for_timeout(100)
+    assert "2 de janeiro" in c.txt() and "30 de dezembro" not in c.txt(), c.txt()[:200]
+    assert c.ev("S.dia") is None and c.ev("[S.ym.y,S.ym.m]") == [2027, 0]
+    # quem estava olhando outro mês continua nele
+    c.ev("S.ym={y:2026,m:9}"); c.tab("lancamentos")
+    c.pg.clock.set_fixed_time("2027-01-03T09:00:00")
+    c.ev(VOLTAR); c.pg.wait_for_timeout(100)
+    assert "out/26" in c.txt(), c.txt()[:80]
+    assert not c.erros, c.erros
+    c.close()
+    # app aberto na tela à meia-noite, sem sair dele; o que está sendo digitado no formulário fica
+    c = Ctx(p, time="2026-12-30T23:58:30")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "12,34")
+    c.pg.clock.run_for(180000); c.pg.wait_for_timeout(100)
+    assert "31 de dezembro" in c.txt(), c.txt()[:80]
+    assert c.pg.input_value("#f-valor") == "12,34"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def foco_continua_no_botao_depois_de_redesenhar(p):
+    """Teclado e leitor de tela: tocar num botão redesenha a tela e o foco não pode voltar ao começo da página."""
+    c = Ctx(p, width=1200)
+    for t, s in (("lancamentos", "#view [data-act=prev]"), ("lancamentos", "#view [data-act=tipof][data-v=sai]"),
+                 ("caixa", "#view [data-act=sub][data-sub=resumo]"), ("reserva", "#view [data-act=res-edit]"),
+                 ("ajustes", "#view [data-act=cat-edit]"), ("painel", "#rail [data-tab=fluxo]")):
+        c.tab(t); c.pg.focus(s); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(50)
+        assert c.ev("s=>document.activeElement===document.querySelector(s)", s), f"{t}: foco saiu de {s}"
+    # salvar um lançamento devolve o foco ao item que abriu o formulário
+    c.ev("S.tipoF='';S.ym={y:2026,m:11}"); c.tab("lancamentos")
+    i = c.ev("document.querySelector('#view [data-act=edit]').dataset.id")
+    c.pg.focus(f"#view [data-act=edit][data-id='{i}']"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(100)
+    c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(200)
+    assert c.ev("$('#overlay').hidden") and c.ev("document.activeElement.dataset.id") == i
+    # com o mouse, o contorno de foco não aparece
+    c.tab("lancamentos"); c.pg.click("#view [data-act=prev]")
+    assert not c.ev("document.activeElement.matches(':focus-visible')"), "contorno de foco apareceu no clique"
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def telas_enxutas_sem_blocos_repetidos(p):
+    # cortes aprovados em 25/12 (mapa de uso); os dados das configurações antigas continuam guardados
+    c = Ctx(p, seed(cfg=cfg_entradas("2027-01")), time="2026-12-19T12:00:00")
+    t = c.txt()
+    assert "Gastos do dia" in t and "Período 1" not in t and "Pode gastar por dia" in t.replace("PODE GASTAR POR DIA", "Pode gastar por dia"), t
+    # Gastos do dia voltou a pedido do Hiago: 7 dias, saldo no fim do dia e entradas do dia
+    assert c.ev("document.querySelectorAll('.dchip').length") == 7
+    c.pg.click(".dchip:nth-child(3)")
+    t = c.txt()
+    assert "21 de dezembro" not in t and "Previsto · R$ 126,00" in t, t
+    assert "Disponível · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
+    # as setas andam 7 dias e mantêm o dia da semana; o dia escolhido fica sempre à vista
+    DIAS = "[...document.querySelectorAll('.dchip b')].map(b=>b.textContent).join()"
+    SEL = "document.querySelector('.dchip[aria-pressed=true]').dataset.d"
+    assert c.ev(DIAS) == "19,20,21,22,23,24,25" and not c.ev("!!document.querySelector('.daynav .today-btn')")
+    SETA = "document.querySelector('[data-act=dianext]').getBoundingClientRect().y+scrollY"; y0 = c.ev(SETA)
+    c.pg.click("[data-act=dianext]")
+    assert c.ev(SETA) == y0, "a seta mudou de lugar"
+    assert c.ev(DIAS) == "26,27,28,29,30,31,1" and c.ev(SEL) == "2026-12-28", c.ev(SEL)
+    c.pg.click("[data-act=dianext]")
+    assert "Jan" in c.txt(".diasnav") and c.ev(SEL) == "2027-01-04", c.txt(".diasnav")
+    c.pg.click(".daynav .today-btn"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
+    c.pg.click("[data-act=diaprev]")
+    assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
+    c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
+    c.tab("padroes"); t = c.txt()
+    assert "Por dia da semana" not in t and "Por forma de pagamento" not in t and "O que seus números dizem" not in t, t
+    assert "Por motivo do gasto" in t and "Mês a mês" in t, t
+    c.tab("reserva"); c.pg.click("[data-act=res-edit]"); assert "Por onde começar" not in c.txt() and "Gasto pequeno" not in c.txt() and c.pg.is_visible("#r-col")
+    c.tab("ajustes"); t = c.txt()
+    assert "Aporte sugerido" not in t and "Categorias de entrada" not in t, t
+    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    assert c.ev("__store.config.main.aportePct") == 0.1 and c.ev("__store.config.main.catsEntrada.length") >= 8
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def contagem_de_uso_so_nomes_e_quantidades(p):
+    c = Ctx(p, time="2026-12-19T12:00:00")
+    c.tab("reserva"); c.tab("reserva"); c.tab("resumo"); c.tab("painel")
+    c.pg.click("#fab"); c.pg.fill("#f-valor", "49,90"); c.pg.fill("#f-desc", "Segredo da casa"); c.pg.select_option("#f-cat", "mercado")
+    c.pg.click("[data-act=fmais]"); c.pg.select_option("#f-forma", "Crédito")
+    c.pg.click("#lform button[type=submit]"); c.pg.wait_for_timeout(200)
+    c.tab("reserva"); c.pg.clock.run_for(4000)
+    n = c.ev("USO.n")
+    assert n["tela-reserva"] == 2 and n["tela-resumo"] == 1 and n["tela-painel"] == 2, n
+    assert n["novo"] == 1 and n["fmais"] == 1 and n["salvou"] == 1 and n["salvou-sem-ser-pix"] == 1 and "salvou-repetido" not in n, n
+    assert n["bloco-reserva-objetivos"] == 1 and "bloco-reserva-numeros" not in n, n   # o fim da tela não apareceu
+    c.pg.clock.run_for(6000)
+    doc = c.ev("Object.entries(__store.config).filter(([k])=>k.startsWith('uso-'))")
+    assert len(doc) == 1 and doc[0][1]["n"] == c.ev("USO.n"), doc
+    assert set(doc[0][1]) == {"id", "desde", "n"} and "Segredo" not in json.dumps(doc) and "49" not in json.dumps(doc[0][1]["n"]), doc
+    # acaba sozinha depois de 14 dias (19/12 a 01/01)
+    c.pg.clock.set_system_time("2027-01-01T12:00:00"); assert c.ev("usoAtivo()")
+    c.pg.clock.set_system_time("2027-01-02T00:01:00")
+    antes = c.ev("JSON.stringify(USO.n)"); c.tab("ajustes")
+    assert c.ev("JSON.stringify(USO.n)") == antes and "Terminou em 01/01" in c.txt(), c.txt()[-400:]
+    assert not c.erros, c.erros
+    c.close()
+    # modo local: continua depois de recarregar, e uma cópia estragada não quebra o app
+    c = Ctx(p, local=True, time="2026-12-19T12:00:00")
+    c.tab("reserva"); c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
+    assert c.ev("USO.n['tela-reserva']") >= 1, c.ev("USO.n")
+    c.ev("localStorage.setItem('caixa-reserva-uso','{\"id\":1}')"); c.pg.reload(); c.pg.wait_for_function("S.ready")
+    c.tab("ajustes"); assert "Contagem de uso" in c.txt() and not c.erros, c.erros
     c.close()
 
 

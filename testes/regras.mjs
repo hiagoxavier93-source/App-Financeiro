@@ -2,7 +2,7 @@
 // Rodar:  npm run test:regras   (precisa de Java e de `npm install`)
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove, deleteField } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-caixa",
@@ -68,6 +68,30 @@ await t("quem saiu não lê mais lançamentos", () => assertFails(getDoc(doc(ana
 await reset({ ...novaCasa, membros: ["hiago", "ana"], emails: ["ana@x.com"] });
 await t("dono remove membro (e o convite)", () => assertSucceeds(updateDoc(casa(hiago), { membros: arrayRemove("ana"), emails: arrayRemove("ana@x.com") })));
 await t("removido não lê mais nada", async () => { await assertFails(getDoc(casa(ana))); await assertFails(getDoc(doc(ana, "casas/c1/lancamentos/l1"))); });
+
+// Quem foi removido não volta: o app cancela o convite pelo e-mail guardado em pessoas, então a pessoa não pode trocá-lo nem apagá-lo.
+const comAna = { ...novaCasa, membros: ["hiago", "ana"], emails: ["ana@x.com"], pessoas: { ...novaCasa.pessoas, ana: { nome: "Ana", email: "ana@x.com" } } };
+await reset(comAna);
+await t("membro não troca o e-mail registrado", () => assertFails(updateDoc(casa(ana), { "pessoas.ana.email": "outro@x.com" })));
+await t("membro não apaga o e-mail registrado", () => assertFails(updateDoc(casa(ana), { "pessoas.ana": { nome: "Ana" } })));
+await t("membro não apaga o próprio registro", () => assertFails(updateDoc(casa(ana), { "pessoas.ana": deleteField() })));
+const anaOutraConta = user("ana", "ana2@x.com");
+await t("membro que trocou o e-mail da conta não troca o registrado", () => assertFails(updateDoc(casa(anaOutraConta), { "pessoas.ana.email": "ana2@x.com" })));
+await t("membro que trocou o e-mail da conta ainda muda o nome", () => assertSucceeds(updateDoc(casa(anaOutraConta), { "pessoas.ana.nome": "Aninha" })));
+await t("removido pelo app não volta sozinho", async () => {
+  const c = (await getDoc(casa(hiago))).data();
+  await assertSucceeds(updateDoc(casa(hiago), { membros: arrayRemove("ana"), emails: arrayRemove(c.pessoas.ana.email) }));
+  await assertFails(updateDoc(casa(ana), { membros: arrayUnion("ana"), "pessoas.ana": { nome: "Ana", email: "ana@x.com" } }));
+});
+await t("removido e convidado de novo volta", async () => {
+  await assertSucceeds(updateDoc(casa(hiago), { emails: arrayUnion("ana@x.com") }));
+  await assertSucceeds(updateDoc(casa(ana), { membros: arrayUnion("ana"), "pessoas.ana": { nome: "Ana", email: "ana@x.com" } }));
+});
+await reset({ ...novaCasa, emails: ["ana@x.com"] });
+await t("convidado não entra com o e-mail de outro", () => assertFails(updateDoc(casa(ana), { membros: arrayUnion("ana"), "pessoas.ana": { nome: "Ana", email: "outro@x.com" } })));
+await t("convidado não entra sem registrar o e-mail", () => assertFails(updateDoc(casa(ana), { membros: arrayUnion("ana") })));
+await reset({ ...comAna, pessoas: novaCasa.pessoas });
+await t("membro antigo sem registro põe o próprio e-mail", () => assertSucceeds(updateDoc(casa(ana), { "pessoas.ana": { nome: "Ana", email: "ana@x.com" } })));
 
 await t("usuário lê e grava o próprio perfil", () => assertSucceeds(setDoc(doc(ana, "usuarios/ana"), { casa: "c1" })));
 await t("usuário não lê o perfil de outro", () => assertFails(getDoc(doc(intruso, "usuarios/ana"))));
