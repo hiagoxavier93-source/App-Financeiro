@@ -163,7 +163,7 @@ Ao abrir um mês de um gasto que se repete, "Mudar ou excluir" vale para Salvar 
 Caixa negativo previsto (primeiro dia ≥ hoje com saldo < 0); limite do período 1 estourado; limite ≥ 80% usado (o 80% é fixo no código).
 
 ### 5.5 Regra 60/30/10 (Resumo)
-Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso.
+Soma dos lançamentos do mês por `tipo` da categoria, dividida pela **renda do mês** (com extras): Essencial e Desejo comparam com teto, Futuro com piso. Sem renda no mês, a comparação não aparece ("Sem renda em <mês>").
 
 ### 5.6 Padrões (Fluxo > Padrões, por ano)
 Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e dívidas). Mostra barras por motivo (e por pessoa, na casa) e uma tabela mês a mês com mapa de calor. Linhas sem gasto ficam de fora (`barRows` mostra "+ N sem gasto: …"; a tabela mostra só categorias e meses com gasto no ano, e "+ N categorias sem gasto"; Total e Média só com 2 ou mais meses). `reserva.pequeno` ficou sem uso na tela (só guardado na configuração) desde que o cartão "O que seus números dizem" saiu, em 25/12/2026.
@@ -172,7 +172,7 @@ Considera os lançamentos do ano **sem** categorias do tipo "Futuro" (reserva e 
 - `guard = reserva.guardado + soma dos lançamentos da categoria reservaCat com data até hoje` (aportes futuros, ex.: repetidos, não contam).
 - `reservaInfo(y)`: a tela Reserva usa o ano navegado; o Painel usa sempre o ano atual.
 - Marco com meta 0 (sem custo essencial) conta como sem meta: não vira o "próximo marco" do Painel e a tela Reserva pede o custo.
-- Custo essencial mensal = `reserva.custo` (se informado) ou a média mensal dos lançamentos essenciais nos meses com dados do ano.
+- Custo essencial mensal = `reserva.custo` (se informado) ou a média mensal dos lançamentos essenciais nos meses com dados do ano. Enquanto o ano não tem um mês encerrado com dados (janeiro, ou um ano futuro), vale a média do último ano anterior com gastos essenciais (`anoDoCusto`), e a tela Reserva diz de que ano ela é.
 - Marcos: colchão (`reserva.colchao`), 1, 3 e 6 meses de custo. Tempo estimado = `ceil(falta ÷ aporte)`.
 - Sugestão de aporte = `renda() × aportePct` (só renda fixa).
 
