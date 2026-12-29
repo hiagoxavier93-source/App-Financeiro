@@ -70,7 +70,7 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 
 | Caminho | Formato |
 |---|---|
-| `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). |
+| `config/main` (documento) | Configuração, abaixo. Gravada inteira a cada mudança (`persistCfg`, encadeada em `cfgChain` para manter a ordem). Enquanto a configuração da pessoa não chegou (`S.cfgOk` falso: leitura com erro, ou sem internet e sem cópia no aparelho), `S.cfg` é só o padrão e nada é gravado; confira `cfgPronta()` antes de mudar `S.cfg`. |
 | `lancamentos/<id>` | `{data, desc, cat, valor, forma, motivo, obj?}` (`obj` = id de um objetivo, ver 5.8). Gasto de todo mês: mais `{rep:"mes", dia, ate, pulos[]}`; mês mudado sozinho: mais `{serie, mes}` (ver 4.4) |
 | `entradas/<id>` | Entrada lançada ou extra: `{data, desc, cat, valor, rep, ate, prev?, por?}`. `prev` = id da entrada do mês (`cfg.fixas`) que ela confirma (só com `rep:"nao"`); `cat` = tipo de entrada (`catsEntrada`). |
 
