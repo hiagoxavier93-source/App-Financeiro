@@ -842,6 +842,29 @@ def busca_e_filtro(p):
 
 # ---------------------------------------------------------------- entradas extras
 @teste
+def busca_sem_resultado_tem_saida_e_a_receber_sem_repetir_valor(p):
+    c = Ctx(p); c.tab("lancamentos")
+    # uma entrada só: o valor aparece uma vez (na linha), não no título também
+    assert c.ev("document.querySelectorAll('#list .areceber').length") == 1
+    assert "3.800,00" not in c.txt("#sec-areceber") and c.txt("#list").count("3.800,00") == 1, c.txt("#list")
+    # busca sem resultado: "A receber" não fica na tela e há como voltar
+    c.pg.fill("#q", "<b>zzz")
+    t = c.txt("#list")
+    assert "Nada encontrado para “<b>zzz”" in t and "A receber" not in t, t
+    c.pg.click("[data-act=limparbusca]")
+    assert c.ev("$('#q').value") == "" and c.ev("document.activeElement.id") == "q" and "Aluguel" in c.txt("#list")
+    # busca que acha só a entrada prevista: ela aparece, sem "Nada encontrado"
+    c.pg.fill("#q", "entrada 2"); t = c.txt("#list")
+    assert "Entrada 2" in t and "Nada encontrado" not in t, t
+    c.pg.fill("#q", "aluguel"); assert "A receber" not in c.txt("#list") and "Aluguel" in c.txt("#list")
+    # duas entradas a receber: o total volta para o título
+    c.pg.fill("#q", ""); c.pg.evaluate("saveEnt({id:'x1',data:'2026-12-20',desc:'13º',cat:'e13',valor:1000,rep:'nao',ate:''})"); c.pg.wait_for_timeout(100)
+    c.tab("lancamentos"); assert "+R$ 4.800,00" in c.txt("#sec-areceber"), c.txt("#sec-areceber")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def entrada_extra_repeticao(p):
     c = Ctx(p, seed(lanc=[]))
     c.tab("ajustes"); c.pg.click("[data-act=newent]")
