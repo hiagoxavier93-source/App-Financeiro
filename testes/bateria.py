@@ -1368,6 +1368,45 @@ def importar_recusa_ano_errado_e_valor_infinito(p):
 
 
 @teste
+def importar_que_falhou_no_meio_nao_duplica(p):
+    """Se a gravação falhava no meio, tocar de novo em Adicionar repetia os que já tinham entrado."""
+    c = Ctx(p); c.tab("ajustes"); antes = c.ev("S.lanc.length")
+    c.ev("""()=>{const doc=DB.doc;let n=0;DB.doc=p=>{const r=doc(p);
+        return p.startsWith('lancamentos/')?{...r,set:x=>++n===3?Promise.reject(new Error('sem conexão')):r.set(x)}:r}}""")
+    c.pg.click("[data-act=impabrir]")
+    c.pg.fill("#i-txt", "\n".join(f"0{i}/12/2026;Teste {i};Mercado;1{i},00" for i in range(1, 6)))
+    c.pg.click("#igo"); c.pg.click("#igo"); c.pg.wait_for_timeout(200)
+    assert "2 de 5" in c.txt("#toast") and "3 que faltam" in c.txt("#igo"), (c.txt("#toast"), c.txt("#igo"))
+    c.pg.click("#igo"); c.pg.wait_for_timeout(200)
+    nomes = c.ev("S.lanc.filter(l=>l.desc.startsWith('Teste')).map(l=>l.desc).sort()")
+    assert nomes == [f"Teste {i}" for i in range(1, 6)], nomes
+    assert c.ev("$('#overlay').hidden") and "5 lançamentos adicionados" in c.txt("#toast"), c.txt("#toast")
+    c.pg.click("#toast .undo"); c.pg.wait_for_timeout(200)
+    assert c.ev("S.lanc.length") == antes
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def configuracao_que_nao_chegou_nao_e_apagada(p):
+    """A leitura da configuração falhou: o app abre com o padrão, mas não pode gravar esse padrão por cima da que existe."""
+    mock = MOCK.replace("onSnapshot(n) { const f = () => n(snapDoc", "onSnapshot(n, erro) { if (p === 'config/main') { setTimeout(() => erro(new Error('x')), 0); return () => {}; } const f = () => n(snapDoc")
+    assert mock != MOCK
+    c = Ctx(p); original = c.ev("JSON.stringify(window.__SEED.cfg)"); c.close()
+    global_mock = globals()["MOCK"]; globals()["MOCK"] = mock
+    try: c = Ctx(p)
+    finally: globals()["MOCK"] = global_mock
+    c.pg.wait_for_timeout(200)
+    assert c.ev("JSON.stringify(__store.config.main)") == original, "abrir o app já trocou a configuração pelo padrão"
+    c.tab("ajustes"); c.pg.click("[data-act=editfixa]"); c.pg.fill("#x-valor", "5000"); c.pg.click("#xform [type=submit]"); c.pg.wait_for_timeout(200)
+    assert "ainda não chegaram" in c.txt("#toast") and c.ev("$('#x-valor').value") == "5000", c.txt("#toast")
+    c.pg.keyboard.press("Escape"); c.pg.click("[data-act=tema][data-v=escuro]"); c.pg.wait_for_timeout(200)
+    assert c.ev("JSON.stringify(__store.config.main)") == original
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def importar_compras_iguais_no_mesmo_dia(p):
     # duas compras iguais no mesmo dia (dois cafés) entram as duas; colar de novo não duplica
     c = Ctx(p, seed(lanc=[]))
@@ -1852,6 +1891,34 @@ def offline_entrada_confirmada_leva_previsao_e_autor(p, url, pasta):
     a.c.set_offline(False); a.esperar("!pendentes()", 20000)
     d = doc_nuvem(f"casas/{casa}/entradas/{eid}")
     assert d["prev"] == "sal" and d["por"] == uid, d
+    assert not a.erros, a.erros
+    a.c.close()
+
+
+@offline_teste
+def offline_sem_copia_nao_apaga_configuracoes_da_nuvem(p, url, pasta):
+    """Aparelho sem cópia dos dados abre sem internet: S.cfg é só o padrão. Mudar um ajuste ali gravava a configuração
+    inteira e, quando a conexão voltava, apagava o salário e as categorias da casa."""
+    a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId"); a.esperar("!!S.cfg.entradasDesde")
+    a.ev(CFG_SAL + "S.cfg.aportePct=0.25;persistCfg()"); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300)
+    assert doc_nuvem(f"casas/{casa}/config/main")["aportePct"] == 0.25
+    # o aparelho perde a cópia do Firestore, mas continua com a conta e a casa lembradas
+    a.pg.goto(url + "manifest.webmanifest")
+    assert a.ev("""async()=>{const ns=(await indexedDB.databases()).map(d=>d.name).filter(n=>n.startsWith('firestore'));
+        for(const n of ns)await new Promise(ok=>{const r=indexedDB.deleteDatabase(n);r.onsuccess=ok;r.onerror=ok;r.onblocked=ok});return ns.length}""") >= 1
+    a.c.close()
+    a = iphone(p, url, pasta, offline=True); a.esperar("S.ready", 20000)
+    assert a.ev("S.cfg.fixas[0].valor") == 0, "o teste precisa do aparelho sem a configuração"
+    a.ev("setTab('ajustes')"); a.pg.click("[data-act=tema][data-v=escuro]"); a.pg.wait_for_timeout(300)
+    aviso = a.txt("#toast")
+    a.c.set_offline(False); a.pg.wait_for_timeout(1000); a.esperar("!pendentes()", 20000); a.pg.wait_for_timeout(1000)
+    d = doc_nuvem(f"casas/{casa}/config/main")
+    assert d["aportePct"] == 0.25, f"a configuração da casa foi apagada: {d}"
+    assert "ainda não chegaram" in aviso, aviso
+    # com a configuração de volta, os ajustes funcionam e guardam tudo
+    a.esperar("S.cfg.fixas[0].valor===5000", 20000)
+    a.pg.click("[data-act=tema][data-v=escuro]"); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300)
+    d = doc_nuvem(f"casas/{casa}/config/main"); assert d["tema"] == "escuro" and d["aportePct"] == 0.25, d
     assert not a.erros, a.erros
     a.c.close()
 

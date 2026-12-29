@@ -595,7 +595,12 @@ function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lan
 /* Modo local: só vale se o aparelho gravou mesmo. Sem espaço, volta ao que era e avisa, em vez de dizer "salvo". */
 function gravaLocal(k,nova){const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
 const comItem=(a,x)=>a.some(z=>z.id===x.id)?a.map(z=>z.id===x.id?x:z):[...a,x];
+/* A configuração é gravada inteira. Se a da pessoa ainda não chegou (leitura com erro, ou sem internet e sem cópia no aparelho),
+   S.cfg é só o padrão: gravar apagaria salário, categorias e objetivos. Confira antes de mudar qualquer coisa em S.cfg. */
+const SEM_CFG="Suas configurações ainda não chegaram da nuvem. Tente de novo quando a conexão voltar.";
+const cfgPronta=()=>{if(!DB||S.cfgOk)return true;toast(SEM_CFG);return false};
 function persistCfg(){
+  if(!cfgPronta())return;
   if(DB){
     const snap=clone(S.cfg);
     cfgChain=cfgChain.then(()=>DB.doc("config/main").set(snap)).catch(()=>toast("Não foi possível salvar as configurações."));
@@ -661,6 +666,7 @@ let migrou=false;
 function migrarEntradas(){
   if(migrou||corteEntradas())return;
   if(S.mode==="nuvem")return migrarNaNuvem();
+  if(DB&&!S.cfgOk)return;
   migrou=true;
   const td=todayStr(),{y,m,d}=parseYMD(td),mk=td.slice(0,7);
   S.cfg.entradasDesde=mk;persistCfg();
@@ -700,7 +706,7 @@ function assinar(db){
     if(!espera&&!S.ready&&S.mode==="nuvem"&&gotCfg&&(gotLanc||gotEnt))espera=setTimeout(()=>{if(DB===db&&!S.ready){gotLanc=gotEnt=true;done()}},1500);
     if(gotCfg&&gotLanc&&gotEnt){S.ready=true;S.slow=false;migrarEntradas()}render()};
   [db.collection("entradas").onSnapshot(s=>{S.ent=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaEnt);gotEnt=true;done()},()=>{gotEnt=true;done()}),
-   db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
+   db.doc("config/main").onSnapshot(s=>{if(s.exists)S.cfg=mergeCfg(s.data());if(!s.incerto)S.cfgOk=true;applyTema(S.cfg.tema);gotCfg=true;done()},()=>{gotCfg=true;done()}),
    db.collection("lancamentos").onSnapshot(s=>{S.lanc=limpaLista(s.docs.map(d=>({id:d.id,...d.data()})),limpaLanc);gotLanc=true;done()},()=>{gotLanc=true;done()})
   ].forEach(u=>{if(typeof u==="function")unsubs.push(u)});
 }
@@ -783,7 +789,10 @@ function fbAdapter(casaId){
   return{
     doc(p){const r=F.doc(FB.db,base+p);return{
       set:d=>gravar(r,p,()=>F.setDoc(r,d)),delete:()=>gravar(r,p,()=>F.deleteDoc(r)),
-      onSnapshot:(n,e)=>F.onSnapshot(r,x=>n({id:x.id,exists:x.exists(),data:()=>x.data()}),e)}},
+      /* incerto: "não existe" dito só pela cópia do aparelho, sem o servidor confirmar. Mudança só de metadados não redesenha a tela. */
+      onSnapshot:(n,e)=>{let antes;return F.onSnapshot(r,meta,x=>{
+        const incerto=!x.exists()&&x.metadata.fromCache,agora=incerto+JSON.stringify(x.data()??null);if(agora===antes)return;antes=agora;
+        n({id:x.id,exists:x.exists(),incerto,data:()=>x.data()})},e)}}},
     /* mudança só de metadados (enviado ou não) atualiza as pendências sem redesenhar a tela */
     collection(c){return{onSnapshot:(n,e)=>{let primeiro=true;return F.onSnapshot(F.collection(FB.db,base+c),meta,x=>{
       lidas(c,x.docs.filter(d=>d.metadata.hasPendingWrites).map(d=>c+"/"+d.id));
@@ -820,7 +829,7 @@ async function bootNuvem(conf){
   FB.U.onAuthStateChanged(FB.auth,u=>{soltar();NV.user=u;entrarNaCasa(true)});
   try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* pede para o aparelho não descartar o que está guardado */
 }
-function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=false;S.dia=null}
+function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=S.cfgOk=false;S.dia=null}
 let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
@@ -1612,6 +1621,7 @@ document.addEventListener("submit",ev=>{
   if(meta==null){err.textContent="Confira a meta. Exemplo: 5.000,00.";$("#o-meta").focus();return}
   if(!(Number.isFinite(guardado)&&guardado>=0)){err.textContent="Confira o valor já guardado. Exemplo: 2.000,00.";$("#o-guard").focus();return}
   if(prazo&&!okYM(prazo)){err.textContent="Confira o prazo: use mês e ano.";$("#o-prazo").focus();return}
+  if(!cfgPronta())return;
   const o={id:S.oform.id,nome:nome.slice(0,60),meta:r2(meta),prazo:prazo||"",guardado:r2(guardado)},os=S.cfg.objetivos,i=os.findIndex(x=>x.id===o.id);
   if(i>=0)os[i]=o;else if(os.length<20)os.push(o);else{err.textContent="Máximo de 20 objetivos.";return}
   persistCfg();closeForm();toast("Objetivo salvo.");render();
@@ -1909,6 +1919,7 @@ document.addEventListener("submit",ev=>{
   const v=valorForm($("#x-valor").value),dia=Math.round(Number($("#x-dia").value)),nome=$("#x-nome").value.trim(),err=$("#xerr");
   if(v==null){err.textContent="Informe um valor maior que zero. Exemplo: 3.500,00.";$("#x-valor").focus();return}
   if(!(dia>=1&&dia<=31)){err.textContent="Informe um dia entre 1 e 31.";$("#x-dia").focus();return}
+  if(!cfgPronta())return;
   const item={id:S.xform.id,nome:nome||"Entrada",valor:Math.round(v*100)/100,dia},i=S.cfg.fixas.findIndex(z=>z.id===item.id);
   if(i>=0)S.cfg.fixas[i]=item;else if(S.cfg.fixas.length<4)S.cfg.fixas.push(item);else{err.textContent="Máximo de 4 entradas por mês.";return}
   persistCfg();closeForm();toast("Entrada salva.");render();
@@ -1954,6 +1965,7 @@ document.addEventListener("submit",async e=>{
   if(rep==="parc"&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 parcelas.";abrirMais(true);$("#f-n").focus();return}
   const fixo=F.rep==="mes",proximos=fixo&&!pagoHoje&&F.escopo==="prox";
   if(proximos&&data.slice(0,7)<F.mes&&serieTemAntes(F)){err.textContent=`Para mudar os próximos, use uma data de ${ymTxt(F.mes)} em diante.`;$("#f-data").focus();return}
+  if(novoObj&&!cfgPronta())return;
   if(novoObj){S.cfg.objetivos.push(novoObj);persistCfg()}
   const desc=$("#f-desc").value.trim()||(obj&&cat===S.cfg.objCat?"Guardar: "+objOf(obj).nome:catOf(cat).nome),valor=Math.round(v*100)/100,forma=$("#f-forma").value,motivo=$("#f-mot").value;
   S.lastForma=forma;S.lastMot=motivo;
@@ -2147,9 +2159,11 @@ document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="iform")return;ev.preventDefault();
   if(!S.iform.r)return impCheck();
   const r=S.iform.r,bt=ev.target.querySelectorAll("button");bt.forEach(x=>x.disabled=true);$("#igo").textContent="Adicionando…";
-  const ids=[];
-  for(const l of r.itens){const it={id:uid(),...l,por:meuUid()};if(!await saveLanc(it))break;ids.push(it.id)}
-  if(ids.length<r.itens.length){bt.forEach(x=>x.disabled=false);toast(`Só ${ids.length} de ${r.itens.length} entraram. Tente de novo: os que já entraram serão ignorados.`);return}
+  const ids=r.ids||(r.ids=[]); /* os que já entraram: tentar de novo depois de uma falha segue daqui, sem duplicar */
+  for(const l of r.itens.slice(ids.length)){l.id=l.id||uid();if(!await saveLanc({...l,por:meuUid()}))break;ids.push(l.id)}
+  const faltam=r.itens.length-ids.length;
+  if(faltam){bt.forEach(x=>x.disabled=false);if(S.iform?.r===r)$("#igo").textContent=`Adicionar ${faltam===1?"o que falta":`os ${faltam} que faltam`}`;
+    toast(`${ids.length} de ${r.itens.length} entraram. Toque de novo para adicionar ${faltam===1?"o que falta":"os que faltam"}.`);return}
   const p=parseYMD(r.itens.map(l=>l.data).sort()[0]);S.ym={y:p.y,m:p.m};
   closeForm();toast(`${ids.length} ${ids.length===1?"lançamento adicionado":"lançamentos adicionados"}.`,async()=>{for(const id of ids)await removeLanc(id)});render();
 });
@@ -2169,7 +2183,7 @@ document.addEventListener("click",async e=>{
   if(a==="bkpaste")return openBackupForm();
   if(a==="impabrir")return openImportForm();
   if(a==="novo")return openForm();
-  if(a==="tema"){S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
+  if(a==="tema"){if(!cfgPronta())return;S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
   if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
@@ -2193,6 +2207,7 @@ document.addEventListener("click",async e=>{
   if(a==="editfixa"){const x=S.cfg.fixas.find(z=>z.id===t.dataset.id);if(x)openFixaForm(x);return}
   if(a==="delfixa"){
     if(S.cfg.fixas.length<=1){toast("Mantenha ao menos uma entrada.");return}
+    if(!cfgPronta())return;
     const snap=clone(S.cfg.fixas);S.cfg.fixas=S.cfg.fixas.filter(z=>z.id!==S.xform.id);persistCfg();closeForm();
     toast("Entrada excluída.",()=>{S.cfg.fixas=snap;persistCfg()});render();return;
   }
@@ -2202,6 +2217,7 @@ document.addEventListener("click",async e=>{
   if(a==="delobj"){
     const id=S.oform.id,n=S.lanc.filter(l=>l.obj===id).length;
     if(n){$("#oerr").textContent=`Este objetivo tem ${n} ${n===1?"lançamento ligado":"lançamentos ligados"}. Troque ou exclua ${n===1?"o lançamento":"os lançamentos"} antes de excluir o objetivo.`;return}
+    if(!cfgPronta())return;
     const snap=clone(S.cfg.objetivos);S.cfg.objetivos=S.cfg.objetivos.filter(o=>o.id!==id);persistCfg();closeForm();
     toast("Objetivo excluído.",()=>{S.cfg.objetivos=snap;persistCfg();render()});render();return;
   }
@@ -2230,6 +2246,7 @@ document.addEventListener("click",async e=>{
     if(await removeLanc(id))toast("Lançamento excluído.",old?async()=>{await saveLanc({...old});if(old.serie)await pularMes(old.serie,old.mes,false)}:null);render();return;
   }
   if(a==="addcat"){
+    if(!cfgPronta())return;
     S.catEdit=true;const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();
     setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),30);
   }
@@ -2252,10 +2269,12 @@ document.addEventListener("change",e=>{
     refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
+    if(!cfgPronta()){doRender();return}
     if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else k.tipo=t.value;
     persistCfg();render();return;
   }
   if(t.dataset.cfg){
+    if(!cfgPronta()){doRender();return}
     let v=t.value;const kind=t.dataset.kind;
     if(kind==="money"){v=parseMoney(v);if(!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
     else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
