@@ -1393,19 +1393,23 @@ const entItem=e=>`<button type="button" class="item" data-act="editent" data-id=
   <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada")}</span>
   <span class="s">${esc(catEntOf(e.cat)?.nome||"Entrada")}${e.prev?" · confirma a previsão":""}${quem(e)?" · por "+esc(quem(e)):""}</span>
   <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`;
-/* Bloco "A receber" de Lançamentos: entradas do mês ainda não confirmadas, com o botão Recebi. */
+/* Bloco "A receber" de Lançamentos: entradas do mês ainda não confirmadas, com o botão Recebi. Total só com 2 ou mais. */
 function aReceberHTML(){
-  const {y,m}=S.ym,td=todayStr(),ps=aReceber(y,m),fut=filteredEnt().filter(e=>e.data>td);
+  const {y,m}=S.ym,td=todayStr(),q=S.q.trim().toLowerCase(),fut=filteredEnt().filter(e=>e.data>td);
+  /* a busca vale também para as previstas (nome ou tipo) */
+  const ps=aReceber(y,m).filter(p=>!q||p.nome.toLowerCase().includes(q)||(catEntOf(tipoDaPrevisao(p))?.nome||"").toLowerCase().includes(q));
   if(!ps.length&&!fut.length||S.tipoF==="sai"||S.catF)return""; /* categoria filtrada é de gasto: entradas não entram */
   const st=p=>p.st==="prev"?(p.data===td?"Previsto para hoje":"Previsto para "+fmtDM(p.data)):p.st==="atraso"?`Atrasado ${p.atraso} ${p.atraso===1?"dia":"dias"} · ainda conta no cálculo`:`Atrasado ${p.atraso} dias · fora do cálculo`;
-  return `<div class="secao" id="sec-areceber"><h3>A receber${tip("Entradas do mês que você espera receber. Quando o dinheiro cair, toque em Recebi e confira a data e o valor. O app passa a usar a data real no Painel e no Fluxo. Uma entrada atrasada continua contando por até "+LIMITE_ATRASO+" dias.")}</h3><span class="num" style="color:var(--good)">+${brl(sum(ps.map(p=>({valor:p.prevista})))+sum(fut))}</span></div>
+  return `<div class="secao" id="sec-areceber"><h3>A receber${tip("Entradas do mês que você espera receber. Quando o dinheiro cair, toque em Recebi e confira a data e o valor. O app passa a usar a data real no Painel e no Fluxo. Uma entrada atrasada continua contando por até "+LIMITE_ATRASO+" dias.")}</h3>${ps.length+fut.length>1?`<span class="num" style="color:var(--good)">+${brl(sum(ps.map(p=>({valor:p.prevista})))+sum(fut))}</span>`:""}</div>
   <div class="dayc">${ps.map(p=>`<div class="item areceber"><span class="t">${esc(p.nome)}</span><span class="s">${st(p)} · <b class="num">${brl(p.prevista)}</b></span>
     <button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}${fut.map(entItem).join("")}</div>`;
 }
 function listHTML(){
   const ls=filteredLanc().sort((a,b)=>b.data.localeCompare(a.data)||(b.valor-a.valor)),td=todayStr();
   const ents=filteredEnt().filter(e=>e.data<=td),topo=aReceberHTML();
-  if(!ls.length&&!ents.length)return topo+`<div class="empty"><strong>${S.q.trim()||S.catF||S.tipoF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
+  const busca=S.q.trim();
+  if(!ls.length&&!ents.length&&busca)return topo||`<div class="empty"><strong style="overflow-wrap:anywhere">Nada encontrado para “${esc(busca)}”</strong><button type="button" class="btn ghost" data-act="limparbusca" style="margin-top:10px">Limpar busca</button></div>`;
+  if(!ls.length&&!ents.length)return topo+`<div class="empty"><strong>${S.catF||S.tipoF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
   /* Dias como no extrato: um cartão por dia; total do dia só quando há 2 ou mais itens. */
   const dias=(lista,asc,ee=[])=>{
     const groups={},eg={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));ee.forEach(e=>{(eg[e.data]=eg[e.data]||[]).push(e);groups[e.data]=groups[e.data]||[]});
@@ -2225,6 +2229,7 @@ document.addEventListener("click",async e=>{
   if(a==="paraent"){const v=$("#f-valor")?.value||"",d=$("#f-data")?.value||todayStr();closeForm();return openEntForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="parasaida"){const v=$("#e-valor")?.value||"",d=$("#e-data")?.value||todayStr();closeForm();return openForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="tipof"){S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";return doRender()}
+  if(a==="limparbusca"){S.q="";const i=$("#q");if(i){i.value="";i.focus()}return refreshList()}
   if(a==="recebi"){
     const mk=t.dataset.mes||"",p=okYM(mk)?parseYMD(mk+"-01"):null,x=p&&aReceber(p.y,p.m).find(z=>z.id===t.dataset.id);if(!x)return;
     const td=todayStr(),data=td.startsWith(mk)?td:x.data; /* caiu hoje (ou antes): a pessoa ajusta a data se preciso */
