@@ -592,13 +592,16 @@ let DB=null,cfgChain=Promise.resolve();
 const LS_KEY="caixa-reserva-v1";
 function lsRead(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"null")}catch{return null}}
 function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lanc:S.lanc,ent:S.ent}));return true}catch{return false}}
+/* Na nuvem, DB vazio quer dizer que a pessoa está fora da casa (foi removida, saiu da conta ou o app está trocando de casa).
+   Gravar nessa hora cairia no caminho do modo local e apagaria os dados que o aparelho guarda de quando era usado sem conta. */
+const semCasa=()=>{if(S.mode!=="nuvem"||DB)return false;toast("Nada foi salvo: você não está mais nesta casa.");return true};
 /* Modo local: só vale se o aparelho gravou mesmo. Sem espaço, volta ao que era e avisa, em vez de dizer "salvo". */
-function gravaLocal(k,nova){const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
+function gravaLocal(k,nova){if(semCasa())return false;const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
 const comItem=(a,x)=>a.some(z=>z.id===x.id)?a.map(z=>z.id===x.id?x:z):[...a,x];
 /* A configuração é gravada inteira. Se a da pessoa ainda não chegou (leitura com erro, ou sem internet e sem cópia no aparelho),
    S.cfg é só o padrão: gravar apagaria salário, categorias e objetivos. Confira antes de mudar qualquer coisa em S.cfg. */
 const SEM_CFG="Suas configurações ainda não chegaram da nuvem. Tente de novo quando a conexão voltar.";
-const cfgPronta=()=>{if(!DB||S.cfgOk)return true;toast(SEM_CFG);return false};
+const cfgPronta=()=>{if(semCasa())return false;if(!DB||S.cfgOk)return true;toast(SEM_CFG);return false};
 function persistCfg(){
   if(!cfgPronta())return;
   if(DB){
@@ -834,6 +837,7 @@ let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
   desligar();NV.casa=null;NV.casaId=null;limparDados();zerarPend();mostrarRede();
+  closeForm(); /* um formulário aberto é da casa anterior: não pode continuar na tela nem ser salvo */
   const u=NV.user,F=FB.F;
   if(!u){NV.estado="entrar";render();return}
   const lembrada=rapido&&casaLembrada(u);
@@ -2041,6 +2045,7 @@ function parseBackup(txt){
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
 }
 async function importBackup(b){
+  if(semCasa())return false;
   if(DB){
     try{
       const keepL=new Set(b.lanc.map(l=>l.id)),keepE=new Set(b.ent.map(e=>e.id));

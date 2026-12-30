@@ -1633,6 +1633,34 @@ def nuvem_casal_em_tempo_real(b, url):
 
 
 @nuvem_teste
+def nuvem_removida_com_formulario_aberto_nao_grava(b, url):
+    """Quem é removido da casa com um formulário aberto não pode continuar salvando: o app dizia "Lançamento salvo" e
+    gravava por cima dos dados do modo local guardados no mesmo aparelho."""
+    a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com")
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready"); a.esperar("NV.casa.membros.length===2")
+    # dados que Ana já tinha no aparelho, de quando usava sem conta
+    bb.ev("""localStorage.setItem(LS_KEY,JSON.stringify({cfg:clone(DEFAULT_CFG),lanc:[{id:"velho",data:"2026-01-05",desc:"Antigo",cat:"lazer",valor:10}],ent:[]}))""")
+    local = bb.ev("localStorage.getItem(LS_KEY)")
+    bb.pg.click("#fab"); bb.pg.fill("#f-valor", "50"); bb.pg.select_option("#f-cat", "mercado")
+    a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
+    bb.esperar("NV.estado==='semcasa'", 10000)
+    assert bb.ev("$('#overlay').hidden"), "o formulário da casa antiga continuou aberto"
+    # e, se algo ainda tentar gravar sem casa (parcelas no meio, desfazer), não vai para o modo local nem diz que salvou
+    r = bb.ev("""async()=>[await saveLanc({id:"x1",data:todayStr(),desc:"x",cat:"lazer",valor:5,forma:"Pix",motivo:""}),await removeLanc("velho"),
+      await saveEnt({id:"e1",data:todayStr(),desc:"x",cat:"esalario",valor:5,rep:"nao"}),cfgPronta(),await importBackup({cfg:clone(DEFAULT_CFG),lanc:[],ent:[]})]""")
+    assert r == [False] * 5, r
+    bb.ev("persistCfg()")
+    assert bb.ev("localStorage.getItem(LS_KEY)") == local, "gravou por cima dos dados do modo local"
+    assert "casa" in bb.txt("#toast"), bb.txt("#toast")
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
 def nuvem_email_confirmado_fora_do_app(b, url):
     """Caso real: a pessoa confirma o e-mail pelo link e depois abre o app de novo (sem tocar em Já confirmei).
     O app não pode cair em 'Não foi possível conectar' e precisa mostrar o convite sozinho."""
