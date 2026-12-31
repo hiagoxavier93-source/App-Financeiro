@@ -26,6 +26,7 @@
   --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
   --shadow:0 1px 2px rgba(18,39,43,.06),0 4px 14px rgba(18,39,43,.05);
+  --vidro:var(--surface); --vidro-2:var(--surface); --borda:var(--line); --luz:transparent; --folha:var(--surface); /* o vidro só existe nas telas já redesenhadas */
 }
 /* Tema: data-tema="claro"|"escuro" (escolha em Ajustes) vence o do aparelho e o data-theme do visualizador. */
 @media (prefers-color-scheme: dark){
@@ -339,6 +340,7 @@ button.linha:hover .t{color:var(--accent)}
 .dchip{display:grid;justify-items:center;height:72px;padding:8px 0;border:0;border-radius:8px;background:none;min-width:0}
 .dchip span,.dchip em{font-size:13px;line-height:16px;font-style:normal;color:var(--ink-2);white-space:nowrap}
 .dchip em{letter-spacing:-.02em}
+.dchip em i{font-style:normal}.dchip em u{display:none;text-decoration:none} /* "2,3 mil" vira "2,3k" em telas estreitas */
 .dchip b{font-size:16px;line-height:24px;font-weight:600}
 .dchip.has-in{box-shadow:inset 0 2px 0 var(--good)}
 .dchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -346,9 +348,101 @@ button.linha:hover .t{color:var(--accent)}
 .pnl .linkdia{height:24px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;line-height:24px;font-weight:600;position:relative}
 .linkdia::after{content:"";position:absolute;inset:-10px 0}
 .pnl .chips{margin:0}.painel-dia .linhas{margin-top:16px}
-@media (max-width:359px){.strip{margin-inline:-16px}.linha .det{grid-column:1/-1}.linha .v{grid-row:1}}
+@media (max-width:359px){.dchip em i{display:none}.dchip em i+u{display:inline}.linha.uma .t{white-space:normal}.linha .det{grid-column:1/-1}.linha .v{grid-row:1}}
 @media (min-width:900px){body.tela-painel #shell{gap:32px}}
+/* ===== Vidro do Painel sobre um fundo desenhado, de dia ou de noite (data-tema, ver applyTema) =====
+   Paleta fechada com o usuário em 31/12/2026: não mudar. As outras telas seguem com as cores de :root até serem redesenhadas. */
+@property --bg{syntax:"<color>";inherits:true;initial-value:#EDF1F0}
+@property --surface{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --surface-2{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#12272B}
+@property --ink-2{syntax:"<color>";inherits:true;initial-value:#2F474C}
+@property --line{syntax:"<color>";inherits:true;initial-value:#D6DFDE}
+@property --accent{syntax:"<color>";inherits:true;initial-value:#1D6B73}
+@property --accent-ink{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --accent-soft{syntax:"<color>";inherits:true;initial-value:#DCEBEC}
+@property --good{syntax:"<color>";inherits:true;initial-value:#287246}
+@property --warn{syntax:"<color>";inherits:true;initial-value:#8C5D0C}
+@property --bad{syntax:"<color>";inherits:true;initial-value:#B03A2E}
+@property --vidro{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --vidro-2{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --borda{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --luz{syntax:"<color>";inherits:true;initial-value:#fff}
+body.tela-painel{color-scheme:light;background:none;
+  --bg:#DCEBEC;--surface:#fff;--surface-2:#F5F8F7;--ink:#12272B;--ink-2:#2F474C;--line:rgba(18,39,43,.14);--accent:#1D6B73;--accent-ink:#fff;--accent-soft:#DCEBEC;
+  --good:#1C5533;--warn:#66430A;--bad:#8E2A20;
+  --vidro:rgba(255,255,255,.62);--vidro-2:rgba(255,255,255,.5);--borda:rgba(255,255,255,.45);--luz:rgba(255,255,255,.95);--barra:#E3EFF0;--folha:rgba(245,248,247,.88)}
+/* só na troca de dia para noite; ao mudar de aba a cor troca na hora */
+body.tela-painel.trocando{transition:--bg 1.5s,--surface 1.5s,--surface-2 1.5s,--ink 1.5s,--ink-2 1.5s,--line 1.5s,--accent 1.5s,--accent-ink 1.5s,--accent-soft 1.5s,--good 1.5s,--warn 1.5s,--bad 1.5s,--vidro 1.5s,--vidro-2 1.5s,--borda 1.5s,--luz 1.5s}
+/* noite: texto branco e uma única cor de destaque, o laranja das luzes do fundo */
+:root[data-tema="escuro"] body.tela-painel{color-scheme:dark;
+  --bg:#0D1A1D;--surface:#14252A;--surface-2:#192D32;--ink:#fff;--ink-2:#D3DEDF;--line:rgba(255,255,255,.16);--accent:#FFB061;--accent-ink:#1E1206;--accent-soft:#3A2A18;
+  --good:#fff;--warn:#FFB061;--bad:#FFB061;
+  --vidro:rgba(13,26,29,.62);--vidro-2:rgba(255,255,255,.1);--borda:rgba(255,255,255,.16);--luz:rgba(255,255,255,.5);--barra:#0D1A1D;--folha:rgba(13,26,29,.86)}
+body:not(.tela-painel) #fundo{display:none}
+html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body.tela-painel){background:#0D1A1D}
+#fundo{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
+#fundo svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.5s;animation:zoom 90s ease-in-out infinite alternate}
+#fundo .fnoite{opacity:0}[data-tema="escuro"] #fundo .fnoite{opacity:1}
+@keyframes zoom{from{transform:scale(1)}to{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#fundo svg{animation:none}body.tela-painel.trocando,#fundo svg{transition:none!important}}
+/* o vidro */
+.tela-painel .pnl>.linhas,.tela-painel .painel-dia,.tela-painel .pnl>.aviso,.tela-painel #tabbar,.tela-painel .chip,.tela-painel #fab,.tela-painel .rail-novo,.tela-painel .dchip[aria-pressed="true"]{
+  background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz);
+  -webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.tela-painel .pnl{gap:16px}.tela-painel .livre{margin-bottom:16px}.tela-painel .pnl-topo{margin-bottom:8px}
+.tela-painel .pnl>.linhas{border-radius:24px;padding:0 15px;margin:0}
+.tela-painel .pnl>.linhas>.linha:first-child{box-shadow:none}
+.tela-painel .pnl>.linhas{padding-block:7px}
+.tela-painel .painel-dia{border-radius:24px;padding:7px 15px}
+.tela-painel .pnl>.aviso{border-radius:24px;padding:15px}
+.tela-painel .chip{background:var(--vidro-2);line-height:22px;padding:0 7px;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-tema="escuro"] .tela-painel .painel-dia .chip{background:rgba(13,26,29,.45)} /* vidro mais escuro: o laranja ficava em 4,2:1 sobre as luzes */
+.tela-painel .pnl>.chips .chip{background:var(--vidro);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.tela-painel .dchip[aria-pressed="true"]{color:var(--accent);background:var(--vidro-2);padding:7px 0}
+.tela-painel .dchip[aria-pressed="true"] span,.tela-painel .dchip[aria-pressed="true"] em{color:var(--accent)}
+.tela-painel #tabbar{border-width:1px 0 0;padding-top:7px}
+.tela-painel .tab[aria-current="page"]{background:var(--vidro-2)}
+.tela-painel #fab,.tela-painel .rail-novo{color:var(--accent)}
+.tela-painel #fab{background:var(--vidro-2);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (min-width:900px){.tela-painel #rail{padding:7px;border:1px solid var(--borda);border-radius:24px;background:var(--vidro);box-shadow:inset 0 1px 0 var(--luz);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+  .tela-painel .rail-novo{background:var(--vidro-2);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* botão escondido: o próprio título "Painel" */
+.tela-painel .pnl-topo h1{cursor:default;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.conta-hoje .big.neg,.conta-hoje .big.neg .un{color:var(--bad)}
+.conta-hoje .sit{margin-top:8px;font-weight:600}.conta-hoje .sit.ruim{color:var(--bad)}.conta-hoje .sub{margin-top:0}
+.pnl .det b{font-weight:600;color:var(--ink)}
+.dchip.sem-din{border-radius:0;box-shadow:inset 0 2px 0 var(--bad)}
+/* valores grandes: "R$" sai da vista (o leitor de tela lê o rótulo do botão) e, com 6 dígitos, a letra diminui */
+.livre .big.d5,.livre .big.d6{white-space:nowrap}.livre .big.d5 .un:first-of-type,.livre .big.d6 .un:first-of-type{display:none}.livre .big.d6{font-size:56px}
+@media (max-width:359px){.livre .big.d4 .un:first-of-type{display:none}.livre .big.d5{font-size:56px}.livre .big.d6{font-size:48px}}
+.tocar{all:unset;cursor:pointer}.tocar:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+/* ===== Folha nova dos formulários (saldo inicial) ===== */
+.tela-painel #overlay{background:rgba(13,26,29,.32)}
+.tela-painel .sheet:not(.nova){background:var(--folha);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border-radius:24px 24px 0 0}
+.sheet.nova{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:23px 24px calc(24px + env(safe-area-inset-bottom,0px));font-size:16px;line-height:24px;border:1px solid var(--borda);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 var(--luz);background:var(--folha);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.nova svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
+.nova h2{font-size:28px;line-height:32px;font-weight:700;margin:0}.nova p{margin:0}
+.nova .det{font-size:13px;line-height:16px;color:var(--ink-2)}.nova .erro{color:var(--bad)}.nova .erro:empty{display:none}
+.nova .info{width:16px;height:16px;margin-left:8px;border-width:1.5px;font:600 13px/1 var(--font-body);vertical-align:4px}
+.nova-topo{display:flex;align-items:center;justify-content:space-between;height:40px}
+.fechar{width:24px;height:40px;padding:0;border:0;background:none;color:var(--ink-2);position:relative}.fechar::after{content:"";position:absolute;inset:-4px -12px}
+.valor{display:flex;align-items:baseline;gap:8px;height:72px;font-family:var(--font-head)}
+.valor .un{font-size:28px;line-height:72px}.valor.longo .un{display:none} /* 5 dígitos: o número usa a largura toda */
+.valor input{flex:1;min-width:0;width:100%;height:72px;padding:0;border:0;outline:0;background:none;font:700 72px/72px var(--font-head);letter-spacing:-.04em;color:var(--ink);caret-color:var(--accent)}
+.valor input::placeholder{color:var(--ink-2);opacity:.6}
+.nova>.btn{height:56px;border-radius:16px;font-size:16px}
+@media (min-width:900px){.sheet.nova,.tela-painel .sheet:not(.nova){border-radius:24px}.sheet.nova{border-bottom:1px solid var(--borda)}}
+.tela-painel .dchip[aria-pressed="true"].sem-din{border-radius:0 0 8px 8px;box-shadow:inset 0 2px 0 var(--bad)}
 </style>
+
+<div id="fundo" aria-hidden="true">
+  <svg class="fdia" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#E3EFF0"/><stop offset=".5" stop-color="#F5F8F7"/><stop offset="1" stop-color="#DDEFE3"/></linearGradient></defs>
+    <rect width="390" height="844" fill="url(#ceu)"/><circle cx="318" cy="330" r="54" fill="#F6EAD0"/>
+    <path d="M0 430Q90 350 200 410T390 380V844H0z" fill="#B9D8DB"/><path d="M0 540Q130 450 250 530T390 500V844H0z" fill="#9CCBB0"/><path d="M0 680Q110 600 240 660T390 620V844H0z" fill="#7FB3B8"/></svg>
+  <svg class="fnoite" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ceun" x2="0" y2="1"><stop stop-color="#0D1A1D"/><stop offset="1" stop-color="#1B3B40"/></linearGradient></defs>
+    <rect width="390" height="844" fill="url(#ceun)"/><path d="M0 430Q90 350 200 410T390 380V844H0z" fill="#14252A"/><path d="M0 540Q130 450 250 530T390 500V844H0z" fill="#10272C"/><path d="M0 680Q110 600 240 660T390 620V844H0z" fill="#0D1A1D"/>
+    <g fill="#FFB061"><circle cx="40" cy="400" r="9" opacity=".75"/><circle cx="40" cy="400" r="21.6" opacity=".16"/><circle cx="92" cy="376" r="7" opacity=".75"/><circle cx="92" cy="376" r="16.8" opacity=".16"/><circle cx="150" cy="392" r="8" opacity=".75"/><circle cx="150" cy="392" r="19.2" opacity=".16"/><circle cx="214" cy="408" r="10" opacity=".75"/><circle cx="214" cy="408" r="24.0" opacity=".16"/><circle cx="276" cy="396" r="8" opacity=".75"/><circle cx="276" cy="396" r="19.2" opacity=".16"/><circle cx="338" cy="384" r="9" opacity=".75"/><circle cx="338" cy="384" r="21.6" opacity=".16"/><circle cx="30" cy="520" r="14" opacity=".75"/><circle cx="30" cy="520" r="33.6" opacity=".16"/><circle cx="118" cy="488" r="12" opacity=".75"/><circle cx="118" cy="488" r="28.8" opacity=".16"/><circle cx="206" cy="512" r="15" opacity=".75"/><circle cx="206" cy="512" r="36.0" opacity=".16"/><circle cx="300" cy="520" r="13" opacity=".75"/><circle cx="300" cy="520" r="31.2" opacity=".16"/><circle cx="366" cy="504" r="12" opacity=".75"/><circle cx="366" cy="504" r="28.8" opacity=".16"/><circle cx="70" cy="650" r="20" opacity=".75"/><circle cx="70" cy="650" r="48.0" opacity=".16"/><circle cx="190" cy="640" r="22" opacity=".75"/><circle cx="190" cy="640" r="52.8" opacity=".16"/><circle cx="320" cy="636" r="20" opacity=".75"/><circle cx="320" cy="636" r="48.0" opacity=".16"/></g></svg></div>
 
 <div id="shell">
   <nav id="rail" aria-label="Seções"></nav>
@@ -439,19 +533,33 @@ const DEFAULT_CFG={
   catsEntrada:[{id:"esalario",nome:"Salário"},{id:"eadiant",nome:"Adiantamento salarial"},{id:"eferias",nome:"Férias"},{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
     {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"efreela",nome:"Renda extra / freela"},{id:"eoutros",nome:"Outras entradas"}],
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
-  tema:"auto" /* "auto" (segue o aparelho) | "claro" | "escuro" */
+  saldo:null, /* saldo inicial da conta: {valor,data,ja[]}, ver saldoAnterior */
+  tema:"auto" /* "auto" (dia e noite pela hora) | "claro" | "escuro" */
 };
 const clone=o=>JSON.parse(JSON.stringify(o));
 const TEMAS=[["auto","Automático"],["claro","Claro"],["escuro","Escuro"]];
 const TEMA_KEY="caixa-reserva-tema"; /* cópia local só para pintar o tema certo antes de os dados chegarem */
-function applyTema(t){
-  const r=document.documentElement;
-  if(t==="claro"||t==="escuro")r.dataset.tema=t;else delete r.dataset.tema;
-  try{localStorage.setItem(TEMA_KEY,t||"auto")}catch{}
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=getComputedStyle(r).getPropertyValue("--bg").trim()||"#EDF1F0";
+/* "auto" = claro de dia e escuro depois do pôr do sol. Sem pedir localização: supõe a latitude e a longitude de São Paulo. */
+function noiteAgora(t=new Date()){
+  const LAT=-23.5,LON=-46.6,rad=Math.PI/180,n=Math.floor((t-new Date(t.getFullYear(),0,0))/864e5),B=2*Math.PI*(n-81)/364;
+  const decl=23.44*Math.sin(B)*rad,eq=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B); /* equação do tempo, em minutos */
+  const H=Math.acos((Math.sin(-.833*rad)-Math.sin(LAT*rad)*Math.sin(decl))/(Math.cos(LAT*rad)*Math.cos(decl)))/rad/15; /* horas do meio-dia ao pôr do sol */
+  const meio=12-LON/15-eq/60,h=t.getUTCHours()+t.getUTCMinutes()/60;
+  return Math.abs(((h-meio+36)%24)-12)>H;
 }
+let temaTeste=""; /* toque no título "Painel" (teste pedido pelo usuário): vale até recarregar ou escolher em Ajustes */
+function applyTema(t,suave){
+  const r=document.documentElement,novo=temaTeste||(t==="claro"||t==="escuro"?t:noiteAgora()?"escuro":"claro");
+  if(suave&&r.dataset.tema!==novo){const b=document.body;b.classList.add("trocando");clearTimeout(applyTema.t);applyTema.t=setTimeout(()=>b.classList.remove("trocando"),1600)}
+  r.dataset.tema=novo;
+  try{localStorage.setItem(TEMA_KEY,t||"auto")}catch{}
+  corDaBarra();
+}
+function corDaBarra(){const m=document.querySelector('meta[name="theme-color"]'),g=getComputedStyle(document.body||document.documentElement);
+  if(m)m.content=g.getPropertyValue("--barra").trim()||g.getPropertyValue("--bg").trim()||"#EDF1F0"}
 try{applyTema(localStorage.getItem(TEMA_KEY)||"auto")}catch{}
-try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>applyTema(S.cfg.tema))}catch{}
+const conferirTema=()=>{if(!document.hidden)applyTema(S.cfg.tema,true)};
+setInterval(conferirTema,60000);document.addEventListener("visibilitychange",conferirTema);
 function mergeCfg(saved){
   const c=clone(DEFAULT_CFG);if(!saved)return c;
   for(const k of Object.keys(saved)){
@@ -483,6 +591,8 @@ function mergeCfg(saved){
   for(const k of ["guardado","aporte","colchao","pequeno"]){const v=Number(c.reserva[k]);c.reserva[k]=Number.isFinite(v)&&v>=0?r2(v):D.reserva[k]}
   if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=Number.isFinite(v)&&v>=0?r2(v):null}
   c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
+  /* saldo inicial: valor pode ser negativo (cheque especial) */
+  const sb=c.saldo;c.saldo=sb&&typeof sb==="object"&&typeof sb.valor==="number"&&Number.isFinite(sb.valor)&&okYMD(sb.data)?{valor:r2(sb.valor),data:sb.data,ja:(Array.isArray(sb.ja)?sb.ja:[]).map(String)}:null;
   if(!okYM(c.reserva.inicio))c.reserva.inicio=D.reserva.inicio;
   if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
   if(typeof c.objCat!=="string"||!c.objCat)c.objCat=D.objCat;
@@ -593,6 +703,41 @@ function yearLanc(y){
 }
 
 /* ============ cálculos ============ */
+/* Saldo inicial (cfg.saldo): quanto havia na conta em uma data. O que já aconteceu até ali está dentro do valor: tudo de
+   dias anteriores e, do próprio dia, o que já estava lançado quando o saldo foi informado (chaves em ja). Mexer nesses
+   lançamentos depois não muda o saldo; o que vem depois soma ou abate, e a sobra passa de um mês para o outro. */
+const chaveLanc=l=>(l.serie||l.id)+"~"+(l.mes||l.data.slice(0,7));
+function movimentos(y,m){ /* tudo o que mexe no caixa em um mês; ok = já recebido (ou gasto) */
+  const mk=`${y}-${pad(m+1)}`;
+  return doCaixa(monthLanc(y,m)).map(l=>({k:chaveLanc(l),data:l.data,v:-l.valor,ok:true}))
+    .concat(previstasDoMes(y,m).filter(x=>x.valor>0).map(x=>({k:(x.ent?x.ent.id:"p-"+x.id)+"~"+mk,data:ymd(y,m,x.d),v:x.valor,ok:x.ok})),
+      extrasDoMes(y,m).map(x=>({k:x.id+"~"+mk,data:x.data,v:x.valor,ok:true})));
+}
+/* Dinheiro que veio de antes do dia 1: proj conta também entradas atrasadas do mês anterior; rec, só o que caiu.
+   Sem saldo informado (ou em meses antes dele), cada mês começa do zero. */
+function saldoAnterior(y,m){
+  const sb=S.cfg.saldo,fim=y*12+m,ini=sb?mesIdx(sb.data.slice(0,7)):0;
+  if(!sb||fim<ini)return{tem:false,proj:0,rec:0};
+  const tot=ls=>ls.reduce((t,x)=>t+x.v,0),de=i=>movimentos(Math.floor(i/12),i%12);
+  let proj=sb.valor-tot(de(ini).filter(x=>x.ok&&(x.data<sb.data||x.data===sb.data&&sb.ja.includes(x.k)))),rec=proj;
+  for(let i=ini;i<fim;i++){const mv=de(i);proj+=tot(mv);rec+=tot(mv.filter(x=>x.ok))}
+  return{tem:true,proj:r2(proj),rec:r2(rec)};
+}
+/* Grava o saldo da conta agora (null apaga). */
+function definirSaldo(valor){
+  if(!cfgPronta())return false;
+  const td=todayStr(),{y,m}=parseYMD(td);
+  S.cfg.saldo=valor==null?null:{valor:r2(valor),data:td,ja:movimentos(y,m).filter(x=>x.ok&&x.data===td).map(x=>x.k)};
+  persistCfg();return true;
+}
+/* Primeiro trecho de dias seguidos com o caixa negativo, de hoje até o fim do mês. Com saldo informado, um trecho que chega
+   ao fim do mês continua pelo mês seguinte; sem ele, o mês seguinte começa do zero e não diz nada. */
+function semDinheiro(f,y,m,d){
+  const ds=f.series.slice(d-1).map(q=>({data:ymd(y,m,q.d),saldo:q.saldo})),i=ds.findIndex(q=>q.saldo<0);if(i<0)return null;
+  if(f.temSaldo&&ds.at(-1).saldo<0){const n=new Date(y,m+1,1),ny=n.getFullYear(),nm=n.getMonth();ds.push(...flowInfo(ny,nm).series.map(q=>({data:ymd(ny,nm,q.d),saldo:q.saldo})))}
+  let j=i;while(ds[j+1]?.saldo<0)j++;
+  return{de:ds[i].data,ate:ds[j].data,dias:j-i+1,falta:-Math.min(...ds.slice(i,j+1).map(q=>q.saldo))};
+}
 function flowInfo(y,m){
   const c=S.cfg,last=dim(y,m);
   /* entradas do mês no dia em que caíram de verdade (ou no dia previsto, se ainda não caíram) */
@@ -600,7 +745,7 @@ function flowInfo(y,m){
   /* Um período por dia distinto: entradas no mesmo dia (ou que caem no mesmo dia em meses curtos) dividem o período. */
   const days=[...new Set(E.map(e=>e.d))];
   const K=days.length,bounds=days.slice(1),pIdx=d=>bounds.filter(b=>b<=d).length;
-  const ls=doCaixa(monthLanc(y,m)),ex=extrasDoMes(y,m),r=rendaMes(y,m);
+  const ls=doCaixa(monthLanc(y,m)),ex=extrasDoMes(y,m),r=rendaMes(y,m),ant=saldoAnterior(y,m);
   const per=days.map((d0,i)=>({i,n:"Período "+(i+1),de:i===0?1:bounds[i-1],ate:i===K-1?last:bounds[i]-1,nome:E.filter(e=>e.d===d0).map(e=>e.nome).join(" + "),ent:0,ex:0,g:0}));
   E.forEach(e=>{per[pIdx(e.d)].ent+=e.valor});
   ex.forEach(x=>{per[pIdx(parseYMD(x.data).d)].ex+=x.valor});
@@ -610,14 +755,17 @@ function flowInfo(y,m){
   const g1=per[0].g,in1=per[0].in,sobra1=per[0].sobra,limiteR=r2(c.limite*r);
   const byDay={};ls.forEach(l=>{const d=parseYMD(l.data).d;byDay[d]=(byDay[d]||0)+l.valor});
   const fixAte=d=>E.filter(e=>e.d<=d).reduce((t,e)=>t+e.valor,0),recAte=d=>E.filter(e=>e.ok&&e.d<=d).reduce((t,e)=>t+e.valor,0);
+  const exAte=d=>sum(ex.filter(x=>parseYMD(x.data).d<=d));
   const series=[];let cumG=0;
   for(let d=1;d<=last;d++){
     cumG+=byDay[d]||0;
-    series.push({d,saldo:r2(fixAte(d)+sum(ex.filter(x=>parseYMD(x.data).d<=d))-cumG)});
+    series.push({d,saldo:r2(ant.proj+fixAte(d)+exAte(d)-cumG)});
   }
-  return{last,E,K,per,pIdx,fixAte,recAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
-    in1,in2:RS("in"),ex,ex1:per[0].ex,ex2:RS("ex"),g1,g2:RS("g"),sobra1,sobra2:RS("sobra"),acum:r2(per.reduce((t,P)=>t+P.sobra,0)),renda:r,limiteR,
-    usado:r?g1/r:0,margem:r2(limiteR-g1),okLimite:g1<=limiteR,okCaixa:sobra1>=0,series};
+  /* em conta no fim do dia d: só o que já caiu */
+  const conta=d=>r2(ant.rec+recAte(d)+exAte(d)-sum(ls.filter(l=>parseYMD(l.data).d<=d))),caixa1=r2(ant.proj+sobra1);
+  return{temSaldo:ant.tem,anterior:ant.proj,conta,caixa1,last,E,K,per,pIdx,fixAte,recAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
+    in1,in2:RS("in"),ex,ex1:per[0].ex,ex2:RS("ex"),g1,g2:RS("g"),sobra1,sobra2:RS("sobra"),acum:r2(per.reduce((t,P)=>t+P.sobra,ant.proj)),renda:r,limiteR,
+    usado:r?g1/r:0,margem:r2(limiteR-g1),okLimite:g1<=limiteR,okCaixa:caixa1>=0,series};
 }
 function catTotals(y,m){
   const out={},ls=monthLanc(y,m);ls.forEach(l=>{out[l.cat]=(out[l.cat]||0)+l.valor});return out;
@@ -636,13 +784,16 @@ let DB=null,cfgChain=Promise.resolve();
 const LS_KEY="caixa-reserva-v1";
 function lsRead(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"null")}catch{return null}}
 function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,lanc:S.lanc,ent:S.ent}));return true}catch{return false}}
+/* Na nuvem, DB vazio quer dizer que a pessoa está fora da casa (foi removida, saiu da conta ou o app está trocando de casa).
+   Gravar nessa hora cairia no caminho do modo local e apagaria os dados que o aparelho guarda de quando era usado sem conta. */
+const semCasa=()=>{if(S.mode!=="nuvem"||DB)return false;toast("Nada foi salvo: você não está mais nesta casa.");return true};
 /* Modo local: só vale se o aparelho gravou mesmo. Sem espaço, volta ao que era e avisa, em vez de dizer "salvo". */
-function gravaLocal(k,nova){const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
+function gravaLocal(k,nova){if(semCasa())return false;const antes=S[k];S[k]=nova;if(lsWrite())return true;S[k]=antes;toast("Não foi possível guardar: este aparelho está sem espaço livre.");return false}
 const comItem=(a,x)=>a.some(z=>z.id===x.id)?a.map(z=>z.id===x.id?x:z):[...a,x];
 /* A configuração é gravada inteira. Se a da pessoa ainda não chegou (leitura com erro, ou sem internet e sem cópia no aparelho),
    S.cfg é só o padrão: gravar apagaria salário, categorias e objetivos. Confira antes de mudar qualquer coisa em S.cfg. */
 const SEM_CFG="Suas configurações ainda não chegaram da nuvem. Tente de novo quando a conexão voltar.";
-const cfgPronta=()=>{if(!DB||S.cfgOk)return true;toast(SEM_CFG);return false};
+const cfgPronta=()=>{if(semCasa())return false;if(!DB||S.cfgOk)return true;toast(SEM_CFG);return false};
 function persistCfg(){
   if(!cfgPronta())return;
   if(DB){
@@ -677,6 +828,8 @@ async function mudarProximos(o,novo){
   const depois=S.lanc.filter(l=>l.serie===s.id&&l.mes>o.mes);
   if(!await saveLanc({id:o.novoId,...reg}))return false;
   for(const l of depois)if(!await saveLanc({...l,serie:o.novoId}))return false;
+  /* este mês já estava dentro do saldo inicial: continua, com a chave do registro novo */
+  const sb=S.cfg.saldo;if(sb&&sb.ja.includes(chaveLanc(o))){sb.ja.push(o.novoId+"~"+mk);persistCfg()}
   return saveLanc({...s,ate:mesDe(mesIdx(o.mes)-1)});
 }
 async function pularMes(id,mk,pular){
@@ -878,6 +1031,7 @@ let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
   desligar();NV.casa=null;NV.casaId=null;limparDados();zerarPend();mostrarRede();
+  closeForm(); /* um formulário aberto é da casa anterior: não pode continuar na tela nem ser salvo */
   const u=NV.user,F=FB.F;
   if(!u){NV.estado="entrar";render();return}
   const lembrada=rapido&&casaLembrada(u);
@@ -1156,7 +1310,7 @@ document.addEventListener("change",e=>{
    em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, painelUso() em
    Ajustes, as chamadas usoTela/usar e os data-b das telas. */
 const USO_KEY="caixa-reserva-uso",USO_DIAS=14;
-const USO_ACOES=["novo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","res-edit","cat-edit","editfixa","newfixa","newent"];
+const USO_ACOES=["novo","saldo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","res-edit","cat-edit","editfixa","newfixa","newent"];
 let USO=null,usoT=null,usoAgora="",usoVistos=new Set(),usoAntes=[],usoSaiu=0;
 function usoLer(){
   if(USO)return USO;
@@ -1266,6 +1420,8 @@ function shortBRL(v){const a=Math.abs(v);const s=a>=1000?(a/1000).toLocaleString
 /* ============ PAINEL (tela inicial) ============ */
 /* Dinheiro com "R$" e centavos menores e mais claros; o texto continua igual ao de brl(). */
 const brlUn=v=>brl(v).replace(/^(-?)(R\$\s*)(.*)(,\d\d)$/,'$1<span class="un">$2</span>$3<span class="un">$4</span>');
+/* d4, d5 ou d6: quantos algarismos (com o sinal) o número grande tem, para caber na largura. */
+const tamBig=v=>"d"+Math.max(4,Math.min(6,String(Math.floor(Math.abs(v))).length+(v<0?1:0)));
 /* Linha das listas do Painel: rótulo, detalhe e valor, sempre com 56 px. t e det já chegam prontos (com esc). */
 const linha=(t,det,v,cls="",attr="")=>`<${attr?`button type="button" ${attr}`:"div"} class="linha${det?"":" uma"}"><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}<span class="v num ${cls}">${brlUn(v)}</span></${attr?"button":"div"}>`;
 /* dias entre duas datas AAAA-MM-DD (b − a), sem erro de horário de verão */
@@ -1281,39 +1437,31 @@ function podeGastar(f,d){
   if(P.i===0&&f.temLimite){const lim=f.margem<=fim;return{per:1,livre:Math.min(f.margem,fim),dias,trava:lim?"limite":"caixa",ate,prox:prox?prox.nome:""}}
   return{per:P.i+1,livre:fim,dias,trava:"caixa",ate,prox:prox?prox.nome:""};
 }
-function alertas(f,y,m,d,td){
-  const out=[],neg=f.series.find(p=>p.d>=d&&p.saldo<0);
-  if(neg)out.push(["bad",`Caixa negativo previsto em ${pad(neg.d)}/${pad(m+1)}`]);
-  if(f.temLimite&&d<f.d2){
-    const u=f.limiteR?f.g1/f.limiteR:0;
-    if(!f.okLimite)out.push(["bad",`Limite do período 1 estourado em ${brl(-f.margem)}`]);
-    else if(u>=0.8)out.push(["warn",`${Math.round(u*100)}% do limite do período 1 já usado`]);
-  }
-  return out;
-}
 function viewHome(){
-  const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),ls=doCaixa(monthLanc(y,m)),r=rendaMes(y,m);
-  /* somas arredondadas a centavos: 450,30+300,10+249,60 dá 1000,0000000000001 e o "Disponível" ficava vermelho em R$ 0,00 */
-  const feitos=ls.filter(l=>l.data<=td),real=r2(sum(feitos)),aPagar=r2(sum(ls.filter(l=>l.data>td)));
-  const exRec=r2(sum(f.ex.filter(x=>x.data<=td)));
-  const entradas=r2(f.recAte(d)+exRec),disp=r2(entradas-real),fim=f.acum;
-  const atrasadas=aReceber(y,m).filter(p=>p.st!=="prev");
+  const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),r=rendaMes(y,m),disp=f.conta(d);
+  const fluxos={[y*12+m]:f},fluxoDe=q=>fluxos[q.y*12+q.m]=fluxos[q.y*12+q.m]||flowInfo(q.y,q.m); /* a faixa pede o mesmo mês 7 vezes */
+  /* com saldo informado, a entrada atrasada do mês passado ainda faz falta na conta deste mês */
+  const ma=new Date(y,m-1,1),antes=c.saldo&&mesIdx(c.saldo.data.slice(0,7))<y*12+m?aReceber(ma.getFullYear(),ma.getMonth()):[];
+  const atrasadas=antes.concat(aReceber(y,m)).filter(p=>p.st!=="prev");
   const dia=S.dia||td,diaLs=lancEm(dia).sort((a,b)=>b.valor-a.valor);
-  const estado=dia>td?"Previsto":dia===td?"Hoje":"Realizado";
   /* faixa de 7 dias: a semana (contada a partir de hoje) em que está o dia escolhido; as setas andam 7 dias */
   const nd=s=>{const p=parseYMD(s);return Date.UTC(p.y,p.m,p.d)/864e5},ini=dateAdd(td,Math.floor((nd(dia)-nd(td))/7)*7);
   const pi=parseYMD(ini),pf=parseYMD(dateAdd(ini,6)),mesFaixa=pi.m===m&&pi.y===y?"":pi.m===pf.m?MES3[pi.m]:MES3[pi.m]+"/"+MES3[pf.m];
+  /* sem saldo informado, o mês seguinte começa do zero: o vermelho só vale no mês atual */
+  const semDin=(ds,p)=>ds>=td&&(f.temSaldo||p.y===y&&p.m===m)&&fluxoDe(p).series[p.d-1].saldo<0;
   const strip=[...Array(7)].map((_,i)=>{
-    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(lancEm(ds))),temIn=entradasEm(ds).length>0;
-    return `<button type="button" class="dchip${temIn?" has-in":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}"><span>${ds===td?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t):"–"}</em></button>`}).join("");
+    const ds=dateAdd(ini,i),p=parseYMD(ds),t=sum(doCaixa(lancEm(ds))),temIn=entradasEm(ds).length>0,sd=semDin(ds,p);
+    return `<button type="button" class="dchip${temIn?" has-in":""}${sd?" sem-din":""}" data-act="dia" data-d="${ds}" aria-pressed="${ds===dia}" aria-label="${fullDate(ds)}${t?", "+brl(t):", sem gastos"}${temIn?", com entrada":""}${sd?", sem dinheiro em conta":""}"><span>${ds===td?"Hoje":DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}</span><b>${p.d}</b><em class="num">${t?shortBRL(t).replace(" mil","<i> mil</i><u>k</u>"):"–"}</em></button>`}).join("");
   const mkDia=dia.slice(0,7),prox=avulsos().concat(fixosEntre(mkDia,mesDe(mesIdx(mkDia)+12))).filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
-  const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
+  const dp=parseYMD(dia),fd=fluxoDe(dp),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
   /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
-  const inicio=r<=0&&!S.lanc.length;
-  const pg=podeGastar(f,d),al=alertas(f,y,m,d,td),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
+  const inicio=r<=0&&!S.lanc.length&&!c.saldo;
+  const pg=podeGastar(f,d),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
+  const sem=semDinheiro(f,y,m,d),prxM=new Date(y,m+1,1);
+  const px=doCaixa(monthLanc(y,m).concat(monthLanc(prxM.getFullYear(),prxM.getMonth()))).filter(l=>l.data>td).sort((a,b)=>a.data===b.data?b.valor-a.valor:a.data<b.data?-1:1)[0];
   const heroTip=pg.per===1&&f.temLimite
-    ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.sobra1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
+    ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.caixa1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`Caixa previsto ${pg.ate} (${brl(f.series[f.per[f.pIdx(d)].ate-1].saldo)}) dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pnl"><div class="pnl-topo"><h1>Painel</h1><span class="det">${fullDate(td)}</span>${gear()}</div>
   ${inicio?`<section class="hero" aria-label="Primeiros passos">
@@ -1324,43 +1472,38 @@ function viewHome(){
     ].map(([t,x],i)=>`<div class="passo" role="group" aria-label="Passo ${i+1} de 3"><p class="eyebrow">Passo ${i+1} de 3</p><p class="big">${t}</p><p class="sub">${x}</p></div>`).join("")}</div>
     <div class="hero-pe"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button>
       <div class="pontos" role="group" aria-label="Passos">${[0,1,2].map(i=>`<button type="button" data-act="passo" data-i="${i}" aria-label="Ver passo ${i+1}" aria-current="${i===0}"></button>`).join("")}</div></div>
-  </section>`:renda()<=0&&rendaMes(y,m)<=0?`<section class="hero" aria-label="Comece pela renda">
+  </section>`:renda()<=0&&r<=0&&!c.saldo?`<section class="hero" aria-label="Comece pela renda">
     <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
     <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
-  </section>`:`<section class="livre ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
-    <p class="rot">Pode gastar por dia${tip(heroTip)}</p>
-    ${pg.livre>0?`<p class="big num">${brlUn(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
-      :`<p class="big">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
+  </section>`:`<section class="livre conta-hoje" aria-label="Em conta hoje">
+    <p class="rot">Em conta hoje${tip(f.temSaldo?`Saldo informado em ${fmtDM(c.saldo.data)}, mais as entradas recebidas e menos os gastos lançados depois.`:"Entradas já recebidas no mês menos os gastos lançados até hoje.")}</p>
+    <p class="big num ${tamBig(disp)}${disp<0?" neg":""}"><button type="button" class="tocar" data-act="saldo" aria-label="Em conta hoje: ${brl(disp)}. Tocar para corrigir">${brlUn(disp)}</button></p>
+    ${disp<=0&&atrasadas.length?`<p class="sit ruim">Falta confirmar ${esc(atrasadas[0].nome)}</p>`:!sem?`<p class="sit">O dinheiro chega até o fim do mês</p>`
+      :`<p class="sit ruim">${sem.dias===1?`Sem dinheiro em ${fmtDM(sem.de)}`:`Sem dinheiro de ${fmtDM(sem.de)} a ${fmtDM(sem.ate)}`}</p><p class="sub">Faltam ${brl(sem.falta)} para cobrir ${sem.dias===1?"esse dia":`esses ${sem.dias} dias`}</p>`}
+  </section>
+  ${atrasadas.map(p=>`<div class="aviso"><span class="det"><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado.</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
+  ${c.saldo?"":`<div class="aviso"><span>Saldo no banco hoje</span><button type="button" class="btn" data-act="saldo">Informar</button></div>`}
+  <section data-b="painel-realizado" class="linhas" aria-label="Para se planejar">
+    ${linha(`Pode gastar por dia${tip(heroTip)}`,esc(pg.ate[0].toUpperCase()+pg.ate.slice(1)),Math.max(0,pg.livre/pg.dias))}
+    ${px?linha(esc(px.desc||catOf(px.cat)?.nome||"Sem descrição"),`Próxima conta · ${quandoVence(px.data)}`,px.valor,"",'data-act="tab" data-tab="lancamentos"'):""}
   </section>`}
   ${inicio?"":`
-  ${atrasadas.map(p=>`<div class="aviso"><span class="det"><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado. ${p.st==="fora"?"Saiu do cálculo até você confirmar.":`Ainda conta no cálculo por mais ${LIMITE_ATRASO-p.atraso+1} ${LIMITE_ATRASO-p.atraso+1===1?"dia":"dias"}.`}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
-  ${al.length?`<p class="chips">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
-  <section data-b="painel-realizado" class="linhas" aria-label="Realizado e disponível">
-    ${linha(`Disponível hoje${tip("Entradas já recebidas menos o realizado."+(exRec?" Inclui "+brl(exRec)+" de entradas extras.":""))}`,`Recebido: ${brl(entradas)}`,disp,disp<0?"neg":"")}
-    ${linha("A pagar","Depois de hoje, até o fim do mês",aPagar)}
-    ${linha(fim<0?"Falta prevista":"Sobra prevista","Caixa acumulado no fim do mês",fim,fim<0?"neg":"pos")}
-    ${linha(`Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}`,`${feitos.length} ${feitos.length===1?"lançamento":"lançamentos"}`,real)}
-  </section>
-
   <section data-b="painel-dia" class="painel-dia" aria-label="Gastos do dia">
-    <div class="dia-topo"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
+    <div class="dia-topo"><h2>Gastos do dia</h2>
       <div>${mesFaixa?`<span class="det">${mesFaixa}</span>`:""}<button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div>
     <div class="strip" role="group" aria-label="Escolha o dia">${strip}</div>
-    <div class="chips">
+    ${dia===td&&ini===td&&!enDia.length?"":`<div class="chips">
       ${ini!==td?`<button type="button" class="linkdia" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
-      <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
-      ${dia===td&&r2(saldoDia)===disp?"":`<span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>`}
+      ${dia===td?"":`<span class="chip ${saldoDia<0?"bad":"good"}">Em conta no fim do dia · ${brl(saldoDia)}</span>`}
       ${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}
-    </div>
+    </div>`}
     <div class="linhas">${diaLs.length?diaLs.map(l=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),
-        `${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}`,l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`)).join("")
+        `${quem(l)?`<b>${esc(quem(l))}</b> · `:""}${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}`,l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`)).join("")
       :`<div class="linha uma"><span class="t">Sem gastos ${dia>=td?"previstos":"lançados"}</span>${prox?`<button type="button" class="linkdia" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>
-
   <section data-b="painel-reserva" class="linhas" aria-label="Reserva de emergência">
-    ${linha(`Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}`,`de ${brl(nx.meta)} · ${esc(nx.n)}`,Rv.guard)}
-    ${c.objetivos.length?linha("Separado para objetivos","",sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo})))):""}
+    ${linha("Reserva",`de ${brl(nx.meta)}`,Rv.guard,"",'data-act="tab" data-tab="reserva"')}
   </section>`}</div>`;
 }
 
@@ -1499,26 +1642,28 @@ function saldoChart(f,y,m,H0){
   const xl=xs.map(d=>`<text x="${X(d)}" y="${H-8}" text-anchor="middle">${d}</text>`).join("");
   const line=S0.map((p,i)=>`${i?"L":"M"}${X(p.d).toFixed(1)} ${Yv(p.saldo).toFixed(1)}`).join(" ");
   const area=`${line} L${X(f.last)} ${Yv(0)} L${X(1)} ${Yv(0)} Z`;
-  const ev=f.E.map((e,i)=>[e.d,e.nome.slice(0,12)]).map(([d,t],i)=>`<line x1="${X(d)}" x2="${X(d)}" y1="${pd.t-6}" y2="${H-pd.b}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="3 3"/>
-    <text x="${Math.min(X(d)+4,W-60)}" y="${pd.t+(i%2?10:2)}" style="fill:var(--good);font-weight:600">${esc(t)}</text>`).join("");
+  /* nome ao lado da linha; perto da borda direita passa para a esquerda dela, senão sairia do desenho ou ficaria riscado.
+     n é a largura que o texto pode ocupar; o contorno na cor do fundo deixa legível quando outra linha passa por trás. */
+  const rot=(d,n,yy,cor,t)=>{const esq=X(d)+4+n>W;return `<text class="marca" x="${X(d)+(esq?-4:4)}" y="${yy}" text-anchor="${esq?"end":"start"}" style="fill:var(${cor});font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px">${esc(t)}</text>`};
   const t=new Date(),isNow=y===t.getFullYear()&&m===t.getMonth(),td=t.getDate();
-  const hoje=isNow?`<line x1="${X(td)}" x2="${X(td)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink)" stroke-width="1.2"/><text x="${Math.min(X(td)+4,W-30)}" y="${H-pd.b-6}" style="fill:var(--ink);font-weight:600">hoje</text>`:"";
+  /* linhas primeiro e nomes por último, para nenhuma linha passar por cima de um nome */
+  const ev=f.E.map(e=>`<line class="marca" x1="${X(e.d)}" x2="${X(e.d)}" y1="${pd.t-6}" y2="${H-pd.b}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="3 3"/>`).join("")
+    +(isNow?`<line class="marca" x1="${X(td)}" x2="${X(td)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink)" stroke-width="1.2"/>`:"");
+  const nomes=f.E.map((e,i)=>{const n=e.nome.slice(0,12);return rot(e.d,n.length*11,pd.t+(i%2?10:2),"--good",n)}).join("")+(isNow?rot(td,28,H-pd.b-6,"--ink","hoje"):"");
   const neg=S0.filter(p=>p.saldo<0).map(p=>`<circle cx="${X(p.d)}" cy="${Yv(p.saldo)}" r="3.5" fill="var(--bad)"/>`).join("");
   const exm=f.ex.map(x=>{const dd=parseYMD(x.data).d,pt=S0[dd-1],yy=Yv(pt.saldo);return `<path d="M${X(dd)} ${yy-7} l5 7 l-5 7 l-5 -7 z" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(x.desc||catEntOf(x.cat)?.nome||"Entrada extra")}: ${brl(x.valor)}</title></path>`}).join("");
   const last=S0[S0.length-1];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Saldo de caixa dia a dia em ${MESES[m]}. Saldo final ${brl(last.saldo)}.">
     ${grid}<line class="zero" x1="${pd.l}" x2="${W-pd.r}" y1="${Yv(0)}" y2="${Yv(0)}"/>
     <path d="${area}" fill="var(--accent)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
-    ${ev}${hoje}${neg}${exm}<circle cx="${X(last.d)}" cy="${Yv(last.saldo)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
+    ${ev}${neg}${exm}${nomes}<circle cx="${X(last.d)}" cy="${Yv(last.saldo)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
 }
 function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),td=todayStr(),tp=parseYMD(td),isNow=y===tp.y&&m===tp.m;
-  const ls=doCaixa(monthLanc(y,m)),pagos=ls.filter(l=>l.data<=td),aPagar=ls.filter(l=>l.data>td);
-  const entHoje=(isNow?f.recAte(tp.d)+sum(f.ex.filter(x=>parseYMD(x.data).d<=tp.d)):0);
-  const emCaixa=r2(entHoje-sum(pagos));
+    const emCaixa=isNow?f.conta(tp.d):0;
   const minP=f.series.reduce((a,p)=>p.saldo<a.saldo?p:a,f.series[0]);
   const per=(n,de,ate,ent,gas,sob,extra,exv)=>`<article class="panel"><h2>${n}</h2><p class="hint">Dias ${de} a ${ate}</p>
-    <dl class="kv"><dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
+    <dl class="kv">${de===1&&f.temSaldo?`<dt>Saldo no início do mês</dt><dd class="num ${f.anterior<0?"up":""}">${brl(f.anterior)}</dd>`:""}<dt>Entradas</dt><dd class="num">${brl(ent)}</dd>${exv?`<dt>· das quais extras</dt><dd class="num">${brl(exv)}</dd>`:""}<dt>Gastos</dt><dd class="num">${brl(gas)}</dd>
     <div class="sep"></div><dt>Sobra</dt><dd class="num ${sob<0?"up":""}">${brl(sob)}</dd>${extra||""}</dl></article>`;
   return head("Fluxo")+`
   <section data-b="caixa-saldo" class="panel">
@@ -1539,7 +1684,7 @@ function viewFluxo(){
       <dt>Gasto no período 1 (${pct(f.usado,1)})</dt><dd class="num">${brl(f.g1)}</dd>
       <dt>Margem</dt><dd class="num ${f.margem<0?"up":""}">${brl(f.margem)}</dd></dl>
     <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px" id="limsel">${/* um selo só, o mais grave: falta de caixa pesa mais que passar do limite */
-      !f.okCaixa?chipFor(false,"",`Falta ${brl(-f.sobra1)} de caixa no período 1`):chipFor(f.okLimite,"Dentro do limite","Acima do limite")}</p>
+      !f.okCaixa?chipFor(false,"",`Falta ${brl(-f.caixa1)} de caixa no período 1`):chipFor(f.okLimite,"Dentro do limite","Acima do limite")}</p>
   </section>`:""}`;
 }
 
@@ -1721,7 +1866,7 @@ function viewAjustes(){
   ${S.mode==="nuvem"?painelCasa():""}
   ${S.mode==="local"&&window.FIREBASE_CONFIG?.apiKey?`<section class="panel"><h2>Dividir as contas</h2><p class="hint" style="margin-top:4px">Entre com uma conta para ver as mesmas contas em vários aparelhos e com quem divide as despesas com você.</p><div style="margin-top:12px"><button type="button" class="btn" data-act="nv-nuvem">Entrar ou criar conta</button></div></section>`:""}
   ${S.mode==="local"?`<div class="banner">Dados salvos só neste aparelho. Faça um backup de vez em quando (fim da página).${tip("Os dados ficam no navegador deste aparelho. Instalado na tela inicial, o app não perde os dados sozinho, mas limpar os dados do navegador ou trocar de celular apaga tudo. Use Backup para guardar uma cópia ou levar para outro aparelho.")}</div>`:""}
-  <section class="panel"><h2>Aparência${tip("Automático segue o tema claro ou escuro do aparelho. A escolha vale em todos os aparelhos em que você abrir o app.")}</h2>
+  <section class="panel"><h2>Aparência${tip("Automático fica claro de dia e escuro depois do pôr do sol (horário de São Paulo). A escolha vale em todos os aparelhos em que você abrir o app.")}</h2>
     <div class="seg" role="group" aria-label="Fundo" style="margin-top:10px">${TEMAS.map(([k,n])=>`<button type="button" data-act="tema" data-v="${k}" aria-pressed="${(c.tema||"auto")===k}">${n}</button>`).join("")}</div></section>
   <section class="panel"><h2>Entradas do mês${tip("Até 4 entradas que você espera todo mês, com o valor e o dia de sempre. São uma previsão: quando o dinheiro cair, confirme em Lançamentos > A receber (Recebi), com a data e o valor reais. Cada período do fluxo começa no dia em que uma delas caiu.")}</h2>
     <div class="list" style="margin-top:10px">${fixas().map(x=>`<button type="button" class="item" data-act="editfixa" data-id="${esc(x.id)}">
@@ -1793,7 +1938,7 @@ function doRender(){
   $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
-  document.body.classList.toggle("tela-painel",!!$("#view .pnl"));
+  document.body.classList.toggle("tela-painel",!!$("#view .pnl"));corDaBarra();
   window.scrollTo(0,y);
   overlayDe=abriu()||overlayDe;focado()?.focus({preventScroll:true});
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
@@ -1821,6 +1966,8 @@ function syncHash(){const h=hashAtual();try{history.replaceState(null,"","#"+h)}
 function setTab(t){if(t==="ajustes"&&S.tab!=="ajustes")S.volta=hashAtual();S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
 function routeHash(){const h=location.hash.slice(1);if(!h)return false;const sub0=S.sub,t=rotaDe(h==="fluxo"?"caixa":h);if(TABS.some(x=>x[0]===t)&&(t!==S.tab||S.sub!==sub0)){S.tab=t;return true}return false}
 window.addEventListener("hashchange",()=>{if(routeHash())doRender()});
+/* teste de dia e noite pedido pelo usuário: tocar no título "Painel" */
+document.addEventListener("click",e=>{if(e.target.closest?.(".pnl-topo h1")){temaTeste=document.documentElement.dataset.tema==="escuro"?"claro":"escuro";applyTema(S.cfg.tema,true)}});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0));
 let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
 
@@ -1898,6 +2045,25 @@ function openForm(l,pre){
   focusFirst("#f-valor");
 }
 function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
+/* Saldo inicial: quanto há no banco agora (ver saldoAnterior). Abre pelo cartão do Painel ou tocando no número grande. */
+function openSaldoForm(){
+  const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay");
+  o.innerHTML=`<form class="sheet nova" id="sform" role="dialog" aria-modal="true" aria-labelledby="sd" novalidate>
+    <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+    <div class="valor"><label class="un" for="s-valor" aria-label="Saldo no banco hoje, em reais">R$</label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" required></div>
+    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(flowInfo(y,m).conta(d))}.</p>
+    <p class="det erro" id="serr" role="alert"></p>
+    <button type="submit" class="btn">Salvar</button></form>`;
+  o.hidden=false;focusFirst("#s-valor");
+}
+document.addEventListener("submit",ev=>{
+  if(ev.target.id!=="sform")return;ev.preventDefault();
+  const v=parseMoney($("#s-valor").value);
+  if(!Number.isFinite(v)){$("#serr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
+  if(!definirSaldo(v))return;
+  closeForm();toast("Saldo salvo.");render();
+});
+document.addEventListener("input",e=>{const v=e.target.closest?.(".valor");if(v)v.classList.toggle("longo",e.target.value.length>8)});
 function openFixaForm(x){
   const novo=!x,n=S.cfg.fixas.length;
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}
@@ -2078,6 +2244,7 @@ function parseBackup(txt){
   return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
 }
 async function importBackup(b){
+  if(semCasa())return false;
   if(DB){
     try{
       const keepL=new Set(b.lanc.map(l=>l.id)),keepE=new Set(b.ent.map(e=>e.id));
@@ -2224,7 +2391,8 @@ document.addEventListener("click",async e=>{
   if(a==="bkpaste")return openBackupForm();
   if(a==="impabrir")return openImportForm();
   if(a==="novo")return openForm();
-  if(a==="tema"){if(!cfgPronta())return;S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
+  if(a==="saldo")return cfgPronta()?openSaldoForm():undefined;
+  if(a==="tema"){if(!cfgPronta())return;temaTeste="";S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="res-edit"){S.resEdit=!S.resEdit;return doRender()}
   if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
   if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}

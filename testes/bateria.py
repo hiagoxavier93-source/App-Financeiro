@@ -463,7 +463,6 @@ def tema_claro_escuro(p):
     bg = lambda c: c.ev("getComputedStyle(document.body).backgroundColor")
     ESC, CLA = "rgb(13, 26, 29)", "rgb(237, 241, 240)"
     c = Ctx(p)
-    assert c.ev("S.cfg.tema") == "auto" and bg(c) == CLA
     c.tab("ajustes")
     c.pg.click("[data-act=tema][data-v=escuro]")
     assert bg(c) == ESC and c.ev("__store.config.main.tema") == "escuro"
@@ -476,18 +475,21 @@ def tema_claro_escuro(p):
     c.pg.emulate_media(color_scheme="dark"); c.ev("document.documentElement.dataset.theme='dark'")
     c.pg.click("[data-act=tema][data-v=claro]")
     assert bg(c) == CLA, bg(c)
+    # Automático: claro de dia e escuro depois do pôr do sol em São Paulo (dezembro: perto de 18h45, ou 21h45 em UTC)
     c.pg.click("[data-act=tema][data-v=auto]")
-    assert bg(c) == ESC, "Automático deveria seguir o aparelho escuro"
+    for hora, cor in (("2026-12-06T12:00:00Z", CLA), ("2026-12-06T21:20:00Z", CLA), ("2026-12-06T22:10:00Z", ESC), ("2026-12-07T08:40:00Z", CLA), ("2026-06-21T21:00:00Z", ESC)):
+        c.pg.clock.set_system_time(hora); c.ev("conferirTema()")
+        assert bg(c) == cor, (hora, bg(c))
     assert not c.erros, c.erros
     c.close()
     # escolha gravada volta ao abrir de novo
-    c = Ctx(p, seed(cfg=dict(CFG, tema="escuro")))
+    c = Ctx(p, seed(cfg=dict(CFG, tema="escuro"))); c.tab("ajustes")  # o Painel tem fundo próprio
     assert bg(c) == ESC and c.ev("document.documentElement.dataset.tema") == "escuro"
     c.close()
     # modo local
     c = Ctx(p, local=True)
     c.tab("ajustes"); c.pg.click("[data-act=tema][data-v=escuro]")
-    c.pg.reload(); c.pg.wait_for_function("S.ready")
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); c.tab("ajustes")
     assert c.ev("S.cfg.tema") == "escuro" and bg(c) == ESC
     c.close()
 
@@ -805,7 +807,7 @@ def aviso_depois_de_salvar_mostra_o_efeito(p):
     c.pg.click("#fab")
     c.pg.fill("#f-valor", "100"); c.pg.select_option("#f-cat", "compras")
     c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
-    t = c.txt("#toast"); hero = c.txt(".livre .big")
+    t = c.txt("#toast"); hero = c.txt("[data-b=painel-realizado] .linha .v")
     assert t.startswith("Lançamento salvo. Agora pode gastar ") and t.endswith(" por dia."), t
     assert hero in t, (hero, t)
     # sem folga: o aviso diz até quando
@@ -959,7 +961,7 @@ def app_novo_sem_renda_pre_preenchida(p):
     c.pg.wait_for_function("document.activeElement.id==='x-valor'")
     c.pg.keyboard.type("3000"); c.pg.click("#xform [type=submit]")
     c.pg.wait_for_function("!document.body.innerText.includes('Informe sua renda')")
-    assert "R$ 3.000,00 livres" in c.txt().replace(NB, " "), c.txt()
+    assert "Em conta hoje" in c.txt() and "Falta confirmar Salário" in c.txt() and "R$ 115,38" in c.txt(), c.txt()
     assert not c.erros, c.erros
     c.close()
 
@@ -1010,7 +1012,7 @@ def primeiro_uso_mostra_tres_passos(p):
         c.pg.click(".hero-pe [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
         c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
         t = c.txt()
-        assert "realizado até hoje" in t.lower() and "Monte sua reserva" not in t, t
+        assert "em conta hoje" in t.lower() and "Monte sua reserva" not in t, t
         assert not c.erros, c.erros
         c.close()
 
@@ -1057,7 +1059,7 @@ def backup_copiar_e_restaurar(p):
     assert c.ev("S.lanc.length") == 18, "backup restaurado não ficou salvo no aparelho"
     c.tab("painel")
     t = c.txt()
-    for e in ["R$ 1.575,00", "Sobra prevista Caixa acumulado no fim do mês R$ 3.014,36"]:  # 1.014,36 + 2.000 da entrada extra
+    for e in ["R$ 86,70", "Sem dinheiro de 08/12 a 14/12"]:  # a entrada extra de 2.000 no dia 15 encurta os dias sem dinheiro
         assert e in t, f"faltou {e} após restaurar: {t[:300]}"
     assert not c.erros, c.erros
     c.close()
@@ -1633,6 +1635,53 @@ def nuvem_casal_em_tempo_real(b, url):
 
 
 @nuvem_teste
+def nuvem_removida_com_formulario_aberto_nao_grava(b, url):
+    """Quem é removido da casa com um formulário aberto não pode continuar salvando: o app dizia "Lançamento salvo" e
+    gravava por cima dos dados do modo local guardados no mesmo aparelho."""
+    a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com")
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready"); a.esperar("NV.casa.membros.length===2")
+    # dados que Ana já tinha no aparelho, de quando usava sem conta
+    bb.ev("""localStorage.setItem(LS_KEY,JSON.stringify({cfg:clone(DEFAULT_CFG),lanc:[{id:"velho",data:"2026-01-05",desc:"Antigo",cat:"lazer",valor:10}],ent:[]}))""")
+    local = bb.ev("localStorage.getItem(LS_KEY)")
+    bb.pg.click("#fab"); bb.pg.fill("#f-valor", "50"); bb.pg.select_option("#f-cat", "mercado")
+    a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
+    bb.esperar("NV.estado==='semcasa'", 10000)
+    assert bb.ev("$('#overlay').hidden"), "o formulário da casa antiga continuou aberto"
+    # e, se algo ainda tentar gravar sem casa (parcelas no meio, desfazer), não vai para o modo local nem diz que salvou
+    r = bb.ev("""async()=>[await saveLanc({id:"x1",data:todayStr(),desc:"x",cat:"lazer",valor:5,forma:"Pix",motivo:""}),await removeLanc("velho"),
+      await saveEnt({id:"e1",data:todayStr(),desc:"x",cat:"esalario",valor:5,rep:"nao"}),cfgPronta(),await importBackup({cfg:clone(DEFAULT_CFG),lanc:[],ent:[]})]""")
+    assert r == [False] * 5, r
+    bb.ev("persistCfg()")
+    assert bb.ev("localStorage.getItem(LS_KEY)") == local, "gravou por cima dos dados do modo local"
+    assert "casa" in bb.txt("#toast"), bb.txt("#toast")
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_saldo_inicial_vale_nos_dois_celulares(b, url):
+    a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com")
+    a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
+    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
+    bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com")
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready"); a.esperar("NV.casa.membros.length===2")
+    conta = "(()=>{const p=parseYMD(todayStr());return flowInfo(p.y,p.m).conta(p.d)})()"
+    gasto = "v=>saveLanc({id:uid(),data:todayStr(),desc:'x',cat:'mercado',valor:v,forma:'Pix',motivo:'',por:meuUid()})"
+    a.ev(gasto, 40); bb.esperar("S.lanc.length===1")
+    a.ev("setTab('painel');openSaldoForm()"); assert "vocês dois" in a.txt("#sform")
+    a.pg.fill("#s-valor", "800"); a.pg.click("#sform [type=submit]")
+    bb.esperar("S.cfg.saldo&&S.cfg.saldo.valor===800"); assert bb.ev(conta) == 800
+    bb.ev(gasto, 25); a.esperar("S.lanc.length===2"); assert a.ev(conta) == bb.ev(conta) == 775
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
 def nuvem_email_confirmado_fora_do_app(b, url):
     """Caso real: a pessoa confirma o e-mail pelo link e depois abre o app de novo (sem tocar em Já confirmei).
     O app não pode cair em 'Não foi possível conectar' e precisa mostrar o convite sozinho."""
@@ -2006,8 +2055,6 @@ def objetivo_guardar_sai_do_caixa_e_usar_nao_sai_de_novo(p):
     c.tab("lancamentos")
     t = c.txt()
     assert "pago com Quarto das crianças" in t and "para Quarto das crianças" in t, t
-    c.tab("painel")
-    assert "Separado para objetivos R$ 500,00" in c.txt()
     assert not c.erros, c.erros
     c.close()
 
@@ -2105,6 +2152,7 @@ def contraste_textos_pequenos_nos_dois_temas(p):
         for t, sel in (("painel", "#view .chip"), ("lancamentos", "#view .pill"), ("caixa", "#view .chip"),  # o limite saiu do Resumo e ficou só em Caixa
                        ("padroes", "#view td.num[style*=color-mix]")):
             c.tab(t)
+            if t == "painel": c.pg.click(".dchip:nth-child(3)")  # hoje não tem selo: repetiria o número do topo
             achados = c.ev(CONTRASTE_JS, sel)
             assert achados, f"nada encontrado para {sel} em {t}"
             ruins += [(t, *x) for x in achados if x[1] < 4.5]
@@ -2123,6 +2171,24 @@ def graficos_sem_texto_cortado(p):
                 return [...s.querySelectorAll('text')].filter(x=>{const b=x.getBBox();return b.x<-0.5||b.x+b.width>W+0.5}).map(x=>x.textContent)})""")
             assert not fora, f"{t} @ {w}px: rótulo cortado {fora}"
         c.close()
+
+
+@teste
+def grafico_do_caixa_rotulos_no_fim_do_mes(p):
+    """Nos últimos dias do mês, "hoje" ficava riscado pela própria linha e o nome da entrada saía do desenho."""
+    for w, dia, fx in ((390, 31, [("Salário", 5), ("Vale", 20)]), (390, 29, [("Salário", 5), ("Adiantamento", 28)]),
+                       (390, 26, [("Salário", 30)]), (390, 1, [("Salário", 1), ("Vale", 15)]), (1200, 31, [("Salário", 5), ("MMMMMMMMMMMM", 31)])):
+        cfg = {**CFG, "fixas": [{"id": f"f{i}", "nome": n, "valor": 4000, "dia": d} for i, (n, d) in enumerate(fx)]}
+        c = Ctx(p, seed(cfg=cfg), width=w, time=f"2026-12-{dia:02d}T12:00:00")
+        c.tab("caixa")
+        r = c.ev("""(()=>{const s=document.querySelector('#view svg.chart'),W=s.viewBox.baseVal.width,ls=[...s.querySelectorAll('line.marca')];
+          return [...s.querySelectorAll('text.marca')].map((t,i)=>{const b=t.getBBox(),x=+ls[i].getAttribute('x1');
+            return{t:t.textContent,cortado:b.x<0||b.x+b.width>W,riscado:x>b.x&&x<b.x+b.width,
+              porCima:ls.some(l=>t.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING)}})})()""")
+        assert [x["t"] for x in r] == [n for n, _ in fx] + ["hoje"], r
+        ruins = [x for x in r if x["cortado"] or x["riscado"] or x["porCima"]]
+        c.close()
+        assert not ruins, f"dia {dia} @ {w}px: {ruins}"
 
 
 @teste
@@ -2195,6 +2261,137 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
             assert not cobre, f"{t} @ {w}px: botão + cobre {cobre}"
         c.close()
 
+
+
+# ---------------------------------------------------------------- saldo inicial da conta
+def gasto(i, data, valor, **k):
+    return {"id": i, "data": data, "desc": i, "cat": "mercado", "valor": valor, "forma": "Pix", "motivo": "Necessidade", **k}
+
+
+CONTA = "(()=>{const p=parseYMD(todayStr());return flowInfo(p.y,p.m).conta(p.d)})()"
+
+
+@teste
+def saldo_inicial_vale_o_que_ja_aconteceu(p):
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[gasto("antes", "2026-12-05", 100), gasto("hoje", "2026-12-10", 50), gasto("depois", "2026-12-15", 300)]),
+            time="2026-12-10T12:00:00")
+    antes = c.ev("[flowInfo(2026,11).anterior,flowInfo(2026,11).conta(10)]")
+    assert antes[0] == 0
+    c.ev("definirSaldo(1000)")
+    assert c.ev("__store.config.main.saldo") == {"valor": 1000, "data": "2026-12-10", "ja": ["hoje~2026-12"]}, c.ev("__store.config.main.saldo")
+    assert c.ev(CONTA) == 1000
+    s = c.ev("(()=>{const f=flowInfo(2026,11);return{d10:f.series[9].saldo,d15:f.series[14].saldo,fim:f.series.at(-1).saldo,acum:f.acum,jan:flowInfo(2027,0).anterior,nov:flowInfo(2026,10).anterior}})()")
+    assert s["d10"] == 1000 and s["d15"] == 700 and s["fim"] == s["acum"] == s["jan"] == 4500 and s["nov"] == 0, s
+    salvar = "l=>saveLanc({desc:l.id,cat:'mercado',forma:'Pix',motivo:'',...l})"
+    c.ev(salvar, {"id": "novo", "data": "2026-12-10", "valor": 30}); assert c.ev(CONTA) == 970      # gasto de hoje, depois de informar
+    c.ev(salvar, {"id": "esquecido", "data": "2026-12-08", "valor": 77}); assert c.ev(CONTA) == 970  # já tinha saído da conta
+    c.ev(salvar, {"id": "antes", "data": "2026-12-05", "valor": 120}); assert c.ev(CONTA) == 970     # corrigir o passado não mexe no saldo
+    c.ev("removeLanc('hoje')"); assert c.ev(CONTA) == 970
+    c.ev(salvar, {"id": "depois", "data": "2026-12-10", "valor": 300}); assert c.ev(CONTA) == 670    # "Paguei hoje"
+    # um gasto que estava no saldo e na verdade ainda vai sair passa a contar no dia novo
+    c.ev(salvar, {"id": "antes", "data": "2026-12-20", "valor": 120})
+    assert c.ev(CONTA) == 670 and c.ev("flowInfo(2026,11).series[19].saldo") == 670 + 3800 - 120
+    # Painel e Fluxo usam o mesmo número
+    c.tab("painel"); assert "R$ 670,00" in c.txt(".conta-hoje .big"), c.txt()
+    c.tab("fluxo"); assert "R$ 670,00" in c.txt(".emcaixa") and "Saldo no início do mês" in c.txt(), c.txt()
+    c.ev("definirSaldo(null)"); assert c.ev("[S.cfg.saldo,flowInfo(2026,11).temSaldo]") == [None, False]
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def saldo_passa_de_um_mes_para_o_outro(p):
+    # adiantamento de dezembro atrasado: não está em conta em janeiro, mas ainda é esperado e o Painel cobra a confirmação
+    cfg = cfg_entradas()
+    c = Ctx(p, seed(cfg=dict(cfg, saldo={"valor": 200, "data": "2026-12-15", "ja": []}, fixas=[dict(x, dia=30) if x["id"] == "adi" else x for x in cfg["fixas"]]),
+                    ent=dict(SAL_OK), lanc=[gasto("a", "2026-12-20", 150), gasto("aluguel", "2027-01-02", 90)]), time="2027-01-01T12:00:00")
+    f = c.ev("(()=>{const f=flowInfo(2027,0);return[f.anterior,f.conta(1),f.series[0].saldo]})()")
+    assert f == [3850, 50, 3850], f
+    t = c.txt(); assert "R$ 50,00" in t and "Adiantamento previsto para 30/12 ainda não foi lançado" in t, t
+    c.pg.click("#view [data-act=recebi]"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
+    assert c.ev("flowInfo(2027,0).conta(1)") == 3850 and "ainda não foi lançado" not in c.txt(), c.txt()
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def dias_sem_dinheiro_atravessam_o_mes(p):
+    cfg = dict(CFG, fixas=[{"id": "sal", "nome": "Salário", "valor": 3000, "dia": 5}], entradasDesde="2026-12")
+    c = Ctx(p, seed(cfg=dict(cfg, saldo={"valor": 100, "data": "2026-12-28", "ja": []}), lanc=[gasto("luz", "2026-12-30", 180)]), time="2026-12-28T12:00:00")
+    t = c.txt(); assert "Sem dinheiro de 30/12 a 04/01" in t and "Faltam R$ 80,00 para cobrir esses 6 dias" in t, t
+    assert c.ev("document.querySelectorAll('.dchip.sem-din').length") == 5, "30/12 a 03/01 na faixa"
+    c.close()
+    # sem saldo informado, janeiro começa do zero: não dá para dizer que faltará dinheiro nele
+    c = Ctx(p, seed(cfg=cfg, ent={"s": {"data": "2026-12-05", "desc": "Salário", "cat": "esalario", "valor": 3000, "rep": "nao", "ate": "", "prev": "sal"}}, lanc=[gasto("luz", "2027-01-02", 180)]), time="2026-12-28T12:00:00")
+    assert "O dinheiro chega até o fim do mês" in c.txt() and c.ev("document.querySelectorAll('.dchip.sem-din').length") == 0, c.txt()
+    c.close()
+
+
+@teste
+def saldo_e_gasto_de_todo_mes(p):
+    # aluguel de hoje já está no saldo; mudar "este e os próximos" troca o registro, mas não pode abater o mês de novo
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[gasto("alug", "2026-11-10", 900, rep="mes", dia=10, ate="", pulos=[])]), time="2026-12-10T12:00:00")
+    c.ev("definirSaldo(500)"); assert c.ev("S.cfg.saldo.ja") == ["alug~2026-12"]
+    c.ev("(()=>{const o=lancPor('alug~2026-12');return mudarProximos(o,{data:o.data,desc:o.desc,cat:o.cat,valor:950,forma:'Pix',motivo:''})})()")
+    c.pg.wait_for_timeout(50)
+    assert c.ev(CONTA) == 500 and c.ev("monthLanc(2026,11).map(l=>l.valor)") == [950], c.ev("S.cfg.saldo")
+    assert c.ev("flowInfo(2027,0).series[9].saldo-flowInfo(2027,0).series[8].saldo") == -950
+    c.close()
+
+
+@teste
+def saldo_estragado_e_ignorado_e_configuracao_antiga_nao_muda(p):
+    c = Ctx(p)
+    assert c.ev("S.cfg.saldo") is None and c.ev("flowInfo(2027,0).anterior") == 0
+    for ruim in ("x", {"valor": "abc", "data": "2026-12-01"}, {"valor": None, "data": "2026-12-01"}, {"valor": 10, "data": "2026-13-01"}, []):
+        assert c.ev("v=>mergeCfg({saldo:v}).saldo", ruim) is None, ruim
+    assert c.ev("mergeCfg({saldo:{valor:-50.129,data:'2026-12-01'}}).saldo") == {"valor": -50.13, "data": "2026-12-01", "ja": []}
+    # o saldo vai no backup e volta
+    c.ev("definirSaldo(321)"); assert c.ev("parseBackup(backupJSON()).cfg.saldo.valor") == 321
+    c.close()
+
+
+@teste
+def informar_e_corrigir_o_saldo_no_painel(p):
+    c = Ctx(p, local=True)
+    c.ev("(()=>{S.cfg.fixas[0].valor=3000;lsWrite();doRender()})()")
+    assert "Saldo no banco hoje" in c.txt(), c.txt()
+    c.pg.click(".aviso [data-act=saldo]"); c.pg.click("#sform [type=submit]")
+    assert "Informe quanto há na conta" in c.txt("#sform") and c.ev("S.cfg.saldo") is None
+    assert "O app calcula R$ 0,00" in c.txt("#sform")
+    c.pg.fill("#s-valor", "1.234,56"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50)
+    assert "R$ 1.234,56" in c.txt(".conta-hoje .big") and "Saldo no banco hoje" not in c.txt(), c.txt()
+    c.pg.click(".conta-hoje .tocar"); c.pg.fill("#s-valor", "0"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50)
+    assert "R$ 0,00" in c.txt(".conta-hoje .big"), c.txt()
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); assert c.ev("S.cfg.saldo.valor") == 0 and "Saldo no banco hoje" not in c.txt()
+    c.close()
+    # qualquer valor cabe na tela
+    for w in (320, 390, 1200):
+        c = Ctx(p, width=w)
+        for v in (9876.54, -9876.54, 98765.43, -98765.43, 876543.21):
+            c.ev("v=>{definirSaldo(v);doRender()}", v)
+            r = c.ev("[$('.tocar').getBoundingClientRect().right,document.documentElement.scrollWidth,$('.tocar').getClientRects().length]")
+            assert r[0] <= w - 16 and r[1] <= w and r[2] == 1, (w, v, r)
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def painel_dia_e_noite(p):
+    c = Ctx(p, time="2026-12-06T15:00:00")
+    cor = "getComputedStyle(document.body).getPropertyValue('--accent').trim()"
+    assert c.ev("document.documentElement.dataset.tema") == "claro"
+    dia = c.ev(cor)
+    c.pg.click(".pnl-topo h1"); assert c.ev("document.documentElement.dataset.tema") == "escuro"
+    c.pg.clock.run_for(1700); c.pg.wait_for_timeout(1700)
+    assert c.ev(cor) != dia and c.ev("$('meta[name=theme-color]').content") == "#0D1A1D"
+    # o fundo desenhado é só do Painel
+    assert c.ev("getComputedStyle($('#fundo')).display") == "block"
+    c.tab("lancamentos"); assert c.ev("getComputedStyle($('#fundo')).display") == "none"
+    # escolher em Ajustes desfaz o teste do título
+    c.tab("ajustes"); c.pg.click("[data-act=tema][data-v=claro]"); assert c.ev("document.documentElement.dataset.tema") == "claro"
+    assert not c.erros, c.erros
+    c.close()
 
 
 @teste
@@ -2375,7 +2572,7 @@ def adiantamento_que_caiu_antes_muda_periodo_e_painel(p):
     # caso real: adiantamento previsto para 18/12 caiu em 17/12
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-17T09:00:00")
     t = c.txt()
-    assert "Sem folga" in t and "Faltam R$ 959,64" in t, t[:300]
+    assert "Sem dinheiro em 17/12" in t and "Faltam R$ 959,64 para cobrir esse dia" in t, t[:300]
     assert c.ev("flowInfo(2026,11).per[1].de") == 18
     c.tab("lancamentos")
     assert "A receber" in c.txt() and "Adiantamento" in c.txt("#sec-areceber + .dayc")
@@ -2396,7 +2593,7 @@ def adiantamento_que_caiu_antes_muda_periodo_e_painel(p):
     assert c.ev("document.querySelectorAll('#list .item[data-act=editent]').length") == 2
     c.tab("painel")
     t = c.txt()
-    assert "R$ 67,62" in t and "Recebido: R$ 8.800,00" in t, t[:400]
+    assert "R$ 67,62" in t and "Em conta hoje" in t and "R$ 2.840,36" in t, t[:400]
     assert not c.erros, c.erros
     c.close()
 
@@ -2431,12 +2628,12 @@ def entrada_pelo_mais_liga_na_previsao_e_excluir_devolve(p):
 def entrada_atrasada_avisa_e_sai_do_calculo_depois_de_5_dias(p):
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-19T09:00:00")
     t = c.txt()
-    assert "Adiantamento previsto para 18/12 ainda não foi lançado" in t and "por mais 5 dias" in t, t[:400]
+    assert "Adiantamento previsto para 18/12 ainda não foi lançado" in t and "Falta confirmar Adiantamento" in t, t[:400]
     assert c.ev("rendaMes(2026,11)") == 8800
     c.close()
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-24T09:00:00")
     t = c.txt()
-    assert "Saiu do cálculo até você confirmar" in t, t[:400]
+    assert "ainda não foi lançado" in t and "Falta confirmar Adiantamento" in t, t[:400]
     assert c.ev("rendaMes(2026,11)") == 5000
     c.pg.click("#view [data-act=recebi]"); c.pg.wait_for_timeout(100)
     assert c.ev("$('#e-prev').value") == "adi" and c.ev("$('#e-data').value") == "2026-12-24"
@@ -2539,8 +2736,8 @@ def telas_enxutas_sem_blocos_repetidos(p):
     assert c.ev("document.querySelectorAll('.dchip').length") == 7
     c.pg.click(".dchip:nth-child(3)")
     t = c.txt()
-    assert "21 de dezembro" not in t and "Previsto · R$ 126,00" in t, t
-    assert "Disponível · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
+    assert "21 de dezembro" not in t and "Dentista" in t, t
+    assert "Em conta no fim do dia · " + c.ev("brl(flowInfo(2026,11).series[20].saldo)").replace(NB, " ") in t, t
     # as setas andam 7 dias e mantêm o dia da semana; o dia escolhido fica sempre à vista
     DIAS = "[...document.querySelectorAll('.dchip b')].map(b=>b.textContent).join()"
     SEL = "document.querySelector('.dchip[aria-pressed=true]').dataset.d"
@@ -2551,9 +2748,9 @@ def telas_enxutas_sem_blocos_repetidos(p):
     assert c.ev(DIAS) == "26,27,28,29,30,31,1" and c.ev(SEL) == "2026-12-28", c.ev(SEL)
     c.pg.click("[data-act=dianext]")
     assert "Jan" in c.txt(".dia-topo") and c.ev(SEL) == "2027-01-04", c.txt(".dia-topo")
-    c.pg.click(".painel-dia .chips .linkdia"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
+    c.pg.click(".painel-dia .chips .linkdia"); assert c.ev(SEL) == "2026-12-19" and "Salão de beleza" in c.txt(".painel-dia"), c.txt()
     c.pg.click("[data-act=diaprev]")
-    assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
+    assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "lançados" in c.txt()
     c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
     c.tab("padroes"); t = c.txt()
     assert "Por dia da semana" not in t and "Por forma de pagamento" not in t and "O que seus números dizem" not in t, t
