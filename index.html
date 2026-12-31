@@ -59,15 +59,17 @@ button{cursor:pointer}
 
 #shell{max-width:1040px;margin:0 auto;display:grid;gap:16px;min-width:0}
 #rail{display:none}
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;gap:2px;
-  background:var(--surface);border-top:1px solid var(--line);
-  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
-.tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:0;background:none;
-  color:var(--ink-2);font-size:10.5px;font-weight:500;border-radius:10px;white-space:nowrap;overflow:hidden}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
+  background:var(--surface);box-shadow:inset 0 1px 0 var(--line);
+  padding:8px max(24px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px))}
+.tab{flex:1 1 0;min-width:0;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;border:0;background:none;
+  color:var(--ink-2);font-size:13px;line-height:16px;font-weight:400;border-radius:8px;white-space:nowrap;overflow:hidden}
+/* "Lançamentos" precisa de 88 px; as duas abas de cada lado somam o mesmo, para o vão do + ficar no meio */
+#tabbar .tab:nth-child(1){flex:0 0 calc(50% - 120px)}#tabbar .tab:nth-child(2){flex:0 0 88px}
 .tab span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab svg{flex:none;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
-.tab-vao{flex:0 0 60px}
+.tab-vao{flex:0 0 64px}
 #main{min-width:0;display:grid;gap:16px;align-content:start}
 .pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .pagehead h1{font-size:24px}
@@ -161,23 +163,12 @@ button.row .name i{font-style:normal;color:var(--ink-2);margin-left:6px}button.r
 .btn.danger.armed{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 /* celular: o + fica no meio da barra de abas, sem cobrir a tela (o espaço é o .tab-vao) */
-#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(9px + env(safe-area-inset-bottom,0px));z-index:21;
-  width:52px;height:46px;border-radius:15px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-#fab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
-@media (max-width:359px){#tabbar{gap:0;padding-inline:4px}.tab-vao{flex-basis:52px}#fab{width:46px}.tab{font-size:10px;padding-inline:0}} /* telas estreitas: "Lançamentos" inteiro */
+#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:21;
+  width:48px;height:48px;border-radius:16px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
+@media (max-width:359px){#tabbar{padding-inline:8px}.tab-vao{flex-basis:48px}#tabbar .tab:nth-child(1){flex-basis:calc(50% - 112px)}.dia-topo .det{display:none}.dia-topo div button:first-of-type{width:32px}} /* telas estreitas: "Lançamentos" inteiro */
 
 .pagehead h2{font-size:16px}
-.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px}
-.dchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);min-width:0}
-.dchip span{font-size:11px;color:var(--ink-2);font-weight:500}
-.dchip b{font-family:var(--font-head);font-size:17px;line-height:1.2}
-.dchip em{font-style:normal;font-size:11px;color:var(--ink-2);white-space:nowrap}
-.dchip.has-in{box-shadow:inset 0 3px 0 var(--good)}
-.dchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.dchip[aria-pressed="true"] span,.dchip[aria-pressed="true"] em{color:var(--accent-ink);opacity:.9}
-@media (max-width:359px){.diasnav .hint{display:none}} /* telas estreitas: as setas não mudam de lugar */
-.diasnav{display:flex;align-items:center;gap:8px}.diasnav .monthnav button{width:42px;height:38px}
-.daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .tablewrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
@@ -219,11 +210,11 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 @media (min-width:900px){
   body{padding-block:24px 96px}
   #shell{grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
-  #rail{display:grid;gap:4px;position:sticky;top:24px;align-content:start}
-  #rail .brand{font-family:var(--font-head);font-weight:700;font-size:20px;letter-spacing:-.02em;padding:4px 12px 14px}
-  #rail .rail-novo{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;width:100%}
-  #rail .rail-novo svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
-  #rail .tab{flex-direction:row;gap:10px;font-size:14px;padding:10px 12px;justify-content:flex-start}
+  #rail{display:grid;gap:8px;position:sticky;top:24px;align-content:start}
+  #rail .brand{font-family:var(--font-head);font-weight:700;font-size:16px;line-height:24px;padding:8px 16px}
+  #rail .rail-novo{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;width:100%;height:48px;padding:0 8px;white-space:nowrap;font-size:16px}
+  #rail .rail-novo svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
+  #rail .tab{flex-direction:row;gap:8px;font-size:16px;line-height:24px;padding:0 16px;justify-content:flex-start}
   #tabbar{display:none}
   #fab{display:none} /* no computador o botão fica no menu lateral */
   #toast{bottom:28px}
@@ -247,7 +238,6 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero .eyebrow{color:inherit;opacity:.85}.hero .info{color:inherit;border-color:currentColor}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
 .hero .big{font-family:var(--font-head);font-weight:700;letter-spacing:-.02em;font-size:34px;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
-.hero.tight{background:var(--bad-soft);color:var(--bad)}
 /* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
 .passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
 .passos::-webkit-scrollbar{display:none}
@@ -304,6 +294,60 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
   .topo{gap:8px}.topo h1{flex:1;font-size:22px}.topo .tools{display:contents}.topo .today-btn{order:1}
   .topo .longo{display:none}.topo .curto{display:inline}.topo .monthnav .lbl{min-width:56px}}
 @media (max-width:369px){.topo h1{flex:1}.topo .tools{order:1;flex:1 1 100%}}
+/* ===== Painel: uma resposta grande e o resto em listas =====
+   Grade de 8: todo espaço, altura de linha e altura de bloco é múltiplo de 8; margem lateral de 24.
+   Só 4 tamanhos de letra (72 número, 28 títulos, 16 texto, 13 detalhes) e 3 pesos (400, 600, 700).
+   Divisórias são sombras internas para não somar 1 px à altura das linhas. */
+body.tela-painel{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.pnl{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:640px;font-size:16px;line-height:24px}
+.pnl p{margin:0}
+.pnl h1,.pnl h2{font-size:28px;line-height:32px;font-weight:700}
+.pnl .det{font-size:13px;line-height:16px;font-weight:400;color:var(--ink-2)}
+.pnl-topo{display:flex;align-items:center;gap:16px;height:48px;margin-bottom:-8px}
+.pnl-topo .det{margin-left:auto;text-align:right}
+.pnl .gear{width:24px;height:48px;padding:0;border:0;border-radius:8px;background:none;position:relative}
+.pnl .gear::after{content:"";position:absolute;inset:0 -12px}
+.pnl svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pnl .info{width:16px;height:16px;margin-left:8px;border-width:1.5px;font:600 13px/1 var(--font-body);vertical-align:1px}
+.pnl .info::after{inset:-14px}
+.un{font-weight:400;line-height:0;color:var(--ink-2)}
+.livre .big{font-family:var(--font-head);font-weight:700;font-size:72px;line-height:72px;letter-spacing:-.04em}
+.livre .big .un{font-size:28px;letter-spacing:0}
+.livre .rot,.livre .sub{color:var(--ink-2)}
+.livre .sub{margin-top:8px}
+.livre.tight .big{color:var(--bad)}
+.pnl .chips{display:flex;flex-wrap:wrap;gap:8px}
+.pnl .chip{padding:0 8px;gap:8px;font-size:13px;line-height:24px}
+.pnl .chip::before{width:8px;height:8px}
+.linhas{display:grid;grid-template-columns:minmax(0,1fr)}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-content:center;align-items:center;width:100%;height:56px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;box-shadow:inset 0 1px 0 var(--line)}
+.linha .t,.linha .det{grid-column:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linha .v{grid-row:1/3;grid-column:2;font-weight:600;white-space:nowrap}
+.linha .v:only-of-type,.linha.uma .v{grid-row:1}
+.linha .v .un{font-size:13px}
+.linha .v.neg,.linha .v.neg .un{color:var(--bad)}.linha .v.pos,.linha .v.pos .un{color:var(--good)}
+button.linha:hover .t{color:var(--accent)}
+.pnl .linha .info::after{inset:-14px}.linha .t:has(.info){overflow:visible}
+.pnl .aviso{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.pnl .aviso .btn{height:48px;padding:0 16px}
+.dia-topo{display:flex;align-items:center;justify-content:space-between;height:48px}
+.dia-topo div{display:flex;align-items:center}
+.dia-topo div button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
+.dia-topo div button:last-child{width:24px}
+.dia-topo .rot svg{transform:rotate(180deg)}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:8px 0 16px}
+.dchip{display:grid;justify-items:center;height:72px;padding:8px 0;border:0;border-radius:8px;background:none;min-width:0}
+.dchip span,.dchip em{font-size:13px;line-height:16px;font-style:normal;color:var(--ink-2);white-space:nowrap}
+.dchip em{letter-spacing:-.02em}
+.dchip b{font-size:16px;line-height:24px;font-weight:600}
+.dchip.has-in{box-shadow:inset 0 2px 0 var(--good)}
+.dchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.dchip[aria-pressed="true"] span,.dchip[aria-pressed="true"] em{color:var(--accent-ink)}
+.pnl .linkdia{height:24px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;line-height:24px;font-weight:600;position:relative}
+.linkdia::after{content:"";position:absolute;inset:-10px 0}
+.pnl .chips{margin:0}.painel-dia .linhas{margin-top:16px}
+@media (max-width:359px){.strip{margin-inline:-16px}.linha .det{grid-column:1/-1}.linha .v{grid-row:1}}
+@media (min-width:900px){body.tela-painel #shell{gap:32px}}
 </style>
 
 <div id="shell">
@@ -1220,6 +1264,10 @@ function niceStep(range,n){const raw=range/n,p=Math.pow(10,Math.floor(Math.log10
 function shortBRL(v){const a=Math.abs(v);const s=a>=1000?(a/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":Math.round(a).toString();return(v<0?"-":"")+s}
 
 /* ============ PAINEL (tela inicial) ============ */
+/* Dinheiro com "R$" e centavos menores e mais claros; o texto continua igual ao de brl(). */
+const brlUn=v=>brl(v).replace(/^(-?)(R\$\s*)(.*)(,\d\d)$/,'$1<span class="un">$2</span>$3<span class="un">$4</span>');
+/* Linha das listas do Painel: rótulo, detalhe e valor, sempre com 56 px. t e det já chegam prontos (com esc). */
+const linha=(t,det,v,cls="",attr="")=>`<${attr?`button type="button" ${attr}`:"div"} class="linha${det?"":" uma"}"><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}<span class="v num ${cls}">${brlUn(v)}</span></${attr?"button":"div"}>`;
 /* dias entre duas datas AAAA-MM-DD (b − a), sem erro de horário de verão */
 const diasEntre=(a,b)=>{const x=parseYMD(a),y=parseYMD(b);return Math.round((Date.UTC(y.y,y.m,y.d)-Date.UTC(x.y,x.m,x.d))/864e5)};
 /* "Amanhã" / "Em 4 dias" para contas a pagar */
@@ -1261,14 +1309,13 @@ function viewHome(){
   const mkDia=dia.slice(0,7),prox=avulsos().concat(fixosEntre(mkDia,mesDe(mesIdx(mkDia)+12))).filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
   const dp=parseYMD(dia),fd=flowInfo(dp.y,dp.m),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
-  const enHtml=enDia.length?`<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px">${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}</p>`:"";
   /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
   const inicio=r<=0&&!S.lanc.length;
   const pg=podeGastar(f,d),al=alertas(f,y,m,d,td),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
   const heroTip=pg.per===1&&f.temLimite
     ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e o caixa ${pg.ate} (${brl(f.sobra1)}), dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`Caixa previsto ${pg.ate} (${brl(f.series[f.per[f.pIdx(d)].ate-1].saldo)}) dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
-  return `<div class="pagehead"><div class="hl"><h1>Painel</h1>${gear()}</div><span class="hint">${fullDate(td)}</span></div>
+  return `<div class="pnl"><div class="pnl-topo"><h1>Painel</h1><span class="det">${fullDate(td)}</span>${gear()}</div>
   ${inicio?`<section class="hero" aria-label="Primeiros passos">
     <div class="passos" tabindex="0" aria-label="Deslize para ver os próximos passos">${[
       ["Informe sua renda","Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia."],
@@ -1281,51 +1328,40 @@ function viewHome(){
     <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
     <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
     <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
-  </section>`:`<section class="hero ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
-    <p class="eyebrow">Pode gastar por dia${tip(heroTip)}</p>
-    ${pg.livre>0?`<p class="big num">${brl(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
-      :`<p class="big num">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
+  </section>`:`<section class="livre ${pg.livre<=0?"tight":""}" aria-label="Pode gastar hoje">
+    <p class="rot">Pode gastar por dia${tip(heroTip)}</p>
+    ${pg.livre>0?`<p class="big num">${brlUn(pg.livre/pg.dias)}</p><p class="sub">${brl(pg.livre)} livres ${esc(pg.ate)} · ${pg.dias} ${pg.dias===1?"dia":"dias"}</p>`
+      :`<p class="big">Sem folga</p><p class="sub">${pg.livre<0?`Faltam ${brl(-pg.livre)}`:"Nada livre"} ${esc(pg.ate)}</p>`}
   </section>`}
   ${inicio?"":`
-  ${atrasadas.map(p=>`<div class="pagohoje" style="margin:0"><span><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado. ${p.st==="fora"?"Saiu do cálculo até você confirmar.":`Ainda conta no cálculo por mais ${LIMITE_ATRASO-p.atraso+1} ${LIMITE_ATRASO-p.atraso+1===1?"dia":"dias"}.`}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
-  ${al.length?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
-  <section data-b="painel-realizado" aria-label="Realizado e disponível">
-    <div class="cards">
-      <article class="card"><p class="eyebrow">Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}</p><p class="big num">${brl(real)}</p>
-        <p class="sub">${feitos.length} ${feitos.length===1?"lançamento":"lançamentos"}</p></article>
-      <article class="card"><p class="eyebrow">Disponível hoje${tip("Entradas já recebidas menos o realizado."+(exRec?" Inclui "+brl(exRec)+" de entradas extras.":""))}</p><p class="big num ${disp<0?"neg":""}">${brl(disp)}</p>
-        <p class="sub">Recebido: ${brl(entradas)}</p></article>
-    </div>
-    <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px">
-      <span class="chip warn">A pagar: ${brl(aPagar)}</span>
-      <span class="chip ${fim<0?"bad":"good"}">${fim<0?"Falta prevista":"Sobra prevista"}: ${brl(fim)}</span>${tip("A pagar: lançamentos com data depois de hoje, até o fim do mês. Sobra ou falta prevista: caixa acumulado no fim do mês.")}</p>
+  ${atrasadas.map(p=>`<div class="aviso"><span class="det"><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado. ${p.st==="fora"?"Saiu do cálculo até você confirmar.":`Ainda conta no cálculo por mais ${LIMITE_ATRASO-p.atraso+1} ${LIMITE_ATRASO-p.atraso+1===1?"dia":"dias"}.`}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
+  ${al.length?`<p class="chips">${al.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join("")}</p>`:""}
+  <section data-b="painel-realizado" class="linhas" aria-label="Realizado e disponível">
+    ${linha(`Disponível hoje${tip("Entradas já recebidas menos o realizado."+(exRec?" Inclui "+brl(exRec)+" de entradas extras.":""))}`,`Recebido: ${brl(entradas)}`,disp,disp<0?"neg":"")}
+    ${linha("A pagar","Depois de hoje, até o fim do mês",aPagar)}
+    ${linha(fim<0?"Falta prevista":"Sobra prevista","Caixa acumulado no fim do mês",fim,fim<0?"neg":"pos")}
+    ${linha(`Realizado até hoje${tip("Lançamentos com data até hoje ("+fmtDM(td)+").")}`,`${feitos.length} ${feitos.length===1?"lançamento":"lançamentos"}`,real)}
   </section>
 
-  <section data-b="painel-dia" class="panel" aria-label="Gastos do dia">
-    <div class="pagehead"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
-      <div class="diasnav">${mesFaixa?`<span class="hint">${mesFaixa}</span>`:""}
-        <div class="monthnav"><button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button>
-        <button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div></div>
+  <section data-b="painel-dia" class="painel-dia" aria-label="Gastos do dia">
+    <div class="dia-topo"><h2>Gastos do dia${tip("Toque em um dia para ver os gastos dele. As setas andam uma semana. Disponível é o saldo estimado em conta no fim do dia: entradas até a data menos todos os gastos lançados até ela.")}</h2>
+      <div>${mesFaixa?`<span class="det">${mesFaixa}</span>`:""}<button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div>
     <div class="strip" role="group" aria-label="Escolha o dia">${strip}</div>
-    <div class="daynav">
-      ${ini!==td?`<button type="button" class="today-btn" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
+    <div class="chips">
+      ${ini!==td?`<button type="button" class="linkdia" data-act="dia" data-d="${td}">Voltar para hoje</button>`:""}
       <span class="chip ${dia>td?"warn":"mute"}">${estado} · ${brl(sum(doCaixa(diaLs)))}</span>
-      <span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>
+      ${dia===td&&r2(saldoDia)===disp?"":`<span class="chip ${saldoDia<0?"bad":"good"}">Disponível · ${brl(saldoDia)}</span>`}
+      ${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}
     </div>
-    ${enHtml}
-    <div class="list">${diaLs.length?diaLs.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
-      <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-      <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}</span>
-      <span class="v num">${brl(l.valor)}</span></button>`).join("")
-      :`<div class="empty"><strong>Sem gastos ${dia>=td?"previstos":"lançados"}</strong>${prox?`<button type="button" class="today-btn" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
+    <div class="linhas">${diaLs.length?diaLs.map(l=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),
+        `${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${quem(l)?" · "+esc(quem(l)):""}`,l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`)).join("")
+      :`<div class="linha uma"><span class="t">Sem gastos ${dia>=td?"previstos":"lançados"}</span>${prox?`<button type="button" class="linkdia" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>
 
-  <section data-b="painel-reserva" class="panel" aria-label="Reserva de emergência">
-    <div class="pagehead"><h2>Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}</h2><button type="button" class="today-btn" data-act="tab" data-tab="reserva">Abrir</button></div>
-    <div class="meter" role="img" aria-label="Reserva: ${pct(nx.p,1)} de ${nx.n}"><div class="fill ${nx.p>=1?"":""}" style="width:${nx.p*100}%"></div></div>
-    <p class="hint"><b class="num">${brl(Rv.guard)}</b> de ${brl(nx.meta)} · ${esc(nx.n)}</p>
-    ${c.objetivos.length?`<p class="hint">Separado para objetivos: <b class="num">${brl(sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo}))))}</b></p>`:""}
-  </section>`}`;
+  <section data-b="painel-reserva" class="linhas" aria-label="Reserva de emergência">
+    ${linha(`Reserva${tip("Próximo marco: "+nx.n+". Guardado: "+brl(Rv.guard)+" de "+brl(nx.meta)+(nx.meses?" · cerca de "+prazo(nx.meses)+" no aporte planejado.":"."))}`,`de ${brl(nx.meta)} · ${esc(nx.n)}`,Rv.guard)}
+    ${c.objetivos.length?linha("Separado para objetivos","",sum(c.objetivos.map(o=>({valor:objInfo(o,td).saldo})))):""}
+  </section>`}</div>`;
 }
 
 /* ============ RESUMO (antigo painel) ============ */
@@ -1757,6 +1793,7 @@ function doRender(){
   $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
+  document.body.classList.toggle("tela-painel",!!$("#view .pnl"));
   window.scrollTo(0,y);
   overlayDe=abriu()||overlayDe;focado()?.focus({preventScroll:true});
   const semNav=S.mode==="nuvem"&&NV.estado!=="ok";

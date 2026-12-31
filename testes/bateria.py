@@ -805,7 +805,7 @@ def aviso_depois_de_salvar_mostra_o_efeito(p):
     c.pg.click("#fab")
     c.pg.fill("#f-valor", "100"); c.pg.select_option("#f-cat", "compras")
     c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
-    t = c.txt("#toast"); hero = c.txt(".hero .big")
+    t = c.txt("#toast"); hero = c.txt(".livre .big")
     assert t.startswith("Lançamento salvo. Agora pode gastar ") and t.endswith(" por dia."), t
     assert hero in t, (hero, t)
     # sem folga: o aviso diz até quando
@@ -1057,7 +1057,7 @@ def backup_copiar_e_restaurar(p):
     assert c.ev("S.lanc.length") == 18, "backup restaurado não ficou salvo no aparelho"
     c.tab("painel")
     t = c.txt()
-    for e in ["R$ 1.575,00", "Sobra prevista: R$ 3.014,36"]:  # 1.014,36 + 2.000 da entrada extra
+    for e in ["R$ 1.575,00", "Sobra prevista Caixa acumulado no fim do mês R$ 3.014,36"]:  # 1.014,36 + 2.000 da entrada extra
         assert e in t, f"faltou {e} após restaurar: {t[:300]}"
     assert not c.erros, c.erros
     c.close()
@@ -2007,7 +2007,7 @@ def objetivo_guardar_sai_do_caixa_e_usar_nao_sai_de_novo(p):
     t = c.txt()
     assert "pago com Quarto das crianças" in t and "para Quarto das crianças" in t, t
     c.tab("painel")
-    assert "Separado para objetivos: R$ 500,00" in c.txt()
+    assert "Separado para objetivos R$ 500,00" in c.txt()
     assert not c.erros, c.erros
     c.close()
 
@@ -2198,6 +2198,24 @@ def botao_mais_nao_cobre_o_fim_da_tela(p):
 
 
 @teste
+def painel_grade_de_8_e_4_tamanhos_de_letra(p):
+    # blocos e linhas em múltiplos de 8, margem lateral de 24, 4 tamanhos de letra e no máximo 3 pesos (com e sem folga, com entrada atrasada)
+    for w, t in ((390, "2026-12-06T10:00:00"), (390, "2026-12-20T10:00:00"), (320, "2026-12-20T10:00:00"), (1200, "2026-12-20T10:00:00")):
+        c = Ctx(p, width=w, time=t)
+        r = c.ev("""(()=>{const fora=[],tam=new Set(),peso=new Set();
+          for(const e of document.querySelectorAll('.pnl>*,.livre>*,.linhas,.linha,.dia-topo,.strip,.dchip,.painel-dia .chips')){const q=e.getBoundingClientRect();if(q.height%8||(q.top+scrollY)%8)fora.push([e.className,q.top+scrollY,q.height])}
+          const n=document.createTreeWalker(document.querySelector('#shell'),NodeFilter.SHOW_TEXT);
+          while(n.nextNode()){const e=n.currentNode.parentElement;if(!n.currentNode.data.trim()||!e.getClientRects().length)continue;const g=getComputedStyle(e);tam.add(parseFloat(g.fontSize));peso.add(g.fontWeight)}
+          const v=document.querySelector('.pnl').getBoundingClientRect();
+          return{fora,tam:[...tam].sort((a,b)=>a-b),peso:peso.size,esq:v.left,dir:innerWidth-v.right,larg:document.documentElement.scrollWidth,
+            icone:Math.max(...[...document.querySelectorAll('.pnl svg')].map(e=>e.getBoundingClientRect().right))-v.right}})()""")
+        assert not r["fora"] and r["tam"] == [13, 16, 28, 72] and r["peso"] <= 3 and r["larg"] <= w and r["icone"] <= 0, (w, t, r)
+        assert w == 1200 or (r["esq"] == 24 and r["dir"] == 24), (w, r)
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
 def painel_gastos_do_dia_antes_da_reserva(p):
     for w in (390, 1200):
         c = Ctx(p, width=w)
@@ -2252,22 +2270,14 @@ def ajustes_volta_para_a_tela_anterior(p):
 @teste
 def painel_numero_principal_em_negrito(p):
     c = Ctx(p)
-    e = c.ev("['.hero .big','.card .big'].map(s=>{const g=getComputedStyle(document.querySelector(s));return[g.fontWeight,g.fontFamily]})")
-    assert e[0] == e[1] and e[0][0] == "700", e
+    e = c.ev("(()=>{const g=getComputedStyle(document.querySelector('.livre .big'));return[g.fontWeight,g.fontFamily]})()")
+    assert e[0] == "700" and "Space Grotesk" in e[1], e
     c.close()
 
 
 @teste
-def painel_cartoes_neutros_e_mais_na_barra(p):
-    # UX-20261219-1/2: Realizado e Disponível com o fundo dos outros cartões; no celular o + fica no meio da barra de abas
-    for tema in ("claro", "escuro"):
-        c = Ctx(p)
-        c.ev("t=>{S.cfg.tema=t;applyTema(t)}", tema); c.tab("painel")
-        fundos = c.ev("""[...document.querySelectorAll('#view .card')].filter(e=>/Realizado|Disponível/.test(e.textContent))
-          .map(e=>getComputedStyle(e).backgroundColor)""")
-        sup = c.ev("(()=>{const d=document.createElement('div');d.style.background='var(--surface)';document.body.append(d);const v=getComputedStyle(d).backgroundColor;d.remove();return v})()")
-        assert len(fundos) == 2 and all(f == sup for f in fundos), (tema, fundos, sup)
-        c.close()
+def mais_no_meio_da_barra(p):
+    # no celular o + fica no meio da barra de abas (os cartões Realizado e Disponível viraram linhas da lista)
     c = Ctx(p)
     for t in ["painel", "lancamentos", "fluxo", "reserva"]:
         c.tab(t)
@@ -2298,15 +2308,15 @@ def centavos_somados_nao_deixam_resto(p):
           for i, (d, v) in enumerate([(1, 450.3), (2, 300.1), (3, 249.6)])]
     cfg = dict(CFG, fixas=[{"id": "f1", "nome": "Salário", "valor": 1000, "dia": 1}, {"id": "f2", "nome": "Vale", "valor": 500, "dia": 20}])
     c = Ctx(p, seed(cfg=cfg, lanc=ls))
-    cls = c.ev("[...document.querySelectorAll('.card .big')].map(e=>e.className)")
-    assert not any("neg" in x for x in cls), cls
+    cls = c.ev("[...document.querySelectorAll('.linha .v')].map(e=>e.className)")
+    assert cls and not any("neg" in x for x in cls), cls
     assert not c.erros, c.erros
     c.close()
 
 @teste
 def barra_da_reserva_aparece(p):
-    # o estilo .meter saiu junto com a barra do Fluxo (PR 18) e a barra da reserva ficou com 0 px no Painel e na Reserva
-    for t in ["painel", "reserva"]:
+    # o estilo .meter saiu junto com a barra do Fluxo (PR 18) e a barra da reserva ficou com 0 px (no Painel ela virou uma linha)
+    for t in ["reserva"]:
         c = Ctx(p)
         c.tab(t)
         r = c.ev("""(()=>{const m=document.querySelector('.meter'),f=m.querySelector('.fill');
@@ -2534,14 +2544,14 @@ def telas_enxutas_sem_blocos_repetidos(p):
     # as setas andam 7 dias e mantêm o dia da semana; o dia escolhido fica sempre à vista
     DIAS = "[...document.querySelectorAll('.dchip b')].map(b=>b.textContent).join()"
     SEL = "document.querySelector('.dchip[aria-pressed=true]').dataset.d"
-    assert c.ev(DIAS) == "19,20,21,22,23,24,25" and not c.ev("!!document.querySelector('.daynav .today-btn')")
+    assert c.ev(DIAS) == "19,20,21,22,23,24,25" and not c.ev("!!document.querySelector('.painel-dia .chips .linkdia')")
     SETA = "document.querySelector('[data-act=dianext]').getBoundingClientRect().y+scrollY"; y0 = c.ev(SETA)
     c.pg.click("[data-act=dianext]")
     assert c.ev(SETA) == y0, "a seta mudou de lugar"
     assert c.ev(DIAS) == "26,27,28,29,30,31,1" and c.ev(SEL) == "2026-12-28", c.ev(SEL)
     c.pg.click("[data-act=dianext]")
-    assert "Jan" in c.txt(".diasnav") and c.ev(SEL) == "2027-01-04", c.txt(".diasnav")
-    c.pg.click(".daynav .today-btn"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
+    assert "Jan" in c.txt(".dia-topo") and c.ev(SEL) == "2027-01-04", c.txt(".dia-topo")
+    c.pg.click(".painel-dia .chips .linkdia"); assert c.ev(SEL) == "2026-12-19" and "Hoje · R$ 600,00" in c.txt(), c.txt()
     c.pg.click("[data-act=diaprev]")
     assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-12" and "Realizado" in c.txt()
     c.pg.click(".dchip:nth-child(7)"); assert c.ev(DIAS) == "12,13,14,15,16,17,18" and c.ev(SEL) == "2026-12-18"
