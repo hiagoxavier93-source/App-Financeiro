@@ -247,7 +247,7 @@ tfoot td{font-weight:700;background:var(--surface-2)}
 .hero .eyebrow{color:inherit;opacity:.85}.hero .info{color:inherit;border-color:currentColor}
 .hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
 .hero .big{font-family:var(--font-head);font-weight:700;letter-spacing:-.02em;font-size:34px;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
-.hero.tight{background:var(--bad-soft);color:var(--bad)}
+.hero.tight{background:var(--bad-soft);color:var(--bad)}.hero.tight .eyebrow,.hero.tight .sub{opacity:1} /* transparência deixava o texto pequeno abaixo de 4,5:1 */
 /* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
 .passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
 .passos::-webkit-scrollbar{display:none}
@@ -1467,17 +1467,21 @@ function saldoChart(f,y,m,H0){
   const xl=xs.map(d=>`<text x="${X(d)}" y="${H-8}" text-anchor="middle">${d}</text>`).join("");
   const line=S0.map((p,i)=>`${i?"L":"M"}${X(p.d).toFixed(1)} ${Yv(p.saldo).toFixed(1)}`).join(" ");
   const area=`${line} L${X(f.last)} ${Yv(0)} L${X(1)} ${Yv(0)} Z`;
-  const ev=f.E.map((e,i)=>[e.d,e.nome.slice(0,12)]).map(([d,t],i)=>`<line x1="${X(d)}" x2="${X(d)}" y1="${pd.t-6}" y2="${H-pd.b}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="3 3"/>
-    <text x="${Math.min(X(d)+4,W-60)}" y="${pd.t+(i%2?10:2)}" style="fill:var(--good);font-weight:600">${esc(t)}</text>`).join("");
+  /* nome ao lado da linha; perto da borda direita passa para a esquerda dela, senão sairia do desenho ou ficaria riscado.
+     n é a largura que o texto pode ocupar; o contorno na cor do fundo deixa legível quando outra linha passa por trás. */
+  const rot=(d,n,yy,cor,t)=>{const esq=X(d)+4+n>W;return `<text class="marca" x="${X(d)+(esq?-4:4)}" y="${yy}" text-anchor="${esq?"end":"start"}" style="fill:var(${cor});font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px">${esc(t)}</text>`};
   const t=new Date(),isNow=y===t.getFullYear()&&m===t.getMonth(),td=t.getDate();
-  const hoje=isNow?`<line x1="${X(td)}" x2="${X(td)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink)" stroke-width="1.2"/><text x="${Math.min(X(td)+4,W-30)}" y="${H-pd.b-6}" style="fill:var(--ink);font-weight:600">hoje</text>`:"";
+  /* linhas primeiro e nomes por último, para nenhuma linha passar por cima de um nome */
+  const ev=f.E.map(e=>`<line class="marca" x1="${X(e.d)}" x2="${X(e.d)}" y1="${pd.t-6}" y2="${H-pd.b}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="3 3"/>`).join("")
+    +(isNow?`<line class="marca" x1="${X(td)}" x2="${X(td)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink)" stroke-width="1.2"/>`:"");
+  const nomes=f.E.map((e,i)=>{const n=e.nome.slice(0,12);return rot(e.d,n.length*11,pd.t+(i%2?10:2),"--good",n)}).join("")+(isNow?rot(td,28,H-pd.b-6,"--ink","hoje"):"");
   const neg=S0.filter(p=>p.saldo<0).map(p=>`<circle cx="${X(p.d)}" cy="${Yv(p.saldo)}" r="3.5" fill="var(--bad)"/>`).join("");
   const exm=f.ex.map(x=>{const dd=parseYMD(x.data).d,pt=S0[dd-1],yy=Yv(pt.saldo);return `<path d="M${X(dd)} ${yy-7} l5 7 l-5 7 l-5 -7 z" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(x.desc||catEntOf(x.cat)?.nome||"Entrada extra")}: ${brl(x.valor)}</title></path>`}).join("");
   const last=S0[S0.length-1];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Saldo de caixa dia a dia em ${MESES[m]}. Saldo final ${brl(last.saldo)}.">
     ${grid}<line class="zero" x1="${pd.l}" x2="${W-pd.r}" y1="${Yv(0)}" y2="${Yv(0)}"/>
     <path d="${area}" fill="var(--accent)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
-    ${ev}${hoje}${neg}${exm}<circle cx="${X(last.d)}" cy="${Yv(last.saldo)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
+    ${ev}${neg}${exm}${nomes}<circle cx="${X(last.d)}" cy="${Yv(last.saldo)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
 }
 function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),td=todayStr(),tp=parseYMD(td),isNow=y===tp.y&&m===tp.m;

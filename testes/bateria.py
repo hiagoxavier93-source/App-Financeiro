@@ -2154,6 +2154,39 @@ def graficos_sem_texto_cortado(p):
 
 
 @teste
+def grafico_do_caixa_rotulos_no_fim_do_mes(p):
+    """Nos últimos dias do mês, "hoje" ficava riscado pela própria linha e o nome da entrada saía do desenho."""
+    for w, dia, fx in ((390, 31, [("Salário", 5), ("Vale", 20)]), (390, 29, [("Salário", 5), ("Adiantamento", 28)]),
+                       (390, 26, [("Salário", 30)]), (390, 1, [("Salário", 1), ("Vale", 15)]), (1200, 31, [("Salário", 5), ("MMMMMMMMMMMM", 31)])):
+        cfg = {**CFG, "fixas": [{"id": f"f{i}", "nome": n, "valor": 4000, "dia": d} for i, (n, d) in enumerate(fx)]}
+        c = Ctx(p, seed(cfg=cfg), width=w, time=f"2026-12-{dia:02d}T12:00:00")
+        c.tab("caixa")
+        r = c.ev("""(()=>{const s=document.querySelector('#view svg.chart'),W=s.viewBox.baseVal.width,ls=[...s.querySelectorAll('line.marca')];
+          return [...s.querySelectorAll('text.marca')].map((t,i)=>{const b=t.getBBox(),x=+ls[i].getAttribute('x1');
+            return{t:t.textContent,cortado:b.x<0||b.x+b.width>W,riscado:x>b.x&&x<b.x+b.width,
+              porCima:ls.some(l=>t.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING)}})})()""")
+        assert [x["t"] for x in r] == [n for n, _ in fx] + ["hoje"], r
+        ruins = [x for x in r if x["cortado"] or x["riscado"] or x["porCima"]]
+        c.close()
+        assert not ruins, f"dia {dia} @ {w}px: {ruins}"
+
+
+@teste
+def contraste_do_cartao_sem_folga(p):
+    """No cartão vermelho, "Pode gastar por dia" tinha contraste 3,8:1 no tema claro (a transparência apagava o texto)."""
+    for tema in ("claro", "escuro"):
+        c = Ctx(p)
+        c.ev("t=>{S.cfg.tema=t;applyTema(t)}", tema)
+        assert c.pg.locator(".hero.tight").count() == 1, "o exemplo deveria estar sem folga"
+        r = c.ev(r"""()=>{const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),f=rgb(getComputedStyle($('.hero.tight')).backgroundColor);
+          const L=c=>{const a=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};
+          return [...document.querySelectorAll('.hero.tight .eyebrow,.hero.tight .sub')].map(e=>{const s=getComputedStyle(e),o=+s.opacity,
+            a=L(rgb(s.color).map((v,i)=>v*o+f[i]*(1-o))),b=L(f);return+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)})}""")
+        c.close()
+        assert len(r) == 2 and min(r) >= 4.5, f"tema {tema}: contraste {r}"
+
+
+@teste
 def formulario_campos_lado_a_lado_alinhados(p):
     # 1200 px: Data e Descrição ficam na mesma linha; os botões Hoje/Ontem não podem empurrar a Data para baixo
     c = Ctx(p, width=1200)
