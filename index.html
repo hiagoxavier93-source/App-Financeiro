@@ -1929,7 +1929,9 @@ function previsoesPara(data,e){
 }
 function syncEntPrev(){
   const sel=$("#e-prev"),w=$("#e-prevwrap");if(!sel||!w)return;
-  const data=$("#e-data").value,rep=$("#e-rep").value,atual=sel.value,ps=rep==="nao"?previsoesPara(data,S.eform):[];
+  /* a ligação pedida fica guardada: ao digitar a data, o campo passa por anos e meses provisórios (0002, 01) sem essa
+     previsão; sem isso o salário confirmado virava "outra entrada" e contava duas vezes */
+  const F=S.eform,data=$("#e-data").value,rep=$("#e-rep").value,atual=F.quer??(F.prev||""),ps=rep==="nao"?previsoesPara(data,S.eform):[];
   sel.innerHTML=`<option value="">Não</option>`+ps.map(x=>`<option value="${esc(x.id)}">Sim, ${esc(x.nome)}</option>`).join("");
   sel.value=ps.some(x=>x.id===atual)?atual:"";w.hidden=!ps.length;
   /* confirmando uma previsão, repetição não se aplica; "repetir até" só aparece quando repete */
@@ -2038,11 +2040,11 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(["e-data","e-rep","e-prev"].includes(t.id)){syncEntPrev();return}
+  if(["e-data","e-rep","e-prev"].includes(t.id)){if(t.id==="e-prev"&&S.eform)S.eform.quer=t.value;syncEntPrev();return}
   if(t.id==="e-cat"&&S.eform&&$("#e-prev")&&!$("#e-prev").value){
     /* tipo salário ou adiantamento: sugere a previsão do mesmo tipo ainda aberta no mês */
     const x=previsoesPara($("#e-data").value,S.eform).find(z=>tipoDaPrevisao(z)===t.value&&!z.ok);
-    if(x){$("#e-prev").value=x.id;syncEntPrev()}return}
+    if(x){S.eform.quer=x.id;syncEntPrev()}return}
   if(["f-rep","f-data","f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
   if(t.id==="f-cat"||t.id==="f-obj"){syncObjForm();if(t.value==="__novo")$("#f-objnome")?.focus();return}
   if(t.id==="f-desc"&&S.form&&!lancPor(S.form.id)){
@@ -2057,7 +2059,10 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("input",e=>{if(e.target.id==="e-valor")syncEntPrev();if(["f-valor","f-n","f-data"].includes(e.target.id))syncResumo()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeForm()});
-$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeForm()});
+/* toque fora fecha, mas só se começou fora: selecionar o texto de um campo arrastando até a borda não pode apagar o que foi digitado */
+let tocouFora=false;
+$("#overlay").addEventListener("mousedown",e=>{tocouFora=e.target.id==="overlay"});
+$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay"&&tocouFora)closeForm()});
 /* janela aberta: o resto da tela fica inerte (Tab não sai do formulário) e, ao fechar, o foco volta a quem abriu */
 let overlayDe=null;
 new MutationObserver(()=>{const aberto=!$("#overlay").hidden;

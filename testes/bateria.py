@@ -2765,6 +2765,42 @@ def entrada_pelo_mais_liga_na_previsao_e_excluir_devolve(p):
 
 
 @teste
+def confirmar_entrada_digitando_a_data_nao_perde_a_previsao(p):
+    """No computador, digitar a data passa por valores provisórios (ano 0002). A ligação com o salário se perdia e ele contava duas vezes."""
+    c = Ctx(p, seed(cfg=cfg_entradas(), lanc=[]), width=1200)
+    c.tab("lancamentos")
+    c.pg.locator("[data-act=recebi]").first.click()
+    assert c.ev("$('#e-prev').value") == "sal"
+    c.pg.focus("#e-data")
+    for k in "12042026": c.pg.keyboard.press(k)
+    assert c.ev("[$('#e-data').value,$('#e-prev').value]") == ["2026-12-04", "sal"]
+    c.pg.fill("#e-data", ""); c.pg.fill("#e-data", "2026-12-04")
+    assert c.ev("$('#e-prev').value") == "sal", "apagar a data e digitar de novo mantém a ligação"
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
+    assert c.ev("[S.ent.length,S.ent[0].prev,rendaMes(2026,11)]") == [1, "sal", 8800], c.ev("[S.ent,rendaMes(2026,11)]")
+    # quem escolhe "Não, é outra entrada" continua com essa escolha depois de mudar a data
+    c.ev("openEntForm(null,{prev:'adi',valor:100,data:'2026-12-06',cat:'eoutros'})")
+    c.pg.select_option("#e-prev", ""); c.pg.fill("#e-data", "2026-12-07")
+    assert c.ev("$('#e-prev').value") == ""
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def selecionar_texto_arrastando_para_fora_nao_fecha_o_formulario(p):
+    c = Ctx(p, width=1200)
+    c.ev("openForm()"); c.pg.wait_for_timeout(60)
+    c.pg.fill("#f-valor", "150"); c.pg.fill("#f-desc", "Mercado da semana")
+    b, s = c.pg.locator("#f-desc").bounding_box(), c.pg.locator("#lform").bounding_box()
+    c.pg.mouse.move(b["x"] + b["width"] - 60, b["y"] + 10); c.pg.mouse.down()
+    c.pg.mouse.move(s["x"] - 40, b["y"] + 10, steps=4); c.pg.mouse.up()
+    assert not c.ev("$('#overlay').hidden"), "o formulário fechou e o que foi digitado se perdeu"
+    c.pg.mouse.click(s["x"] - 40, b["y"] + 10)
+    assert c.ev("$('#overlay').hidden"), "clicar fora continua fechando"
+    c.close()
+
+
+@teste
 def entrada_atrasada_avisa_e_sai_do_calculo_depois_de_5_dias(p):
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-19T09:00:00")
     t = c.txt()
