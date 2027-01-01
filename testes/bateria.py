@@ -21,7 +21,7 @@ def seed(cfg=None, lanc=None, ent=None):
 
 
 class Ctx:
-    def __init__(self, p, data=None, width=390, hash="", local=False, time=HOJE, url=None):
+    def __init__(self, p, data=None, width=390, hash="", local=False, time=HOJE, url=None, inicio=False):
         self.b = p.chromium.launch()
         self.c = self.b.new_context(viewport={"width": width, "height": 844})
         self.pg = self.c.new_page()
@@ -34,6 +34,8 @@ class Ctx:
         else:
             # modo local: a pessoa escolheu "usar só neste aparelho" (há firebase-config.js real)
             self.pg.add_init_script('localStorage.setItem("caixa-reserva-modo","local");')
+        if not inicio:  # os testes de primeiro uso passam inicio=True; os outros pulam as perguntas
+            self.pg.add_init_script('try{localStorage.setItem("caixa-reserva-inicio","depois")}catch{}')
         if time: self.pg.clock.install(time=time)
         if local and not url: url = url_http()  # localStorage em file:// some ao recarregar no Chromium
         self.pg.goto((url or URL) + hash)
@@ -58,6 +60,16 @@ def categoria(c, v):
     """Escolhe a categoria na lista; com atalhos na tela, ela só aparece ao tocar em Outra."""
     if not c.pg.is_visible("#f-cat"): c.pg.click("[data-act=outracat]")
     c.pg.select_option("#f-cat", v)
+
+
+def tipo(c, v):
+    """Tipo da entrada: atalho, ou "Outra" e a lista completa."""
+    if c.pg.locator(f"[data-act=ecat][data-cat={v}]").count(): c.pg.click(f"[data-act=ecat][data-cat={v}]")
+    else: c.pg.click("[data-act=eoutra]"); c.pg.select_option("#e-cat", v)
+
+
+def nova_entrada(c):
+    c.pg.click("#fab:visible, #rail [data-act=novo]:visible"); c.pg.click("[data-act=paraent]"); c.pg.wait_for_timeout(50)
 
 
 TESTS = []
@@ -365,26 +377,30 @@ def mes_vazio_mostra_sem_lancamentos(p):
 # ---------------------------------------------------------------- ajustes
 @teste
 def porcentagem_vazia_nao_vira_zero(p):
-    c = Ctx(p)
-    c.tab("ajustes")
-    c.pg.fill("#lim", "")
-    c.pg.dispatch_event("#lim", "change")
-    c.pg.wait_for_timeout(50)
-    assert c.ev("S.cfg.limite") == 0.7, f"limite virou {c.ev('S.cfg.limite')}"
+    c = Ctx(p); c.tab("ajustes")
+    c.pg.click("[data-act=limite]"); c.pg.fill("#lim", ""); c.pg.click("#limform [type=submit]")
+    assert "Informe de 0 a 100" in c.txt("#limr") and c.ev("S.cfg.limite") == 0.7
+    c.pg.fill("#lim", "65"); assert "R$ 5.720,00" in c.txt("#limr"), c.txt("#limr")
+    c.pg.click("#limform [type=submit]"); c.pg.wait_for_timeout(60); assert c.ev("S.cfg.limite") == 0.65 and "65%" in c.txt()
+    # metas: só salva se as três somarem 100%
+    c.pg.click("[data-act=metas]"); c.pg.fill("#m1", ""); c.pg.click("#metasform [type=submit]"); assert "0 a 100" in c.txt("#msoma")
+    c.pg.fill("#m1", "55"); assert "Somam 95%" in c.txt("#msoma"), c.txt("#msoma")
+    c.pg.click("#metasform [type=submit]"); assert c.pg.is_visible("#metasform") and c.ev("S.cfg.metas.ess") == 0.6
+    c.pg.fill("#m3", "15"); c.pg.click("#metasform [type=submit]"); c.pg.wait_for_timeout(60)
+    assert c.ev("__store.config.main.metas") == {"ess": 0.55, "des": 0.3, "fut": 0.15} and "Essencial 55%, desejo 30%, futuro 15%" in c.txt(), c.txt()
+    assert not c.erros, c.erros
     c.close()
 
 
 @teste
 def trocar_de_campo_nao_perde_o_toque(p):
-    c = Ctx(p)
-    c.tab("ajustes")
-    assert not c.pg.is_visible("#fab"), "botão + não deve aparecer em Ajustes"
-    c.pg.click("#lim"); c.pg.fill("#lim", "65")
-    c.pg.click("#m1")           # o "change" do limite dispara aqui, com o foco em trânsito
+    c = Ctx(p); c.tab("ajustes"); c.pg.click("[data-act=cats]")
+    c.pg.fill("input[data-cat=moradia]", "Casa")
+    c.pg.click("input[data-cat=mercado]")   # o "change" do nome dispara aqui, com o foco em trânsito
     c.pg.wait_for_timeout(100)
-    assert c.ev("document.activeElement.id") == "m1", "o campo tocado perdeu o foco (tela redesenhada)"
-    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("55"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
-    assert c.ev("[S.cfg.limite,S.cfg.metas.ess]") == [0.65, 0.55]
+    assert c.ev("document.activeElement.dataset.cat") == "mercado", "o campo tocado perdeu o foco (tela redesenhada)"
+    c.pg.keyboard.press("Control+A"); c.pg.keyboard.type("Feira"); c.pg.keyboard.press("Tab"); c.pg.wait_for_timeout(100)
+    assert c.ev("[catOf('moradia').nome,catOf('mercado').nome]") == ["Casa", "Feira"]
     c.close()
 
 
@@ -457,23 +473,20 @@ def entradas_do_mes_ate_4(p):
 
 @teste
 def tema_claro_escuro(p):
-    bg = lambda c: c.ev("getComputedStyle(document.body).backgroundColor")
-    ESC, CLA = "rgb(13, 26, 29)", "rgb(237, 241, 240)"
+    bg = lambda c: c.ev("getComputedStyle(document.documentElement).backgroundColor")
+    ESC, CLA = "rgb(13, 26, 29)", "rgb(127, 179, 184)"
     c = Ctx(p)
     c.tab("ajustes")
-    c.pg.click("[data-act=tema][data-v=escuro]")
+    c.pg.select_option("#tema", "escuro")
     assert bg(c) == ESC and c.ev("__store.config.main.tema") == "escuro"
-    # todos os campos de Ajustes usam as cores do tema (nada de campo branco com texto claro)
-    ruins = c.ev("""[...document.querySelectorAll('#view input:not([type=file]),#view select')].filter(i=>{const s=getComputedStyle(i);
-        return s.backgroundColor!=='rgb(20, 37, 42)'||s.color!=='rgb(231, 240, 239)'}).map(i=>i.outerHTML.slice(0,60))""")
-    assert not ruins, ruins
-    assert c.ev("$('[data-act=tema][data-v=escuro]').getAttribute('aria-pressed')") == "true"
+    # os campos usam as cores do tema (nada de campo branco com texto claro)
+    assert c.ev("(()=>{const s=getComputedStyle($('#tema'));return[s.backgroundColor,s.color,$('#tema').value]})()") == ["rgba(0, 0, 0, 0)", "rgb(255, 255, 255)", "escuro"]
     # aparelho escuro + visualizador escuro, mas usuário escolheu claro
     c.pg.emulate_media(color_scheme="dark"); c.ev("document.documentElement.dataset.theme='dark'")
-    c.pg.click("[data-act=tema][data-v=claro]")
+    c.pg.select_option("#tema", "claro")
     assert bg(c) == CLA, bg(c)
     # Automático: claro de dia e escuro depois do pôr do sol em São Paulo (dezembro: perto de 18h45, ou 21h45 em UTC)
-    c.pg.click("[data-act=tema][data-v=auto]")
+    c.pg.select_option("#tema", "auto")
     for hora, cor in (("2026-12-06T12:00:00Z", CLA), ("2026-12-06T21:20:00Z", CLA), ("2026-12-06T22:10:00Z", ESC), ("2026-12-07T08:40:00Z", CLA), ("2026-06-21T21:00:00Z", ESC)):
         c.pg.clock.set_system_time(hora); c.ev("conferirTema()")
         assert bg(c) == cor, (hora, bg(c))
@@ -485,7 +498,7 @@ def tema_claro_escuro(p):
     c.close()
     # modo local
     c = Ctx(p, local=True)
-    c.tab("ajustes"); c.pg.click("[data-act=tema][data-v=escuro]")
+    c.tab("ajustes"); c.pg.select_option("#tema", "escuro")
     c.pg.reload(); c.pg.wait_for_function("S.ready"); c.tab("ajustes")
     assert c.ev("S.cfg.tema") == "escuro" and bg(c) == ESC
     c.close()
@@ -530,8 +543,8 @@ def valor_que_vira_zero_ou_infinito_e_recusado(p):
         assert "maior que zero" in c.txt("#ferr"), f"lançamento {val} deveria ser recusado"
         c.ev("closeForm()")
     assert c.ev("Object.values(__store.lancamentos).every(l=>l.desc!=='Z')")
-    c.tab("ajustes"); c.pg.click("[data-act=newent]")
-    c.pg.fill("#e-valor", "1e999"); c.pg.select_option("#e-cat", "ebonus"); c.pg.click("#eform button[type=submit]")
+    c.tab("ajustes"); nova_entrada(c)
+    c.pg.fill("#e-valor", "1e999"); tipo(c, "ebonus"); c.pg.click("#eform button[type=submit]")
     assert "maior que zero" in c.txt("#eerr"); c.ev("closeForm()")
     c.ev("openFixaForm(S.cfg.fixas[0])"); c.pg.fill("#x-valor", "0,001"); c.pg.click("#xform button[type=submit]")
     assert "maior que zero" in c.txt("#xerr"); c.ev("closeForm()")
@@ -869,16 +882,16 @@ def busca_sem_resultado_tem_saida_e_a_receber_sem_repetir_valor(p):
 @teste
 def entrada_extra_repeticao(p):
     c = Ctx(p, seed(lanc=[]))
-    c.tab("ajustes"); c.pg.click("[data-act=newent]")
+    c.tab("ajustes"); nova_entrada(c)
     c.pg.fill("#e-valor", "1.000"); c.pg.fill("#e-data", "2026-01-31")
-    c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "mes"); c.pg.fill("#e-ate", "2026-06-30")
+    tipo(c, "ebonus"); c.pg.select_option("#e-rep", "mes"); c.pg.fill("#e-ate", "2026-06-30")
     c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
     assert c.ev("extrasDoMes(2026,1)[0].data") == "2026-02-28"
     assert c.ev("extrasDoMes(2026,6).length") == 0
     assert c.ev("rendaMes(2026,3)") == 9800
     # data final antes da inicial
-    c.pg.click("[data-act=newent]"); c.pg.fill("#e-valor", "10"); c.pg.fill("#e-data", "2026-05-10")
-    c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "ano"); c.pg.fill("#e-ate", "2026-01-01")
+    nova_entrada(c); c.pg.fill("#e-valor", "10"); c.pg.fill("#e-data", "2026-05-10")
+    tipo(c, "ebonus"); c.pg.select_option("#e-rep", "ano"); c.pg.fill("#e-ate", "2026-01-01")
     c.pg.click("#eform button[type=submit]")
     assert "depois" in c.txt("#eerr")
     c.close()
@@ -903,8 +916,8 @@ def data_com_ano_errado_e_recusada(p):
     c.pg.fill("#f-data", "2026-12-18"); c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(100)
     assert c.ev("Object.values(__store.lancamentos).map(l=>l.data)") == ["2026-12-18"]
     # entrada extra: data e data final
-    c.tab("ajustes"); c.pg.click("[data-act=newent]")
-    c.pg.fill("#e-valor", "100"); c.pg.select_option("#e-cat", "ebonus"); c.pg.select_option("#e-rep", "mes")
+    c.tab("ajustes"); nova_entrada(c)
+    c.pg.fill("#e-valor", "100"); tipo(c, "ebonus"); c.pg.select_option("#e-rep", "mes")
     digita_data("#e-data", "181220266")
     c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
     assert "ano" in c.txt("#eerr"), c.txt("#eerr")
@@ -954,86 +967,99 @@ def modo_local_duas_abas_nao_perdem_lancamento(p):
 
 @teste
 def app_novo_sem_renda_pre_preenchida(p):
-    c = Ctx(p, local=True)
+    c = Ctx(p, local=True)   # a pessoa tocou em "Informar depois"
     assert c.ev("S.cfg.fixas") == [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
     t = c.txt()
-    assert "Informe sua renda" in t and "Sem folga" not in t and "5.900" not in t and "2.900" not in t
+    assert "Quanto entra por mês" in t and "Sem folga" not in t and "5.900" not in t and "2.900" not in t
     c.pg.click("#view [data-act=editfixa]")
     assert c.ev("$('#x-valor').value") == ""
     c.pg.wait_for_function("document.activeElement.id==='x-valor'")
     c.pg.keyboard.type("3000"); c.pg.click("#xform [type=submit]")
-    c.pg.wait_for_function("!document.body.innerText.includes('Informe sua renda')")
+    c.pg.wait_for_function("!document.body.innerText.includes('Quanto entra por mês')")
     assert "Em conta hoje" in c.txt() and "Falta confirmar Salário" in c.txt() and "R$ 115,38" in c.txt(), c.txt()
     assert not c.erros, c.erros
     c.close()
 
 
-
 @teste
 def ajustes_renda_sem_valor_e_extras_vazias(p):
-    """Entrada do mês sem valor mostra "Informe o valor" (não "+R$ 0,00" verde); sem entradas extras, uma linha só."""
+    """Entrada do mês sem valor mostra "Informar"; só as entradas que se repetem aparecem em Ajustes."""
     cfg = dict(CFG); cfg["fixas"] = [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
     c = Ctx(p, seed(cfg=cfg, lanc=[]))
     c.tab("ajustes"); t = c.txt()
-    assert "Informe o valor" in t and "+R$ 0,00" not in t and "Renda fixa: R$ 0,00" not in t, t
-    assert "Nenhuma entrada extra cadastrada." in t and "Em dezembro" not in t, t
-    assert c.ev("!document.querySelector('#view .empty')")
-    assert c.ev("document.querySelector('[data-act=newent]').classList.contains('ghost')")
+    assert "Salário Todo dia 5 Informar" in " ".join(t.split()) and "Limite até" not in t, t
     c.pg.click("#view [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
     c.pg.wait_for_timeout(100); t = c.txt()
-    assert "+R$ 3.000,00" in t and "Renda fixa: R$ 3.000,00" in t and "Informe o valor" not in t, t
-    # com uma entrada extra, volta o total do mês e a lista
-    c.pg.click("[data-act=newent]"); c.pg.fill("#e-valor", "500"); c.pg.fill("#e-data", "2026-12-20")
-    c.pg.select_option("#e-cat", "ebonus"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
-    t = c.txt()
-    assert "Em dezembro: R$ 500,00" in t and "Nenhuma entrada extra" not in t, t
+    assert "Informar" not in t and c.txt(".livre .big") == "R$ 3.000,00", t
+    nova_entrada(c); c.pg.fill("#e-valor", "500"); c.pg.fill("#e-data", "2026-12-20")
+    tipo(c, "ebonus"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert "500,00" not in c.txt()
+    nova_entrada(c); c.pg.fill("#e-valor", "700"); c.pg.fill("#e-data", "2026-12-20"); tipo(c, "ebonus"); c.pg.select_option("#e-rep", "mes")
+    c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(100)
+    assert "700,00" in c.txt("#view .bloco") and "Todo mês" in c.txt(), c.txt()
+    c.pg.click("#view [data-act=editent]"); assert c.pg.input_value("#e-valor").startswith("700")
     assert not c.erros, c.erros
     c.close()
 
+
 # ---------------------------------------------------------------- backup
 @teste
-def primeiro_uso_mostra_tres_passos(p):
-    for w in (390, 1200):
-        c = Ctx(p, local=True, width=w)
-        t = c.txt()
-        assert "passo 1 de 3" in t.lower() and "Lance seus gastos" in t and "Monte sua reserva" in t, t
-        assert "realizado até hoje" not in t.lower() and "gastos do dia" not in t.lower(), "cartões zerados deveriam sumir no primeiro uso"
+def primeiro_uso_renda_e_saldo(p):
+    for w, hoje in ((320, "2026-12-06"), (1200, "2026-12-05")):
+        c = Ctx(p, local=True, width=w, time=hoje + "T12:00:00", inicio=True)
+        assert "1 de 2" in c.txt() and "Quanto entra por mês?" in c.txt(), c.txt()
+        assert not c.pg.is_visible("#tabbar") and not c.pg.is_visible("#rail") and not c.pg.is_visible("#fab")
         assert c.ev("document.documentElement.scrollWidth") <= w
-        btn = c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()")
-        # arrastar para o lado: passo 2, depois passo 3; o botão Informar renda não se mexe
-        for i in (1, 2):
-            c.ev("i=>{const tr=$('.passos');tr.scrollTo({left:i*tr.clientWidth})}", i); c.pg.wait_for_timeout(150)
-            assert c.ev("[...document.querySelectorAll('.pontos button')].map(b=>b.getAttribute('aria-current'))") == ["true" if k == i else "false" for k in range(3)]
-            vis = c.ev("(()=>{const tr=$('.passos').getBoundingClientRect();return[...document.querySelectorAll('.passo')].findIndex(s=>Math.abs(s.getBoundingClientRect().left-tr.left)<2)})()")
-            assert vis == i, f"passo visível {vis}, esperado {i}"
-            assert c.ev("(()=>{const r=$('.hero-pe [data-act=editfixa]').getBoundingClientRect();return[r.left,r.top]})()") == btn
-        # tocar no primeiro ponto volta ao passo 1
-        c.pg.click(".pontos button[data-i='0']"); c.pg.wait_for_function("$('.passos').scrollLeft<2", timeout=5000)
-        assert c.ev("$('.passos').scrollLeft") < 2
-        assert c.ev("Math.min(...[...document.querySelectorAll('.pontos button')].map(b=>b.getBoundingClientRect().height))") >= 44
-        c.pg.click(".hero-pe [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
-        c.pg.wait_for_function("!/passo 1 de 3/i.test(document.body.innerText)")
-        t = c.txt()
-        assert "em conta hoje" in t.lower() and "Monte sua reserva" not in t, t
+        c.pg.click("#puform [type=submit]"); assert "Informe quanto entra" in c.txt("#puerr")
+        c.pg.fill("#pu-valor", "3.000"); c.pg.fill("#pu-dia", "40"); c.pg.click("#puform [type=submit]"); assert "entre 1 e 31" in c.txt("#puerr")
+        c.pg.fill("#pu-dia", "5"); c.ev("doRender()"); assert c.pg.input_value("#pu-valor") == "3.000", "redesenhar apagou o que foi digitado"
+        # segunda entrada do mês
+        c.pg.click("[data-act=pumais]"); assert "Salário" in c.txt("#puform .linhas") and c.pg.input_value("#pu-nome") == "Entrada 2"
+        c.pg.fill("#pu-valor", "1000"); c.pg.fill("#pu-nome", "Vale"); c.pg.click("#puform [type=submit]")
+        assert "2 de 2" in c.txt() and "Salário já conta como entrada recebida" in c.txt(), c.txt()
+        assert c.ev("S.cfg.fixas.map(f=>[f.nome,f.valor,f.dia])") == [["Salário", 3000, 5], ["Vale", 1000, 20]]
+        c.pg.click("#puform [type=submit]"); assert "Informe quanto há" in c.txt("#puerr")
+        c.pg.fill("#s-valor", "2500"); c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100)
+        assert c.ev("S.tab") == "painel" and "2.500,00" in c.txt(".conta-hoje .big"), c.txt()
+        # o salário que já está no saldo não pede "Recebi" nem soma de novo
+        assert c.ev("[semConfirmar().length,flowInfo(2026,11).conta(31),flowInfo(2026,11).series[30].saldo]") == [0, 2500, 3500]
+        c.pg.reload(); c.pg.wait_for_function("S.ready"); assert "Em conta hoje" in c.txt()
         assert not c.erros, c.erros
         c.close()
 
 
 @teste
-def ajustes_categorias_recolhidas(p):
-    c = Ctx(p)
-    c.tab("ajustes")
-    assert c.ev("document.querySelectorAll('[data-cat]').length") == 0
-    t = c.txt()
-    assert "Essencial · 7" in t and "Moradia" in t, t
-    c.pg.click("[data-act=cat-edit]")
+def primeiro_uso_depois_negativo_e_quem_ja_lanca(p):
+    c = Ctx(p, local=True, inicio=True)
+    c.pg.click("[data-act=pudepois]"); assert "Quanto entra por mês" in c.txt() and c.pg.is_visible("#fab") and "Saldo no banco hoje" in c.txt(), c.txt()
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); assert "1 de 2" not in c.txt(), "Informar depois precisa valer ao abrir de novo"
+    c.close()
+    c = Ctx(p, local=True, inicio=True)
+    c.pg.fill("#pu-valor", "3000"); c.pg.fill("#pu-dia", "20"); c.pg.click("#puform [type=submit]")
+    assert "conta como" not in c.txt()
+    c.pg.click("[data-act=sinal][data-v='-1']"); c.pg.fill("#s-valor", "150"); c.ev("doRender()")
+    assert c.pg.input_value("#s-valor") == "150" and c.ev("$('[data-act=sinal][data-v=\"-1\"]').getAttribute('aria-pressed')") == "true"
+    c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100); assert c.ev("S.cfg.saldo.valor") == -150
+    c.close()
+    # quem já tem lançamentos vê só a pergunta da renda; se a outra pessoa da casa informar antes, a pergunta sai
+    cfg = dict(CFG, fixas=[{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}])
+    c = Ctx(p, seed(cfg=cfg), inicio=True); assert "Quanto entra por mês?" in c.txt() and "1 de 2" not in c.txt()
+    c.pg.fill("#pu-valor", "3000"); c.pg.click("#puform [type=submit]"); assert "Em conta hoje" in c.txt(), c.txt(); c.close()
+    c = Ctx(p, seed(cfg=cfg), inicio=True); c.ev("()=>{S.cfg.fixas[0].valor=10;doRender()}"); assert "Em conta hoje" in c.txt(); c.close()
+
+
+@teste
+def ajustes_categorias_em_folha(p):
+    c = Ctx(p); c.tab("ajustes")
+    assert c.ev("document.querySelectorAll('input[data-cat]').length") == 0 and "17 categorias" in c.txt()
+    c.pg.click("[data-act=cats]")
     assert c.ev("document.querySelectorAll('input[data-cat]').length") == c.ev("S.cfg.cats.length")
     c.pg.fill("input[data-cat=moradia]", "Casa"); c.pg.press("input[data-cat=moradia]", "Tab")
-    c.pg.click("[data-act=cat-edit]")
-    assert "Casa" in c.txt() and c.ev("catOf('moradia').nome") == "Casa"
-    # adicionar abre a edição
-    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
-    assert c.ev("document.activeElement.dataset.cat") and c.ev("S.catEdit")
+    assert c.ev("catOf('moradia').nome") == "Casa"
+    c.pg.select_option("select[data-cat=moradia]", "Desejo"); assert c.ev("catOf('moradia').tipo") == "Desejo" and c.pg.is_visible("#catform")
+    # adicionar já deixa o nome pronto para trocar
+    c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(120)
+    assert c.ev("document.activeElement.value") == "Nova categoria" and "18 categorias" in c.txt()
     assert not c.erros, c.erros
     c.close()
 
@@ -1043,13 +1069,13 @@ def backup_copiar_e_restaurar(p):
     ent = {"e1": {"data": "2026-12-15", "desc": "13º", "cat": "e13", "valor": 2000, "rep": "nao", "ate": ""}}
     c = Ctx(p, seed(cfg=dict(CFG, tema="escuro"), ent=ent))
     c.tab("ajustes")
-    c.pg.click("[data-act=bkcopy]"); c.pg.wait_for_timeout(100)
+    c.pg.click("[data-act=guardar]"); c.pg.click("[data-act=bkcopy]"); c.pg.wait_for_timeout(100)
     # sem permissão de área de transferência (file://), abre o texto para copiar à mão
     texto = c.ev("$('#b-txt')?.value") or c.ev("backupJSON()")
     c.close()
     # restaurar no modo local (celular), colando
     c = Ctx(p, local=True)
-    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.tab("ajustes"); c.pg.click("[data-act=restaurar]"); c.pg.click("[data-act=bkpaste]")
     c.pg.fill("#b-txt", "não é json"); c.pg.click("#bgo")
     assert "não é um backup" in c.txt("#berr")
     c.pg.fill("#b-txt", texto); c.pg.click("#bgo")
@@ -1076,7 +1102,7 @@ def backup_restaura_no_banco_e_rejeita_lixo(p):
                          {"id": "ok2", "data": "ontem", "desc": "data ruim", "cat": "mercado", "valor": 10},
                          {"id": "ok3", "data": "2026-12-01", "desc": "valor ruim", "cat": "mercado", "valor": -5}],
          "entradas": []}
-    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.tab("ajustes"); c.pg.click("[data-act=restaurar]"); c.pg.click("[data-act=bkpaste]")
     c.pg.fill("#b-txt", json.dumps(b)); c.pg.click("#bgo")
     assert "3 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
     c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
@@ -1232,7 +1258,7 @@ def backup_recusa_datas_impossiveis(p):
                          {"id": "r3", "data": "2026-00-10", "desc": "mês 0", "cat": "mercado", "valor": 10}],
          "entradas": [{"id": "e1", "data": "2026-12-99", "desc": "Bônus", "cat": "outros", "valor": 50},
                       {"id": "e2", "data": "2026-12-10", "desc": "Extra", "cat": "outros", "valor": 50, "ate": "2027-02-31"}]}
-    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.tab("ajustes"); c.pg.click("[data-act=restaurar]"); c.pg.click("[data-act=bkpaste]")
     c.pg.fill("#b-txt", json.dumps(b)); c.pg.click("#bgo")
     assert "4 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
     c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
@@ -1253,7 +1279,7 @@ def backup_recusa_valor_infinito(p):
            '"lancamentos":[{"id":"ok1","data":"2026-12-01","desc":"Pão","cat":"mercado","valor":10},'
            '{"id":"x1","data":"2026-12-02","desc":"Infinito","cat":"mercado","valor":1e999}],'
            '"entradas":[{"id":"e1","data":"2026-12-03","desc":"Bônus","cat":"outros","valor":1e999}]}')
-    c.tab("ajustes"); c.pg.click("[data-act=bkpaste]")
+    c.tab("ajustes"); c.pg.click("[data-act=restaurar]"); c.pg.click("[data-act=bkpaste]")
     c.pg.fill("#b-txt", txt); c.pg.click("#bgo")
     assert "2 itens inválidos ignorados" in c.txt("#bsum"), c.txt("#bsum")
     c.pg.click("#bgo"); c.pg.wait_for_timeout(200)
@@ -1275,7 +1301,7 @@ def backup_nao_altera_objetos_do_app(p):
     txt = c.ev("backupJSON()").replace('"cfg":{', '"cfg":{"__proto__":{"obj":"x1"},', 1)
     assert "__proto__" in txt
     c.tab("ajustes")
-    c.pg.click("[data-act=bkpaste]")
+    c.pg.click("[data-act=restaurar]"); c.pg.click("[data-act=bkpaste]")
     c.pg.fill("#b-txt", txt)
     c.pg.click("#bgo"); c.pg.wait_for_timeout(50)
     assert "18 lançamentos" in c.txt("#bsum"), c.txt("#bsum")
@@ -1392,7 +1418,7 @@ def configuracao_que_nao_chegou_nao_e_apagada(p):
     assert c.ev("JSON.stringify(__store.config.main)") == original, "abrir o app já trocou a configuração pelo padrão"
     c.tab("ajustes"); c.pg.click("[data-act=editfixa]"); c.pg.fill("#x-valor", "5000"); c.pg.click("#xform [type=submit]"); c.pg.wait_for_timeout(200)
     assert "ainda não chegaram" in c.txt("#toast") and c.ev("$('#x-valor').value") == "5000", c.txt("#toast")
-    c.pg.keyboard.press("Escape"); c.pg.click("[data-act=tema][data-v=escuro]"); c.pg.wait_for_timeout(200)
+    c.pg.keyboard.press("Escape"); c.pg.select_option("#tema", "escuro"); c.pg.wait_for_timeout(200)
     assert c.ev("JSON.stringify(__store.config.main)") == original
     assert not c.erros, c.erros
     c.close()
@@ -1504,6 +1530,7 @@ class Nuvem:
             path=str(FB_SDK / r.request.url.rsplit("/", 1)[1]), headers={"content-type": "application/javascript", "access-control-allow-origin": "*"}))
         self.pg.route("**/firebase-config.js", lambda r: r.fulfill(content_type="application/javascript",
             body='window.FIREBASE_CONFIG={apiKey:"demo-key",authDomain:"demo-caixa.firebaseapp.com",projectId:"demo-caixa",appId:"1:1:web:1"};'))
+        self.pg.add_init_script('try{localStorage.setItem("caixa-reserva-inicio","depois")}catch{}')
         self.pg.add_init_script('window.FIREBASE_EMULATOR={auth:"http://127.0.0.1:9099",host:"127.0.0.1",port:8080};')
         self.pg.goto(url)
     def ev(self, js, arg=None): return self.pg.evaluate(js, arg)
@@ -1513,6 +1540,22 @@ class Nuvem:
         self.esperar("NV.estado==='entrar'")
         self.pg.click("[data-act=nv-tela]"); self.pg.fill("#nv-nome", nome); self.pg.fill("#nv-mail", email); self.pg.fill("#nv-senha", senha)
         self.pg.click("#nvform [type=submit]"); self.esperar("NV.estado==='semcasa'")
+
+def convidar(x, email):
+    """Ajustes, Convidar pessoa. A área de transferência é simulada, para a mensagem do convite não ficar aberta."""
+    x.ev("window.__convite='';Object.defineProperty(navigator,'share',{value:undefined,configurable:true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__convite=t}},configurable:true})")
+    x.pg.click("[data-act=convidar]"); x.pg.fill("#nv-convite", email); x.pg.click("#convform [type=submit]")
+    x.esperar("$('#overlay').hidden&&!!window.__convite")
+
+
+def remover(x):
+    x.pg.click("[data-act=pessoa] >> nth=1"); x.pg.click("[data-act=nv-remover]"); x.pg.click("[data-act=nv-remover]")
+
+
+def sair(x):
+    if not x.pg.is_visible("[data-act=nv-logout]"): x.pg.click("[data-act=pessoa] >> nth=0")
+    x.pg.click("[data-act=nv-logout]")
+
 
 def nuvem_teste(f):
     def w(p):
@@ -1535,23 +1578,23 @@ def nuvem_casal_em_tempo_real(b, url):
     assert a.ev("$('#tabbar').hidden") and not a.pg.is_visible("#fab"), "abas e botão + deveriam ficar escondidos antes de entrar"
     a.pg.click("#nvform [type=submit]"); assert "e-mail válido" in a.txt("#nverr")
     a.criar_conta("Hiago", "hiago@x.com")
-    assert "Olá, Hiago" in a.txt()
+    assert "Com quem você divide as contas?" in a.txt()
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
     assert not a.ev("$('#tabbar').hidden")
     a.ev("setTab('ajustes')")
-    a.pg.fill("#nv-convite", "Ana@X.com"); a.pg.click("[data-act=nv-convidar]")
+    convidar(a, "Ana@X.com")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
-    assert "ana@x.com" in a.txt() and "ainda não entrou" in a.txt()
+    assert "ana@x.com" in a.txt() and "Ainda não entrou" in a.txt()
     # Enviar convite: sem compartilhar nem área de transferência, abre a mensagem pronta para copiar
     a.ev("(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('sem permissão')}},configurable:true})})()")
-    a.pg.click("[data-act=nv-enviar]"); a.esperar("!!document.querySelector('#t-txt')")
+    a.pg.click("[data-act=convpendente]"); a.pg.click("[data-act=nv-enviar]"); a.esperar("!!document.querySelector('#t-txt')")
     msg = a.ev("$('#t-txt').value")
-    assert "ana@x.com" in msg and url in msg and "Entrar nesta casa" in msg, msg
+    assert "ana@x.com" in msg and url in msg and 'toque em "Entrar"' in msg, msg
     a.pg.click("#overlay [data-act=closeform]")
 
     bb = Nuvem(b, url)
     bb.criar_conta("Ana", "ana@x.com")
-    assert "Confirme seu e-mail" in bb.txt() and "Convite para a casa" not in bb.txt(), "convite não pode aparecer sem e-mail confirmado: " + bb.txt()
+    assert "Confirme seu e-mail" in bb.txt() and "convidou você" not in bb.txt(), "convite não pode aparecer sem e-mail confirmado: " + bb.txt()
     bb.pg.click("[data-act=nv-verifiquei]"); bb.pg.wait_for_timeout(500)
     assert bb.ev("NV.estado") == "semcasa"
     confirmar_email("ana@x.com")
@@ -1559,7 +1602,7 @@ def nuvem_casal_em_tempo_real(b, url):
     assert "Hiago convidou você" in bb.txt()
     bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready")
     a.esperar("NV.casa.membros.length===2")
-    assert "Ana" in a.txt() and "ainda não entrou" not in a.txt()
+    assert "Ana" in a.txt() and "Ainda não entrou" not in a.txt()
 
     # Hiago lança; Ana vê em tempo real, com o nome de quem lançou
     a.ev("setTab('painel')"); a.pg.click("#fab"); a.pg.fill("#f-valor", "123,45"); a.pg.fill("#f-desc", "Feira do casal"); categoria(a, "mercado")
@@ -1579,7 +1622,7 @@ def nuvem_casal_em_tempo_real(b, url):
     bb.esperar("monthLanc(2027,1).concat(monthLanc(2027,2),monthLanc(2030,1)).length===0&&monthLanc(2027,0).filter(l=>l.desc==='Aluguel').length===1", 5000)
     bb.ev("(()=>{const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()}})()")   # salvar levou Ana para março/2027
     # Ana muda uma configuração; Hiago recebe
-    bb.ev("setTab('ajustes')"); bb.pg.fill("#m1", "55"); bb.pg.dispatch_event("#m1", "change")
+    bb.ev("setTab('ajustes')"); bb.pg.click("[data-act=metas]"); bb.pg.fill("#m1", "55"); bb.pg.fill("#m2", "35"); bb.pg.click("#metasform [type=submit]")
     a.esperar("S.cfg.metas.ess===0.55", 5000)
     # a contagem de uso soma os dois celulares e não aparece como alteração por enviar
     for x in (a, bb): x.ev("usoEnviar()")
@@ -1588,16 +1631,35 @@ def nuvem_casal_em_tempo_real(b, url):
     t = json.loads(a.ev("window.__uso"))
     assert len(t["aparelhos"]) == 2 and t["n"]["tela-ajustes"] == a.ev("USO.n['tela-ajustes']||0") + bb.ev("USO.n['tela-ajustes']||0"), t
     # Ana muda o próprio nome
-    bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.dispatch_event("#nv-meunome", "change")
+    bb.pg.click("[data-act=pessoa] >> nth=0"); bb.pg.fill("#nv-meunome", "Ana Paula"); bb.pg.click("#pessoaform [type=submit]")
     a.esperar("NV.casa.pessoas[Object.keys(NV.casa.pessoas).find(k=>k!==NV.user.uid)].nome==='Ana Paula'", 5000)
     # Ana apaga o lançamento; some para Hiago
     bb.ev("setTab('lancamentos')"); bb.pg.click("[data-act=edit]:has-text('Feira do casal')"); bb.pg.click("[data-act=del]")
     a.esperar("!S.lanc.some(l=>l.desc==='Feira do casal')", 5000)
     # Hiago remove Ana (dois toques); Ana volta para a tela sem casa e não vê mais os dados
     a.ev("setTab('ajustes')")
-    a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
+    remover(a)
     bb.esperar("NV.estado==='semcasa'", 10000)
     assert bb.ev("S.lanc.length") == 0 and bb.ev("NV.convites.length") == 0
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_primeiro_uso_so_para_quem_cria_a_casa(b, url):
+    SEM = "localStorage.removeItem('caixa-reserva-inicio')"
+    a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com"); a.ev(SEM)
+    a.pg.click("[data-act=nv-criar]"); a.esperar("!!$('#pu-valor')")
+    a.pg.fill("#pu-valor", "3000"); a.pg.click("#puform [type=submit]"); a.pg.fill("#s-valor", "700"); a.pg.click("#puform [type=submit]")
+    a.esperar("!$('#puform')&&S.cfg.saldo.valor===700"); a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
+    a.pg.click("[data-act=convpendente]"); a.pg.click("[data-act=nv-cancelar]"); a.esperar("!NV.casa.emails.includes('ana@x.com')")
+    convidar(a, "ana@x.com"); a.esperar("NV.casa.emails.includes('ana@x.com')")
+    bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com"); bb.ev(SEM)
+    bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready&&S.cfgOk"); bb.pg.wait_for_timeout(300)
+    assert "Quanto" not in bb.txt() and bb.ev("S.cfg.saldo.valor") == 700, bb.txt()
+    # Ana sai da casa (dois toques)
+    bb.ev("setTab('ajustes')"); bb.pg.click("[data-act=pessoa] >> nth=0"); bb.pg.click("[data-act=nv-sair]"); bb.pg.click("[data-act=nv-sair]")
+    bb.esperar("NV.estado==='semcasa'"); a.esperar("NV.casa.membros.length===1")
     assert not a.erros and not bb.erros, (a.erros, bb.erros)
 
 
@@ -1607,7 +1669,7 @@ def nuvem_removida_com_formulario_aberto_nao_grava(b, url):
     gravava por cima dos dados do modo local guardados no mesmo aparelho."""
     a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com")
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
-    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
     bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com")
     bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
@@ -1616,7 +1678,7 @@ def nuvem_removida_com_formulario_aberto_nao_grava(b, url):
     bb.ev("""localStorage.setItem(LS_KEY,JSON.stringify({cfg:clone(DEFAULT_CFG),lanc:[{id:"velho",data:"2026-01-05",desc:"Antigo",cat:"lazer",valor:10}],ent:[]}))""")
     local = bb.ev("localStorage.getItem(LS_KEY)")
     bb.pg.click("#fab"); bb.pg.fill("#f-valor", "50"); categoria(bb, "mercado")
-    a.pg.click("[data-act=nv-remover]"); a.pg.click("[data-act=nv-remover]")
+    remover(a)
     bb.esperar("NV.estado==='semcasa'", 10000)
     assert bb.ev("$('#overlay').hidden"), "o formulário da casa antiga continuou aberto"
     # e, se algo ainda tentar gravar sem casa (parcelas no meio, desfazer), não vai para o modo local nem diz que salvou
@@ -1633,7 +1695,7 @@ def nuvem_removida_com_formulario_aberto_nao_grava(b, url):
 def nuvem_saldo_inicial_vale_nos_dois_celulares(b, url):
     a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com")
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
-    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
     bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com")
     bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
@@ -1659,7 +1721,7 @@ def nuvem_email_confirmado_fora_do_app(b, url):
     a = Nuvem(b, url)
     a.criar_conta("Hiago", "hiago@x.com")
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
-    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
     bb = Nuvem(b, url)
     bb.criar_conta("Ana", "ana@x.com")
@@ -1679,7 +1741,7 @@ def nuvem_criou_casa_por_engano_e_troca(b, url):
     a = Nuvem(b, url)
     a.criar_conta("Hiago", "hiago@x.com")
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready")
-    a.ev("setTab('ajustes')"); a.pg.fill("#nv-convite", "ana@x.com"); a.pg.click("[data-act=nv-convidar]")
+    a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
     a.esperar("(NV.casa.emails||[]).includes('ana@x.com')")
     bb = Nuvem(b, url)
     bb.criar_conta("Ana", "ana@x.com")
@@ -1688,8 +1750,8 @@ def nuvem_criou_casa_por_engano_e_troca(b, url):
     confirmar_email("ana@x.com")
     bb.pg.reload(); bb.esperar("NV.estado==='ok'&&S.ready")
     bb.ev("setTab('ajustes')"); bb.esperar("NV.convites.length===1", 10000); bb.ev("doRender()")
-    assert "Hiago convidou você para outra casa" in bb.txt(), bb.txt()[:400]
-    bb.pg.click("[data-act=nv-trocar]"); bb.pg.click("[data-act=nv-trocar]")
+    assert "Hiago convidou você Para as contas de outra casa" in bb.txt(), bb.txt()[:400]
+    bb.pg.click("[data-act=convrecebido]"); bb.pg.click("[data-act=nv-trocar]")
     bb.esperar("NV.casaId!==%r&&NV.estado==='ok'&&S.ready" % casa_errada)
     a.esperar("NV.casa.membros.length===2")
     bb.pg.reload(); bb.esperar("NV.estado==='ok'&&S.ready")
@@ -1704,12 +1766,12 @@ def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
     # dados já existentes no modo local deste aparelho
     a.ev("d=>localStorage.setItem('caixa-reserva-v1',JSON.stringify(d))", {"cfg": CFG, "lanc": LANC, "ent": []})
     a.criar_conta("Hiago", "hiago@x.com")
-    assert "Levar os 18 lançamentos" in a.txt()
+    assert "18 lançamentos e os ajustes vão para a casa nova" in a.txt()
     a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
     assert a.ev("S.lanc.every(l=>l.por===NV.user.uid)")
     # sai da conta: volta para a tela de entrada e não sobra nada na tela
     a.ev("setTab('ajustes')")
-    with a.pg.expect_navigation(timeout=15000): a.pg.click("[data-act=nv-logout]")  # sair recarrega a página
+    with a.pg.expect_navigation(timeout=15000): sair(a)  # sair recarrega a página
     a.esperar("S.mode==='nuvem'&&NV.estado==='entrar'", 15000)
     assert a.ev("S.lanc.length") == 0
     # entra de novo em outro "aparelho": a casa e os dados estão lá
@@ -1721,7 +1783,7 @@ def nuvem_leva_dados_do_aparelho_e_sai_da_conta(b, url):
     c2.esperar("NV.estado==='ok'&&S.ready&&S.lanc.length===18", 15000)
     # usar sem conta continua possível
     c2.ev("setTab('ajustes')")
-    with c2.pg.expect_navigation(timeout=15000): c2.pg.click("[data-act=nv-logout]")
+    with c2.pg.expect_navigation(timeout=15000): sair(c2)
     c2.esperar("NV.estado==='entrar'", 15000)
     with c2.pg.expect_navigation(timeout=15000): c2.pg.click("[data-act=nv-local]")
     c2.pg.wait_for_function("S.mode==='local'&&S.ready")
@@ -1735,8 +1797,8 @@ def nuvem_tela_de_entrada_usa_a_largura(b, url):
     for w in (390, 1200):
         a = Nuvem(b, url, width=w); a.esperar("NV.estado==='entrar'")
         a.pg.click("[data-act=nv-tela]")
-        larg = a.ev("$('.conta').getBoundingClientRect().width")
-        assert larg >= min(w - 40, 400), f"{w}px: formulário com {larg}px"
+        larg = a.ev("$('.pu').getBoundingClientRect().width")
+        assert larg >= min(w - 48, 400), f"{w}px: formulário com {larg}px"
         assert a.ev("document.documentElement.scrollWidth") <= w
         assert not a.erros, a.erros
 
@@ -1747,10 +1809,10 @@ def nuvem_senha_visivel_e_criterios(b, url):
     # entrar: tem o olho, não tem a lista de critérios
     assert a.ev("!!$('.olho')") and not a.ev("!!$('#nv-crit')")
     a.pg.click("[data-act=nv-tela]")
-    ok = lambda: a.ev("[...document.querySelectorAll('#nv-crit li')].map(l=>l.dataset.c+':'+l.classList.contains('ok'))")
-    assert ok() == ["tam:false", "letra:false", "num:false", "esp:false"]
+    ok = lambda: a.ev("[...document.querySelectorAll('#nv-crit [data-c]')].map(l=>l.dataset.c+':'+l.classList.contains('ok'))")
+    assert ok() == ["tam:false", "letra:false", "num:false"]
     a.pg.click("#nv-senha"); a.pg.keyboard.type("abc")
-    assert ok() == ["tam:false", "letra:true", "num:false", "esp:true"], ok()
+    assert ok() == ["tam:false", "letra:true", "num:false"], ok()
     # mostrar/ocultar sem perder o foco nem o que foi digitado
     a.pg.click(".olho")
     assert a.ev("[$('#nv-senha').type,$('#nv-senha').value,document.activeElement.id,$('.olho').getAttribute('aria-pressed')]") == ["text", "abc", "nv-senha", "true"]
@@ -1758,8 +1820,8 @@ def nuvem_senha_visivel_e_criterios(b, url):
     # senha fraca não cria conta
     a.pg.fill("#nv-nome", "Ana"); a.pg.fill("#nv-mail", "ana@x.com"); a.pg.fill("#nv-senha", "abcdef1 ")
     a.pg.click("#nvform [type=submit]"); a.pg.wait_for_timeout(300)
-    assert "critérios" in a.txt("#nverr") and a.ev("NV.estado") == "entrar"
-    assert a.ev("$('#nv-crit').classList.contains('tentou')") and ok() == ["tam:true", "letra:true", "num:true", "esp:false"]
+    assert "nenhum espaço no início ou no fim" in a.txt("#nverr") and a.ev("NV.estado") == "entrar"
+    assert ok() == ["tam:true", "letra:true", "num:true"]
     a.pg.fill("#nv-senha", "abcdef12"); assert all(x.endswith("true") for x in ok())
     a.pg.click("#nvform [type=submit]"); a.esperar("NV.estado==='semcasa'")
     assert not a.erros, a.erros
@@ -1790,6 +1852,7 @@ def iphone(p, url, pasta, offline=False, travado=(), antes=None):
     a = Nuvem.__new__(Nuvem); a.c = c; a.pg = c.pages[0] if c.pages else c.new_page(); a.erros = []
     a.pg.on("pageerror", lambda e: a.erros.append(str(e)))
     a.pg.add_init_script('window.FIREBASE_EMULATOR={auth:"http://127.0.0.1:9099",host:"127.0.0.1",port:8080};')
+    a.pg.add_init_script('try{localStorage.setItem("caixa-reserva-inicio","depois")}catch{}')
     if antes: a.pg.add_init_script(antes)
     if offline: c.set_offline(True)
     a.pg.goto(url, wait_until="commit")
@@ -1894,13 +1957,13 @@ def offline_sinal_fraco_abre_rapido(p, url, pasta):
 def offline_sair_da_conta_nao_apaga_pendencias(p, url, pasta):
     a = casa_nova(p, url, pasta); casa = a.ev("NV.casaId")
     a.c.set_offline(True); lancar(a, "20", "Pendente")
-    a.ev("setTab('ajustes')"); a.pg.click("[data-act=nv-logout]")
-    a.esperar("!$('#overlay').hidden", 8000)
+    a.ev("setTab('ajustes')"); sair(a)
+    a.esperar("$('#overlay').innerText.includes('para a nuvem')", 8000)
     assert "não foi tudo para a nuvem" in a.txt("#overlay"), a.txt("#overlay")
     a.pg.click("#overlay [data-act=closeform]")
     assert a.ev("NV.estado") == "ok" and a.ev("S.lanc.length") == 1
     a.c.set_offline(False); esperar_nuvem(casa, ["Pendente"])
-    with a.pg.expect_navigation(timeout=15000): a.pg.click("[data-act=nv-logout]")
+    with a.pg.expect_navigation(timeout=15000): sair(a)
     a.esperar("NV.estado==='entrar'")
     a.c.close()
 
@@ -1952,7 +2015,7 @@ def offline_sem_copia_nao_apaga_configuracoes_da_nuvem(p, url, pasta):
     a.c.close()
     a = iphone(p, url, pasta, offline=True); a.esperar("S.ready", 20000)
     assert a.ev("S.cfg.fixas[0].valor") == 0, "o teste precisa do aparelho sem a configuração"
-    a.ev("setTab('ajustes')"); a.pg.click("[data-act=tema][data-v=escuro]"); a.pg.wait_for_timeout(300)
+    a.ev("setTab('ajustes')"); a.pg.select_option("#tema", "escuro"); a.pg.wait_for_timeout(300)
     aviso = a.txt("#toast")
     a.c.set_offline(False); a.pg.wait_for_timeout(1000); a.esperar("!pendentes()", 20000); a.pg.wait_for_timeout(1000)
     d = doc_nuvem(f"casas/{casa}/config/main")
@@ -1960,7 +2023,7 @@ def offline_sem_copia_nao_apaga_configuracoes_da_nuvem(p, url, pasta):
     assert "ainda não chegaram" in aviso, aviso
     # com a configuração de volta, os ajustes funcionam e guardam tudo
     a.esperar("S.cfg.fixas[0].valor===5000", 20000)
-    a.pg.click("[data-act=tema][data-v=escuro]"); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300)
+    a.pg.select_option("#tema", "escuro"); a.esperar("!pendentes()"); a.pg.wait_for_timeout(300)
     d = doc_nuvem(f"casas/{casa}/config/main"); assert d["tema"] == "escuro" and d["aportePct"] == 0.25, d
     assert not a.erros, a.erros
     a.c.close()
@@ -2193,7 +2256,7 @@ def navegacao_nomes_inteiros_e_novo_no_menu(p):
     # computador: "Novo lançamento" no menu lateral no lugar do + flutuante; sem o mês repetido
     c = Ctx(p, width=1200)
     assert not c.pg.is_visible("#fab"), "o + flutuante não deve aparecer no computador"
-    assert c.txt("#rail .brand") == "Caixa e Reserva"
+    assert c.txt("#rail .brand") == "dá pra gastar?"
     c.pg.click("#rail [data-act=novo]"); c.pg.wait_for_timeout(100)
     assert c.pg.is_visible("#f-valor"), "Novo lançamento deveria abrir o formulário"
     assert not c.erros, c.erros
@@ -2249,7 +2312,7 @@ def saldo_inicial_vale_o_que_ja_aconteceu(p):
     assert c.ev(CONTA) == 670 and c.ev("flowInfo(2026,11).series[19].saldo") == 670 + 3800 - 120
     # Painel e Fluxo usam o mesmo número
     c.tab("painel"); assert "R$ 670,00" in c.txt(".conta-hoje .big"), c.txt()
-    c.tab("fluxo"); assert c.ev("flowInfo(2026,11).conta(10)") == 670 and "Saldo no início do mês" in c.txt(), c.txt()
+    c.tab("fluxo"); assert c.ev("flowInfo(2026,11).conta(10)") == 670 and "Saldo informado em 10/12 R$ 1.000,00" in c.txt() and "Saldo no início" not in c.txt(), c.txt()
     c.ev("definirSaldo(null)"); assert c.ev("[S.cfg.saldo,flowInfo(2026,11).temSaldo]") == [None, False]
     assert not c.erros, c.erros
     c.close()
@@ -2325,6 +2388,35 @@ def saldo_com_salario_ja_dentro_nao_conta_em_dobro(p):
 
 
 @teste
+def saldo_com_entrada_que_caiu_antes_do_dia(p):
+    """Adiantamento previsto para 18/12 que caiu no dia 17 e já está no saldo: confirmar não pode somar de novo."""
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[]), time="2026-12-17T12:00:00")
+    c.pg.click(".conta-hoje .tocar"); assert c.pg.input_value("#s-ja0") == "0" and "Adiantamento de 18/12" in c.txt("#sform")
+    c.pg.fill("#s-valor", "4000"); c.pg.select_option("#s-ja0", "1"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(80)
+    assert c.ev("[...new Set([17,18,31].map(d=>flowInfo(2026,11).conta(d)))].concat(semConfirmar(7).length)") == [4000, 0]
+    assert c.ev("Object.values(__store.entradas).find(e=>e.prev==='adi').data") == "2026-12-17"
+    c.close()
+    # sem responder, vale "Ainda não caiu"; longe do dia, não pergunta
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[]), time="2026-12-17T12:00:00")
+    c.ev("openSaldoForm()"); c.pg.fill("#s-valor", "100"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(80)
+    assert c.ev("[flowInfo(2026,11).conta(31),flowInfo(2026,11).series[30].saldo]") == [100, 3900]; c.close()
+    c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[]), time="2026-12-10T12:00:00")
+    c.ev("openSaldoForm()"); assert not c.pg.is_visible("#s-ja0"); c.close()
+
+
+@teste
+def fluxo_do_mes_do_saldo_comeca_na_data_dele(p):
+    ls = [{"id": "a", "data": "2026-12-02", "desc": "Aluguel", "cat": "moradia", "valor": 2500, "forma": "Pix", "motivo": "Necessidade"}]
+    cfg = cfg_entradas(); cfg["saldo"] = {"valor": 2000, "data": "2026-12-12", "ja": []}
+    c = Ctx(p, seed(cfg=cfg, lanc=ls, ent=dict(SAL_OK)), time="2026-12-12T12:00:00"); c.tab("caixa")
+    assert "Dia 12/12 Menor saldo do mês R$ 2.000,00" in c.txt("#leitura") and not c.ev("!!$('#leitura .neg')"), c.txt()
+    g = c.pg.locator(".graf").bounding_box(); c.pg.mouse.move(g["x"] + 3, g["y"] + 40)   # antes do saldo: fica no primeiro dia conhecido
+    assert "Dia 12/12" in c.txt("#leitura"); c.pg.mouse.move(g["x"] + g["width"] - 3, g["y"] + 40); assert "Dia 31/12" in c.txt("#leitura") and "5.800,00" in c.txt("#leitura"), c.txt("#leitura")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
 def aviso_de_falta_de_dinheiro_atravessa_o_mes(p):
     """Com saldo: a conta de 02/01 maior que o que há aparece já em 31/12, e o valor por dia não manda gastar o que vai faltar."""
     sal = [{"id": "sal", "nome": "Salário", "valor": 3000, "dia": 5}]
@@ -2337,7 +2429,7 @@ def aviso_de_falta_de_dinheiro_atravessa_o_mes(p):
         assert not c.erros, c.erros
         c.close()
     # sem a conta: dá para gastar; longe do dia (mais de 30 dias), não avisa
-    c = Ctx(p, seed(cfg=cfg, lanc=[], ent=ent), time="2026-12-31T12:00:00"); assert "chega até o fim do mês" in c.txt() and "R$ 500,00" in c.txt(".linhas"); c.close()
+    c = Ctx(p, seed(cfg=cfg, lanc=[], ent=ent), time="2026-12-31T12:00:00"); assert "chega até o fim do mês" in c.txt() and "Até Salário R$ 100,00" in c.txt(".linhas"), c.txt(".linhas"); c.close()  # 31/12 a 04/01: 5 dias
     cfg2 = dict(cfg, saldo={"valor": 500, "data": "2026-12-06", "ja": []}); longe = [dict(alug[0], data="2027-01-31", valor=9000)]
     c = Ctx(p, seed(cfg=cfg2, lanc=longe, ent=ent), time="2026-12-06T12:00:00"); assert "chega até o fim do mês" in c.txt(), c.txt()[:300]; c.close()
 
@@ -2390,7 +2482,7 @@ def painel_dia_e_noite(p):
     assert c.ev("getComputedStyle($('#fundo')).display") == "block"
     c.tab("reserva"); assert c.ev("getComputedStyle($('#fundo')).display") == "block"
     # escolher em Ajustes desfaz o teste do título
-    c.tab("ajustes"); c.pg.click("[data-act=tema][data-v=claro]"); assert c.ev("document.documentElement.dataset.tema") == "claro"
+    c.tab("ajustes"); c.pg.select_option("#tema", "claro"); assert c.ev("document.documentElement.dataset.tema") == "claro"
     assert not c.erros, c.erros
     c.close()
 
@@ -2480,7 +2572,7 @@ def mais_no_meio_da_barra(p):
             cobre:tabs.some(x=>x.right>f.left&&x.left<f.right),abas:tabs.length}})()""")
         assert r["dentro"] and r["centro"] < 2 and not r["cobre"] and r["abas"] == 4, (t, r)
     c.tab("ajustes")
-    assert c.ev("document.querySelectorAll('#tabbar .tab-vao').length") == 0, "sem o +, a barra não deve ter vão"
+    assert c.pg.is_visible("#fab") and c.ev("document.querySelectorAll('#tabbar .tab-vao').length") == 1, "o + também fica em Ajustes"
     assert not c.erros, c.erros
     c.close()
 
@@ -2600,13 +2692,13 @@ def entrada_pelo_mais_liga_na_previsao_e_excluir_devolve(p):
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK)), time="2026-12-17T09:00:00")
     c.pg.click("#fab"); c.pg.click("[data-act=paraent]"); c.pg.wait_for_timeout(50)
     assert c.pg.is_visible("#eform") and c.ev("$('#et').textContent")=="Nova entrada"
-    c.pg.select_option("#e-cat", "eadiant"); c.pg.wait_for_timeout(50)
+    tipo(c, "eadiant"); c.pg.wait_for_timeout(50)
     assert c.ev("$('#e-prev').value") == "adi", "o tipo adiantamento deveria sugerir a previsão do mês"
     c.pg.fill("#e-valor", "3800"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
     assert c.ev("aReceber(2026,11).length") == 0
     assert c.ev("rendaMes(2026,11)") == 8800, "não pode contar duas vezes"
     # entrada que não é prevista não liga em nada
-    c.pg.click("#fab"); c.pg.click("[data-act=paraent]"); c.pg.select_option("#e-cat", "epresente")
+    c.pg.click("#fab"); c.pg.click("[data-act=paraent]"); tipo(c, "epresente")
     assert c.ev("$('#e-prevwrap').hidden"), "sem previsão aberta, o campo some"
     c.pg.fill("#e-valor", "150"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
     assert c.ev("rendaMes(2026,11)") == 8950
@@ -2655,7 +2747,7 @@ def migracao_cria_entradas_que_ja_cairam_sem_duplicar(p):
     assert c.ev("Object.keys(__store.entradas).length") == 2
     # Ajustes não lista as confirmações como entradas extras
     c.tab("ajustes")
-    assert "Nenhuma entrada extra cadastrada" in c.txt(), c.txt()[:600]
+    assert c.ev("document.querySelectorAll('#view [data-act=editent]').length") == 0, c.txt()[:600]
     assert not c.erros, c.erros
     c.close()
 
@@ -2707,11 +2799,14 @@ def foco_continua_no_botao_depois_de_redesenhar(p):
     c = Ctx(p, width=1200)
     for t, s in (("lancamentos", "#view [data-act=prev]"), ("lancamentos", "#view [data-act=tipof][data-v=sai]"),
                  ("caixa", "#view [data-act=sub][data-sub=padroes]"), ("caixa", "#view [data-act=next]"),
-                 ("ajustes", "#view [data-act=cat-edit]"), ("painel", "#rail [data-tab=fluxo]")):
+                 ("painel", "#rail [data-tab=fluxo]")):
         c.tab(t)
         if "tipof" in s: c.pg.click("[data-act=busca]")
         c.pg.focus(s); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(50)
         assert c.ev("s=>document.activeElement===document.querySelector(s)", s), f"{t}: foco saiu de {s}"
+    # fechar uma folha de Ajustes devolve o foco à linha
+    c.tab("ajustes"); c.pg.focus("#view [data-act=metas]"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(50); c.pg.keyboard.press("Escape"); c.pg.wait_for_timeout(50)
+    assert c.ev("document.activeElement.dataset.act") == "metas"
     # salvar um lançamento devolve o foco ao item que abriu o formulário
     c.ev("S.tipoF='';S.ym={y:2026,m:11}"); c.tab("lancamentos")
     i = c.ev("document.querySelector('#view [data-act=edit]').dataset.id")
@@ -2757,7 +2852,7 @@ def telas_enxutas_sem_blocos_repetidos(p):
     c.tab("reserva"); c.pg.click("[data-act=plano] >> nth=0"); assert "Por onde começar" not in c.txt() and "Gasto pequeno" not in c.txt() and c.pg.is_visible("#r-col"); c.ev("closeForm()")
     c.tab("ajustes"); t = c.txt()
     assert "Aporte sugerido" not in t and "Categorias de entrada" not in t, t
-    c.pg.click("[data-act=cat-edit]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    c.pg.click("[data-act=cats]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
     assert c.ev("__store.config.main.aportePct") == 0.1 and c.ev("__store.config.main.catsEntrada.length") >= 8
     assert not c.erros, c.erros
     c.close()
@@ -2791,7 +2886,7 @@ def contagem_de_uso_so_nomes_e_quantidades(p):
     c.tab("reserva"); c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
     assert c.ev("USO.n['tela-reserva']") >= 1, c.ev("USO.n")
     c.ev("localStorage.setItem('caixa-reserva-uso','{\"id\":1}')"); c.pg.reload(); c.pg.wait_for_function("S.ready")
-    c.tab("ajustes"); assert "Contagem de uso" in c.txt() and not c.erros, c.erros
+    c.tab("ajustes"); assert "contagem de uso" in c.txt() and not c.erros, c.erros
     c.close()
 
 

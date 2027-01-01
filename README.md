@@ -15,11 +15,10 @@ App de controle financeiro pessoal: fluxo de caixa por período, quanto dá para
 Os dados ficam **só no aparelho**, no armazenamento do navegador. Não vão para nenhum servidor.
 
 - Instalado na tela inicial, o app não perde os dados sozinho. Mas **limpar os dados do navegador, desinstalar o app ou trocar de celular apaga tudo**.
-- Use **Ajustes → Backup** de vez em quando:
-  - **Copiar dados** copia tudo como texto (cole numa nota ou mensagem para você mesmo).
-  - **Salvar arquivo** baixa um arquivo `.json`.
-  - **Colar dados** ou **Abrir arquivo** restauram um backup, substituindo os dados do aparelho.
-- Para levar os dados de um aparelho (ou da versão no Claude) para outro: **Copiar dados** num, **Colar dados** no outro.
+- Use **Ajustes → Seus dados** de vez em quando:
+  - **Guardar cópia** baixa um arquivo `.json` ou copia tudo como texto (cole numa nota ou mensagem para você mesmo).
+  - **Restaurar cópia** abre o arquivo ou o texto colado, substituindo os dados do aparelho.
+- Para levar os dados de um aparelho (ou da versão no Claude) para outro: **Guardar cópia** num, **Restaurar cópia** no outro.
 
 ## Dividir as contas (casal em tempo real)
 
@@ -41,9 +40,9 @@ Com o Firebase configurado, cada pessoa entra com e-mail e senha, e todos os mem
 
 ### Usar a dois
 
-1. Você abre o app, toca em **Criar conta**, depois em **Criar minha casa** (pode levar os dados que já estão no aparelho).
-2. Em **Ajustes → Casa compartilhada**, digite o e-mail da outra pessoa e toque em **Convidar**.
-3. A outra pessoa abre o app, cria a conta **com esse mesmo e-mail**, abre o link de confirmação que chega no e-mail, toca em **Já confirmei** e depois em **Entrar nesta casa**.
+1. Você abre o app, toca em **Criar conta**, depois em **Começar uma casa nova** (pode levar os dados que já estão no aparelho).
+2. Em **Ajustes → Casa → Convidar pessoa**, digite o e-mail da outra pessoa e toque em **Enviar convite**.
+3. A outra pessoa abre o app, cria a conta **com esse mesmo e-mail**, abre o link de confirmação que chega no e-mail, toca em **Já confirmei** e depois em **Entrar**.
 
 Funciona sem internet: o que for lançado offline sincroniza quando a conexão voltar.
 

@@ -46,7 +46,7 @@ O `<script>` está dividido por comentários `/* ====== SEÇÃO ====== */`:
 | cálculos | `flowInfo(y,m)` (núcleo do fluxo de caixa), `catTotals`, `monthsWithData`. |
 | persistência | `persistCfg`, `saveLanc`, `removeLanc`, `saveEnt`, `removeEnt`, `lsRead/lsWrite`, `boot`. |
 | componentes | `tip` (balão), `lab`, `showPop/hidePop`, `toast(msg, desfazer)`, `ICON`, `gear`, `linha` e `linhaBarra` (itens das listas), `mesNav` (rótulo com setas e "Hoje"), `brlUn`, `tamBig`, `mesTxt`; nos formulários, `topoForm`, `valorGrande`, `campo`, `campoReais`. |
-| telas | `viewHome` (Painel), `viewLanc`, `viewFluxo` (Fluxo, mês; + `graficoSaldo`), `viewPadroes` (Fluxo, ano), `viewReserva` (+ `reservaInfo`, `chegaEm`), `viewAjustes`. |
+| telas | `viewHome` (Painel), `viewLanc`, `viewFluxo` (Fluxo, mês; + `graficoSaldo`), `viewPadroes` (Fluxo, ano), `viewReserva` (+ `reservaInfo`, `chegaEm`), `viewAjustes` (+ folhas `folhaMetas`, `folhaCats`, `folhaPessoa`…, montadas com `folha()`), `viewConta` (conta e casa) e `viewInicio` (primeiro uso), estas duas sem navegação (`semNav`). |
 | roteamento/render | `currentView`, `navHTML`, `render`, `doRender`, `setTab`. |
 | formulários | `openForm` (lançamento), `openFixaForm` (entrada do mês), `openEntForm` (entrada extra), `closeForm` e os handlers de `submit`. |
 | eventos | Delegação de cliques por `data-act` e handlers de `input`/`change`. |
@@ -82,10 +82,10 @@ Capability declarada na publicação: `{"db":{"rules":[{"path":"","read":"admin"
 - SDK modular 10.14.1 carregado por `import()` de `www.gstatic.com/firebasejs/` só quando há configuração. Login por **e-mail e senha** (o login Google por popup/redirect falha em PWA instalado no iPhone com domínio github.io). Firestore com cache persistente: funciona offline e as gravações sincronizam depois.
 - Estrutura (ver `firestore.rules`): `usuarios/{uid}={casa}`; `casas/{id}={dono,membros[],emails[],pessoas{uid:{nome,email}},criado}`; dados em `casas/{id}/config/main`, `casas/{id}/lancamentos/{id}`, `casas/{id}/entradas/{id}`.
 - `fbAdapter(casaId)` expõe a mesma interface do banco do Claude (`doc().set/delete/onSnapshot`, `collection().onSnapshot`), então `assinar(db)`, `saveLanc` etc. são os mesmos nos dois modos. As gravações não esperam o servidor: resolvem quando o aparelho guardou; se nem ele guardou, o app avisa e o formulário continua aberto.
-- Estados (`NV.estado`): `carregando`, `entrar`, `semcasa`, `ok`, `erro`. Fora de `ok`, `viewConta()` substitui as telas e a navegação some.
+- Estados (`NV.estado`): `carregando`, `entrar`, `semcasa`, `ok`, `erro`. Fora de `ok`, `viewConta()` substitui as telas e a navegação some. Em `semcasa` a tela pergunta "Com quem você divide as contas?" e mostra convites, confirmação do e-mail, "Levar o que há neste aparelho" e "Começar uma casa nova".
 - Convite: o dono acrescenta o e-mail em `emails`; a pessoa só vê e aceita com **e-mail confirmado** (`email_verified`), acrescentando o próprio uid em `membros`. O app **não envia e-mail de convite**: "Enviar convite" (`enviarConvite`) monta uma mensagem com o link do app e o e-mail convidado e usa o compartilhamento do aparelho (WhatsApp etc.); sem ele, copia; sem cópia, abre a mensagem para copiar à mão.
 - Token e confirmação: as regras olham `email_verified` **do token**. Quem confirma o e-mail pelo link e reabre o app pode ter o usuário "confirmado" com o token antigo; `prepararToken` recarrega o usuário e renova o token antes de ler a casa ou os convites (antes isso caía em "Não foi possível conectar"). `conferirDeNovo` repete a checagem ao voltar para o app e a cada 10 s na tela sem casa, então o convite aparece sozinho depois da confirmação.
-- Convite para quem já está numa casa (ex.: criou uma por engano antes de confirmar o e-mail): aparece em Ajustes como "Convite recebido", com "Entrar nesta casa" em dois toques (`nv-trocar`); os dados da casa antiga ficam nela.
+- Convite para quem já está numa casa (ex.: criou uma por engano antes de confirmar o e-mail): aparece em Ajustes > Casa; a folha explica o que muda e tem "Entrar nesta casa" (`nv-trocar`); os dados da casa antiga ficam nela.
 - Erros: a tela de erro só fala em internet quando o aparelho está sem conexão (ou código `unavailable`); nos outros casos mostra o código e oferece "Sair da conta". O dono remove membros (tira o uid e o e-mail); membro que não é dono pode sair. "Sair da conta" apaga o cache local do Firestore e recarrega.
 - **Sem internet:** `CASA_KEY` lembra a casa da conta, e o app abre direto pelo cache do Firestore, sem esperar a rede (`entrarNaCasa(true)`); a troca de casa em outro aparelho é conferida depois. `limitarEsperaDaConta` corta em 4 s a conferência da conta na abertura. A faixa `#rede` (`mostrarRede`) mostra que está sem internet e quantas alterações faltam enviar (`PEND`). O envio só acontece com o app aberto (o iPhone não tem envio em segundo plano para apps web). "Sair da conta" com pendências pede confirmação. `migrarEntradas` (4.5) na nuvem é uma transação (`migrarNaNuvem`): só roda com internet e só grava o que falta no servidor, para uma cópia antiga não passar por cima do outro celular (`fromCache` não serve para isso: ao reabrir o app logo depois de fechar, o Firestore pode dizer que está em dia mesmo sem internet). Se `firebase-config.js` não carregar, mostra "Sem conexão" em vez de cair no modo local. Testes: `offline_*` em `testes/bateria.py`.
 - `pessoas[uid].email` é gravado ao entrar (igual ao e-mail da conta) e as regras não deixam o membro trocá-lo: é por ele que o app cancela o convite de quem é removido, e sem isso a pessoa voltaria sozinha.
@@ -155,12 +155,13 @@ Ao abrir um mês de um gasto que se repete, "Mudar ou excluir" vale para Salvar 
 - Cada entrada fixa, entrada extra e lançamento pertence ao período do seu **dia** (inclusive contas ainda por pagar).
 - `per[i]` = `{de, ate, nome, ent, ex, g, in, sobra}` (valores arredondados a centavos com `r2`); `sobra = entradas − gastos` **do período** (sem carregar saldo do anterior). `acum` = `anterior` + soma das sobras = caixa no fim do mês.
 - `series[d].saldo` = `anterior` (saldo que veio de antes do dia 1, ver 5.10) + entradas fixas até o dia + extras até o dia − lançamentos até o dia (saldo dia a dia).
+- `ini` = dia em que o saldo foi informado, se foi neste mês (senão 1). O gráfico, o menor saldo e a leitura de Fluxo > Mês começam nele: antes disso o app não sabe quanto havia na conta.
 - Campos de conveniência do período 1: `g1`, `in1`, `sobra1`, `ex1`; do restante: `g2`, `in2`, `sobra2`, `ex2`; `d1`, `d2`, `n2` (nome da 2ª entrada), `temLimite` (há 2 ou mais entradas), `fixAte(d)`.
 - **Limite:** `limiteR = limite × rendaMes`; `margem = limiteR − g1`; `okLimite = g1 ≤ limiteR`; `okCaixa = caixa1 ≥ 0` (`caixa1` = `anterior` + `sobra1`). O limite vale **só para o período 1** e some quando há uma única entrada.
 
 ### 5.3 "Pode gastar por dia" (`podeGastar`, Painel)
 - No período 1 com limite: `livre = mín(margem do limite, caixa)`; nos demais períodos: `livre = caixa`.
-- `caixa`: sem saldo informado, o saldo no fim do período. **Com saldo informado, o menor saldo de hoje até o fim do período** e, no último período, até a véspera da primeira entrada do mês seguinte: gastar mais que isso deixaria sem dinheiro uma conta já lançada.
+- `caixa`: sem saldo informado, o saldo no fim do período. **Com saldo informado, o menor saldo de hoje até o fim do período** e, no último período, até a véspera da primeira entrada do mês seguinte (os dias divididos vão até a mesma véspera): gastar mais que isso deixaria sem dinheiro uma conta já lançada.
 - `por dia = livre ÷ dias restantes do período (incluindo hoje)`. Com saldo informado, a sobra (ou a falta) do mês anterior entra na conta (decisão do usuário em 31/12/2026). Se `livre ≤ 0`, mostra R$ 0,00.
 - O balão do cartão diz qual dos dois (limite ou caixa) está limitando.
 
@@ -189,19 +190,19 @@ Dinheiro separado para um gasto planejado (ex.: quarto das crianças). Não é i
 - "Guardar dinheiro" grava antes o que foi mudado no formulário do objetivo (`salvarObj`).
 - Excluir um objetivo só é possível sem lançamentos ligados. Backup e `limpaLanc` mantêm `obj` só se for um id válido.
 
-### 5.9 Contagem de uso (temporária: `usar`, `usoTela`, `usoEnviar`, `usoCopiar`, `painelUso`)
+### 5.9 Contagem de uso (temporária: `usar`, `usoTela`, `usoEnviar`, `usoCopiar`)
 - Serve para decidir o que tirar do app. Conta por `USO_DIAS` (14) a partir da primeira abertura em cada aparelho e para sozinha.
 - `USO = {id, desde, n:{chave:quantidade}}`: `id` é aleatório por aparelho; as chaves são nomes fixos (`tela-…`, `bloco-…` dos `data-b`, ações de `USO_ACOES`, `salvou…`). Nunca guarda valores, descrições nem a pessoa.
 - Fica em `localStorage` (`caixa-reserva-uso`) e, na nuvem ou no Claude, em `config/uso-<id>` (as regras do Firestore já permitem). O envio não passa pelo `fbAdapter`, para não aparecer como "alteração por enviar". Não entra no backup.
-- Ajustes > Contagem de uso > "Copiar contagem" soma os aparelhos da casa.
-- Para remover depois da medição: a seção "contagem de uso", `painelUso()` em `viewAjustes`, as chamadas `usar`/`usoTela`, os `data-b` e os documentos `config/uso-*`.
+- Ajustes > Seus dados > "Copiar contagem de uso" soma os aparelhos da casa.
+- Para remover depois da medição: a seção "contagem de uso", a linha "Copiar contagem de uso" em `viewAjustes`, as chamadas `usar`/`usoTela`, os `data-b` e os documentos `config/uso-*`.
 
 ### 5.10 Saldo inicial (`cfg.saldo`, `definirSaldo`, `saldoAnterior`, `movimentos`)
 - O casal informa quanto há no banco agora (cartão "Saldo no banco hoje" no Painel; depois, tocando no número grande). Grava `{valor, data: hoje, ja}` em `config/main`; vale para os dois.
 - **O valor já inclui tudo o que aconteceu até ali:** os dias anteriores e, do próprio dia, os lançamentos e entradas já lançados naquele momento (chaves em `ja`: `<id ou série>~<AAAA-MM>`). Lançar, corrigir ou excluir algo desse passado não muda o saldo. O que é lançado depois soma ou abate. Se algo do passado passa para uma data futura, conta na data nova.
 - **Passa de um mês para o outro:** `flowInfo` parte de `anterior`. No mês do saldo, `anterior` é calculado para trás, para o gráfico bater com o valor informado. Meses antes do saldo, e quem não informou, continuam começando do zero.
 - `f.conta(d)` = em conta no fim do dia `d`, só com o que já caiu ("Em conta hoje"). `series` é a projeção e inclui entradas atrasadas até 5 dias, também as do mês anterior.
-- **Entrada prevista até hoje e não confirmada** (`semConfirmar`): o formulário pergunta se ela já está no saldo. "Já está no saldo" confirma a entrada no dia previsto, sem somar; "Ainda não caiu" mantém o **Recebi**, que soma quando cair. Sem a pergunta, o salário já depositado contaria duas vezes.
+- **Entrada prevista até hoje e não confirmada** (`semConfirmar`): o formulário pergunta se ela já está no saldo. "Já está no saldo" confirma a entrada no dia previsto, sem somar; "Ainda não caiu" mantém o **Recebi**, que soma quando cair. Sem a pergunta, o salário já depositado contaria duas vezes. As previstas para os próximos 7 dias do mês também aparecem, já em "Ainda não caiu", porque o pagamento pode cair antes: nesse caso a entrada é confirmada com a data de hoje. Uma entrada do mês seguinte que cai ainda neste mês não é tratada.
 - Entrada prevista do mês anterior sem confirmação continua com o aviso **Recebi** no Painel.
 - Saldo negativo: opções Positivo/Negativo no formulário, porque o teclado numérico do iPhone não tem sinal de menos.
 - Reserva e objetivos não devem ser somados ao saldo: o app já os tira do caixa quando são guardados.
@@ -212,12 +213,13 @@ Abas (`TABS`): **Painel**, **Lançamentos**, **Fluxo** (alterna Mês e Ano por `
 
 | Tela | O que mostra |
 |---|---|
-| **Painel** | Aviso para cada entrada prevista atrasada, com **Recebi**. Primeiro uso (sem renda e sem lançamentos): só o card verde com 3 passos que deslizam para o lado (renda, gastos, reserva; pontos tocáveis embaixo) e o botão "Informar renda" fixo, sem cartões zerados. Depois: **Em conta hoje** como o maior elemento da tela, sem cartão, com os dias sem dinheiro e quanto falta (5.4) logo abaixo; cartão para informar o saldo (5.10) até ele existir; "Pode gastar por dia" e a próxima conta. **Gastos do dia** (faixa de 7 dias a partir de hoje, com traço vermelho nos dias sem dinheiro; toque escolhe o dia e as setas andam 7 dias; o mês só aparece quando a faixa começa em outro mês; entradas do dia e "Em conta no fim do dia"; na casa, quem lançou). Por último, a reserva em uma linha. Medidas do Painel: grade de 8, margem lateral de 24, linhas de lista com 56, 4 tamanhos de letra (72, 28, 16, 13) e 3 pesos (400, 600, 700). O detalhe por período fica em Fluxo > Mês. |
+| **Painel** | Aviso para cada entrada prevista atrasada, com **Recebi**. **Em conta hoje** como o maior elemento da tela, sem cartão, com os dias sem dinheiro e quanto falta (5.4) logo abaixo; cartões para informar quanto entra por mês e o saldo (5.10) até eles existirem; "Pode gastar por dia" e a próxima conta. **Gastos do dia** (faixa de 7 dias a partir de hoje, com traço vermelho nos dias sem dinheiro; toque escolhe o dia e as setas andam 7 dias; o mês só aparece quando a faixa começa em outro mês; entradas do dia e "Em conta no fim do dia"; na casa, quem lançou). Por último, a reserva em uma linha. Medidas do Painel: grade de 8, margem lateral de 24, linhas de lista com 56, 4 tamanhos de letra (72, 28, 16, 13) e 3 pesos (400, 600, 700). O detalhe por período fica em Fluxo > Mês. |
 | **Lançamentos** | Número principal: quanto falta pagar no mês (ou o gasto do mês, se não há contas a pagar). **A receber** (previsões não confirmadas, com **Recebi**, e entradas futuras), **A pagar** (3 contas e "Ver mais"; "Amanhã", "Em N dias") e **Já pagos** por dia, com quem lançou. A lupa abre a busca por texto, a categoria e Tudo / Saídas / Entradas (`S.tipoF`); fechar limpa os filtros. Toque no item abre a edição; numa conta a pagar, **Paguei hoje** muda a data para hoje e salva. |
-| **Fluxo > Mês** | Número principal: em conta no fim do mês (projeção). Gráfico do saldo dia a dia, menor saldo, saldo no início do mês (com 5.10) e uma linha por período; **Para onde foi** (5 maiores categorias e "Ver mais"; tocar, `vercat`, abre Lançamentos filtrado nela, e o filtro sai ao trocar de aba, `S.catVeio`); metas (5.5). O limite continua no cálculo de "Pode gastar por dia", sem cartão. |
+| **Fluxo > Mês** | Número principal: em conta no fim do mês (projeção). Gráfico do saldo dia a dia, menor saldo, saldo no início do mês ou o saldo informado, se foi neste mês (5.10) e uma linha por período; **Para onde foi** (5 maiores categorias e "Ver mais"; tocar, `vercat`, abre Lançamentos filtrado nela, e o filtro sai ao trocar de aba, `S.catVeio`); metas (5.5). O limite continua no cálculo de "Pode gastar por dia", sem cartão. |
 | **Reserva** | Número principal: na reserva hoje, com quanto falta para o próximo marco. **Marcos** com o mês em que chegam; **Objetivos** (5.8) com barra; **Plano** (guardar por mês e despesas essenciais), que abre um formulário só. |
 | **Fluxo > Ano** | Ver 5.6. |
-| **Ajustes** | Aparência (Automático/Claro/Escuro), backup (copiar/colar texto, salvar/abrir arquivo; restaurar substitui tudo), entradas do mês (previsões, até 4: criar, editar, excluir), limite, entradas extras (lista), contagem de uso (temporária, 5.9), metas da renda, categorias (nome e tipo). A lista de categorias fica recolhida em linhas-resumo (por tipo) com botão Editar (`S.catEdit`, só da tela); "Adicionar" abre a edição. |
+| **Ajustes** | Número principal: entra por mês (`renda()`). **Entradas** (as do mês, até 4, e as extras que se repetem; as avulsas ficam só em Lançamentos e entram pelo +), **Casa** (pessoas, convites, sair, remover; no modo local, "Dividir as contas"; no Claude não aparece), **Preferências** (metas, limite até a 2ª entrada, categorias, aparência) e **Seus dados** (guardar e restaurar cópia, trazer de planilha, contagem de uso 5.9). Cada linha abre uma folha. Metas só salvam se somarem 100%; nome e grupo das categorias gravam ao sair do campo. Remover da casa e sair dela pedem um segundo toque no mesmo botão (`armar`). |
+| **Primeiro uso** | `passoInicio()` / `viewInicio()`, estado em `PU`. Aparece com a configuração já lida, sem renda e sem saldo: "Quanto entra por mês?" (até 4 entradas) e "Quanto há no banco hoje?". As entradas com dia até hoje ficam confirmadas, porque já estão no saldo (`confirmarNoSaldo`). Quem já tem lançamentos vê só a pergunta da renda; quem entra numa casa que já informou não vê nenhuma. "Informar depois" vale para o aparelho (`localStorage`, `caixa-reserva-inicio`). |
 
 Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Fluxo > Ano a seta troca o **ano**. `S.dia` guarda o dia selecionado no Painel (`null` = hoje).
 
@@ -260,15 +262,13 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Fluxo > Ano a seta
 
 ## 10. Backlog sugerido (em ordem)
 
-1. Tela de primeiro uso (3 passos: entradas e dias, limite, aporte).
-2. Aviso "Salvo" e validação ao lado dos campos em Ajustes.
-3. Exportar lançamentos em CSV (importar de planilha e backup em JSON já existem).
-4. Deslizar um item da lista para editar ou excluir; totais por forma de pagamento.
-5. Editar/excluir "esta e as próximas" em compras parceladas (nos gastos de todo mês já existe, ver 4.4).
-6. Configurar o limite de alerta (80%) e permitir escolher o período em que o limite vale.
-7. Mostrar valores ao tocar nos pontos do gráfico de saldo.
-8. Conferir contraste de textos secundários (`--ink-2`) em 12–13 px.
-9. Dividir `index.html` em módulos (`dados`, `calculo`, `telas`, `estilos`) com um bundler simples, mantendo a saída em arquivo único para o Artifact.
+1. Exportar lançamentos em CSV (importar de planilha e backup em JSON já existem).
+2. Deslizar um item da lista para editar ou excluir; totais por forma de pagamento.
+3. Editar/excluir "esta e as próximas" em compras parceladas (nos gastos de todo mês já existe, ver 4.4).
+4. Configurar o limite de alerta (80%) e permitir escolher o período em que o limite vale.
+5. Mostrar valores ao tocar nos pontos do gráfico de saldo.
+6. Conferir contraste de textos secundários (`--ink-2`) em 12–13 px.
+7. Dividir `index.html` em módulos (`dados`, `calculo`, `telas`, `estilos`) com um bundler simples, mantendo a saída em arquivo único para o Artifact.
 
 ## 11. Como continuar no Claude Code
 

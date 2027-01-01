@@ -71,65 +71,29 @@ button{cursor:pointer}
 .tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
 .tab-vao{flex:0 0 64px}
 #main{min-width:0;display:grid;gap:16px;align-content:start}
-.pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.pagehead h1{font-size:24px}
-.today-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--ink-2)}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-.panel>h2{font-size:16px;margin-bottom:2px}
-.hint{color:var(--ink-2);font-size:13px;margin:0}
-.eyebrow{margin:0;font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .chip.good{background:var(--good-soft);color:var(--good)}
 .chip.bad{background:var(--bad-soft);color:var(--bad)}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.tools{display:flex;flex-wrap:wrap;gap:8px}
-.tools input,.tools select,.field input,.field select,.field textarea,.catgrid input,.catgrid select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:40px}
-.tools .grow{flex:1 1 180px;min-width:0}
-.tools.uma{flex-wrap:nowrap}.tools.uma .grow{flex:1 1 0}.tools.uma .catf{flex:0 1 150px}
-@media (min-width:640px){.tools.uma .catf{flex-basis:260px}}
-.list{display:grid;gap:0;margin-top:8px}
-.pagohoje{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
-.pagohoje span{font-size:13px;color:var(--ink-2)}.pagohoje .btn{min-height:44px;flex:0 0 auto}
-.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:6px}
-.item:hover{border-color:var(--accent)}
-.item .t{font-weight:600;overflow-wrap:anywhere}
-.item .s{font-size:12.5px;color:var(--ink-2);grid-column:1}
-.item .v{font-weight:700;grid-row:1/3;grid-column:2;align-self:center;text-align:right}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:9px 16px;font-weight:600;min-height:40px}
-.btn.ghost{background:transparent;color:var(--accent)}
-.btn.danger{border-color:var(--bad);background:transparent;color:var(--bad)}
-.btn.danger.armed{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 /* celular: o + fica no meio da barra de abas, sem cobrir a tela (o espaço é o .tab-vao) */
 #fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:21;
   width:48px;height:48px;border-radius:16px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
 @media (max-width:359px){#tabbar{padding-inline:8px}.tab-vao{flex-basis:48px}#tabbar .tab:nth-child(1){flex-basis:calc(50% - 112px)}.dia-topo .det{display:none}.dia-topo div button:first-of-type{width:32px}} /* telas estreitas: "Lançamentos" inteiro */
-.pagehead h2{font-size:16px}
-.form2{display:grid;gap:12px;grid-template-columns:1fr;margin-top:12px}
-.field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:4px}
-.field small{display:block;color:var(--ink-2);font-size:12px;margin-top:3px}
-.catgrid{display:grid;gap:8px;margin-top:10px}
-.catres{margin-top:8px;line-height:1.5}.catres b{color:var(--ink-2);margin-right:4px}
-.catrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
-.steps{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:14px}
 #overlay{position:fixed;inset:0;z-index:40;background:rgba(8,18,20,.55);display:grid;align-items:end;justify-items:center;padding:0}
 #overlay[hidden]{display:none!important}
 .sheet{width:100%;max-width:520px;max-height:92dvh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .sheet h2{font-size:19px;margin-bottom:4px}
-.sheet .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.sheet .actions .btn{flex:1 1 auto}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:12px;font-size:14px;width:max-content;max-width:min(92vw,420px);text-align:center}
-#toast[hidden]{display:none!important}
+#toast[hidden]{display:none!important}#toast{pointer-events:none}#toast .undo{pointer-events:auto} /* não segura o toque no botão Salvar de um formulário */#toast{pointer-events:none}#toast .undo{pointer-events:auto} /* não segura o toque no botão Salvar de um formulário */
 .banner{border-radius:12px;padding:10px 14px;font-size:13.5px;background:var(--warn-soft);color:var(--warn)}
 #rede{margin:0 0 12px}#rede[hidden]{display:none}
 .skeleton{height:120px;border-radius:16px;background:linear-gradient(90deg,var(--surface-2),var(--surface),var(--surface-2));background-size:200% 100%;animation:sk 1.4s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
-@media (min-width:640px){
-  .form2{grid-template-columns:1fr 1fr}
-}
 @media (min-width:900px){
   body{padding-block:24px 96px}
   #shell{grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
@@ -147,60 +111,19 @@ button{cursor:pointer}
 .info{display:inline-grid;place-items:center;vertical-align:middle;position:relative;width:18px;height:18px;margin-left:6px;padding:0;border-radius:50%;border:1px solid var(--ink-2);background:transparent;color:var(--ink-2);font:italic 700 11px/1 var(--font-head);cursor:pointer;text-transform:none;letter-spacing:0}
 .info::after{content:"";position:absolute;inset:-10px}
 .info[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.lab{display:flex;align-items:center;margin-bottom:4px}.lab label{margin:0!important}
-.lab h2{margin:0}
 #pop{position:fixed;z-index:90;max-width:min(300px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;font-weight:400;text-transform:none;letter-spacing:0;box-shadow:var(--shadow)}
 #pop[hidden]{display:none!important}
 .gear{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2)}
 .gear svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.hl{display:flex;align-items:center;justify-content:space-between;flex:1 1 100%;gap:10px}
-.hero{border-radius:18px;padding:18px;background:var(--accent);color:var(--accent-ink)}
-.hero .eyebrow{color:inherit;opacity:.85}.hero .info{color:inherit;border-color:currentColor}
-.hero .info[aria-expanded="true"]{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
-.hero .big{font-family:var(--font-head);font-weight:700;letter-spacing:-.02em;font-size:34px;line-height:1.15;margin:2px 0;overflow-wrap:anywhere}.hero .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}.hero .sub{margin:0;font-size:14px;opacity:.95}
-/* primeiro uso: 3 passos que deslizam dentro do card verde; o botão fica fixo embaixo */
-.passos{display:flex;overflow-x:auto;contain:inline-size;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -18px;outline-offset:-4px}
-.passos::-webkit-scrollbar{display:none}
-.passo{flex:0 0 100%;box-sizing:border-box;padding:0 18px;scroll-snap-align:start}
-.hero-pe{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-.pontos{display:flex}
-.pontos button{width:26px;height:44px;border:0;background:none;color:inherit;padding:0;display:grid;place-items:center}
-.pontos button::before{content:"";width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.45;transition:width .2s,opacity .2s}
-.pontos button[aria-current="true"]::before{width:18px;opacity:1}
 #f-mais[hidden]{display:none}
-.fmais{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);text-align:left;cursor:pointer}
-.fmais .t{flex:1;color:var(--ink-2);font-size:14px}.fmais .a{color:var(--accent);font-weight:600;font-size:13.5px}
-.linkbtn{border:0;background:none;color:var(--accent);font-size:12.5px;font-weight:600;padding:6px 6px}
-.field[hidden]{display:none}
-.field textarea{min-height:150px;resize:vertical;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
-label.btn{display:inline-flex;align-items:center;justify-content:center}
 #rail[hidden],#tabbar[hidden],#fab[hidden]{display:none!important}
 #shell.sem-nav{grid-template-columns:minmax(0,1fr)!important}
-.conta{max-width:420px;width:100%;margin:0 auto;display:grid;gap:16px;padding-top:min(6vh,48px)}
-.conta .marca{display:grid;justify-items:center;text-align:center;gap:10px;margin:0 0 6px}
-.conta .marca img{width:64px;height:64px;border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.conta .marca h1{font-size:26px;line-height:1.15}
-.conta .marca .hint{margin-top:4px}
-.conta .rodape{text-align:center;line-height:1.5}
 .senha{position:relative}.senha input{padding-right:46px}
 .olho{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:42px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--ink-2);border-radius:8px}
 .olho:hover,.olho[aria-pressed="true"]{color:var(--accent)}
-.crit{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
-.crit li{display:flex;align-items:center;gap:7px}
-.crit .ic{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;line-height:1}
-.crit li.ok{color:var(--good)}.crit li.ok .ic{border-color:var(--good);background:var(--good);color:var(--surface)}.crit li.ok .ic::after{content:"✓"}
-.crit.tentou li:not(.ok){color:var(--bad)}.crit.tentou li:not(.ok) .ic{border-color:var(--bad)}.crit.tentou li:not(.ok) .ic::after{content:"✕";color:var(--bad)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.conta .rodape .linkbtn{display:inline;padding:0;vertical-align:baseline;font-size:inherit}
-.conta form{display:grid;gap:12px}
-.conta .actions{display:flex;flex-wrap:wrap;gap:8px}.conta .actions .btn{flex:1 1 auto}
-.check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0}
-.pessoa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.pessoa:last-child{border-bottom:0}.pessoa .t{font-weight:600;overflow-wrap:anywhere}.pessoa .s{grid-column:1;font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
-.pessoa .btn{grid-row:1/3;grid-column:2;min-height:36px;padding:6px 12px}
 #toast .undo{margin-left:12px;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:6px 4px}
-@media (min-width:900px){.gear:not(.lupa){display:none}.hl{flex:0 1 auto}}
-.hl.volta{justify-content:flex-start}
+@media (min-width:900px){.gear:not(.lupa){display:none}}
 /* ===== Painel: uma resposta grande e o resto em listas =====
    Grade de 8: todo espaço, altura de linha e altura de bloco é múltiplo de 8; margem lateral de 24.
    Só 4 tamanhos de letra (72 número, 28 títulos, 16 texto, 13 detalhes) e 3 pesos (400, 600, 700).
@@ -351,9 +274,6 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .nova .linhas>div:not(.linha):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
 .linha .v.num.pos{color:var(--good)}
 .bloco,#list>.linhas,.busca{min-width:0}
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line);justify-self:start}
-.seg button{border:0;background:none;padding:8px 18px;border-radius:9px;font-weight:600;color:var(--ink-2);min-height:36px}
-.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 /* Fluxo e Reserva. .lg e .cu: texto comprido e curto, para telas de até 359 px */
 .cu{display:none}@media (max-width:359px){.lg{display:none}.cu{display:inline}.fluxo .opcoes button{padding:0 8px}}
 @media (max-width:359px){.valor .rs{display:none}.valor input{font-size:56px}.valor.longo input{font-size:48px}}
@@ -368,6 +288,27 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .graf .z{stroke:var(--ink-2);stroke-width:1;opacity:.5}.graf .h,.graf .cur{stroke:var(--ink);stroke-width:1}.graf .h{stroke-dasharray:2 4}.graf [hidden]{display:none}
 .graf text{fill:var(--ink-2);stroke:none;font:400 13px/16px var(--font-body)}.graf .hj{fill:var(--ink);font-weight:600}
 .fluxo{--traco:var(--accent)}:root[data-tema="escuro"] .fluxo{--traco:#fff}
+/* Ajustes, contas e primeiro uso */
+.linha.campo>.det{grid-column:2;grid-row:1}
+.ajustes .pnl-topo{gap:8px}.pnl .campo select:focus-visible{outline:0}
+.pnl .linkbtn2,.pu .btn{width:100%}.pnl .linkbtn2{margin:0}.linkbtn2.perigo{color:var(--bad)}
+.nova .arq{display:grid;place-items:center;height:56px;border-radius:16px;font-size:16px;cursor:pointer;position:relative}.nova .arq input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;clip:auto}.arq:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.nova textarea{width:100%;height:160px;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--vidro-2);color:var(--ink);font:400 16px/24px var(--font-body);resize:none}.nova textarea::placeholder{color:var(--ink-2)}
+.nova p:empty{display:none}
+.campo input[type=number],.valor input[type=number]{-moz-appearance:textfield;appearance:textfield}.campo input::-webkit-inner-spin-button,.valor input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.campo .dt input{grid-column:auto}.campo .dt input[type=number]{width:48px}.campo .dt:has([type=number]){gap:8px}
+.valor.pc input{flex:0 0 auto;width:128px}@supports (field-sizing:content){.valor.pc input{width:auto;field-sizing:content}}
+.rola{max-height:min(480px,56vh);overflow:auto;margin:0 -24px;padding:0 24px}.grupo{padding:16px 0 8px}.nova .grupo:first-child{padding-top:0}
+.linha.cat{grid-template-columns:minmax(0,1fr) auto}.linha.cat input{grid-column:1;justify-self:stretch;text-align:left;text-align-last:left}.linha.cat select{color:var(--ink-2);font-size:13px}
+.pu{max-width:448px;margin-inline:auto;width:100%}.pu form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.pnl.pu .pnl-topo h1{font-size:16px;line-height:24px}.pu .pnl-topo .det{margin-left:auto}.pu .pergunta{margin:48px 0 0}
+.pu .btn{height:56px;border-radius:16px;font-size:16px}.pu .linkbtn2{color:var(--ink)}.pu .erro{color:var(--bad)}.pu .erro:empty{display:none}
+.pu .linha .btn{width:auto;height:40px;min-height:0;padding:0 16px;border-radius:12px;grid-column:2;grid-row:1/3}
+.pu .linha:has(.btn){height:auto;min-height:56px;padding:4px 0}.pu .linha:has(.btn) .t{white-space:normal}.pu .linha:has(.btn) .det{grid-column:1}
+.pu .bloco .linhas>.linha:first-child{box-shadow:none}.pu .bloco>.det{padding:0 0 8px}.pu .bloco .linkbtn2{color:var(--accent);width:auto;padding:0}
+.senha input{width:100%}.pnl .olho{width:24px;height:48px;padding:0;border:0;background:none;color:var(--ink-2)}.pu .campo .dt{width:100%}
+#nv-crit .ok{color:var(--good);font-weight:600}.campo input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+[data-tema="escuro"] body:has(.pu) .fnoite g{opacity:.2} /* texto solto sobre as luzes: elas ficam mais fracas */
 .nova .rot{color:var(--ink-2)}.nova .dois{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 /* ===== Folha nova dos formulários (saldo inicial, saída e entrada) ===== */
 #f-desc::-webkit-calendar-picker-indicator{display:none!important}
@@ -490,7 +431,7 @@ const DEFAULT_CFG={
   tema:"auto" /* "auto" (dia e noite pela hora) | "claro" | "escuro" */
 };
 const clone=o=>JSON.parse(JSON.stringify(o));
-const TEMAS=[["auto","Automático"],["claro","Claro"],["escuro","Escuro"]];
+const TEMAS=[["auto","Pela hora do dia"],["claro","Sempre clara"],["escuro","Sempre escura"]];
 const TEMA_KEY="caixa-reserva-tema"; /* cópia local só para pintar o tema certo antes de os dados chegarem */
 /* "auto" = claro de dia e escuro depois do pôr do sol. Sem pedir localização: supõe a latitude e a longitude de São Paulo. */
 function noiteAgora(t=new Date()){
@@ -562,7 +503,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",catVeio:false,tipoF:"",buscaAberta:false,maisPagar:false,form:null,confirmDel:false,dia:null,eform:null,maisCat:false,catEdit:false
+  q:"",catF:"",catVeio:false,tipoF:"",buscaAberta:false,maisPagar:false,form:null,confirmDel:false,dia:null,eform:null,maisCat:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -683,8 +624,9 @@ function definirSaldo(valor,jaDentro=[]){ /* jaDentro: chaves de entradas que ac
   S.cfg.saldo=valor==null?null:{valor:r2(valor),data:td,ja:movimentos(y,m).filter(x=>x.ok&&x.data===td).map(x=>x.k).concat(jaDentro)};
   persistCfg();return true;
 }
-/* Entradas previstas até hoje e ainda não confirmadas (as do mês passado também): podem já estar no saldo do banco. */
-function semConfirmar(td=todayStr()){const {y,m}=parseYMD(td),a=new Date(y,m-1,1);return aReceber(a.getFullYear(),a.getMonth()).filter(p=>p.st==="atraso").concat(aReceber(y,m)).filter(p=>p.data<=td)}
+/* Entradas previstas até hoje e ainda não confirmadas (as do mês passado também): podem já estar no saldo do banco.
+   Com adiante, também as deste mês previstas para os próximos 7 dias, que podem ter caído antes do dia. */
+function semConfirmar(adiante=0){const td=todayStr(),lim=adiante?dateAdd(td,adiante):td;const {y,m}=parseYMD(td),a=new Date(y,m-1,1);return aReceber(a.getFullYear(),a.getMonth()).filter(p=>p.st==="atraso").concat(aReceber(y,m)).filter(p=>p.data<=lim)}
 /* Primeiro trecho de dias seguidos com o caixa negativo, de hoje até o fim do mês. Com saldo informado, olha pelo menos 30 dias
    à frente, e um trecho que chega ao fim do mês continua pelo seguinte; sem ele, o mês seguinte começa do zero e não diz nada. */
 function semDinheiro(f,y,m,d){
@@ -719,7 +661,8 @@ function flowInfo(y,m){
   }
   /* em conta no fim do dia d: só o que já caiu */
   const conta=d=>r2(ant.rec+recAte(d)+exAte(d)-sum(ls.filter(l=>parseYMD(l.data).d<=d))),caixa1=r2(ant.proj+sobra1);
-  return{y,m,temSaldo:ant.tem,anterior:ant.proj,conta,caixa1,last,E,K,per,pIdx,fixAte,recAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
+  const sb=c.saldo,ini=sb&&sb.data.startsWith(`${y}-${pad(m+1)}`)?parseYMD(sb.data).d:1; /* antes do dia do saldo não se sabe quanto havia */
+  return{y,m,ini,temSaldo:ant.tem,anterior:ant.proj,conta,caixa1,last,E,K,per,pIdx,fixAte,recAte,temLimite:K>=2,n2:K>=2?per[1].nome:"",d1:E[0].d,d2:K>=2?bounds[0]:last+1,
     in1,in2:RS("in"),ex,ex1:per[0].ex,ex2:RS("ex"),g1,g2:RS("g"),sobra1,sobra2:RS("sobra"),acum:r2(per.reduce((t,P)=>t+P.sobra,ant.proj)),renda:r,limiteR,
     usado:r?g1/r:0,margem:r2(limiteR-g1),okLimite:g1<=limiteR,okCaixa:caixa1>=0,series};
 }
@@ -981,7 +924,7 @@ async function bootNuvem(conf){
   FB.U.onAuthStateChanged(FB.auth,u=>{soltar();NV.user=u;entrarNaCasa(true)});
   try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* pede para o aparelho não descartar o que está guardado */
 }
-function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=S.cfgOk=false;S.dia=null}
+function limparDados(){S.cfg=clone(DEFAULT_CFG);S.lanc=[];S.ent=[];S.ready=S.cfgOk=false;S.dia=PU=null}
 let nvSeq=0;
 async function entrarNaCasa(rapido){
   const seq=++nvSeq,velho=()=>seq!==nvSeq; /* ignora respostas de uma chamada anterior */
@@ -1085,9 +1028,9 @@ async function aceitarConvite(id){
 async function sairDaConta(mesmoAssim){
   if(!mesmoAssim&&!await tudoEnviado(4000)){
     S.form=null;S.eform=null;S.xform=null;S.bform=null;doRender();
-    $("#overlay").innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ts"><h2 id="ts">Ainda não foi tudo para a nuvem</h2>
-      <p style="margin:8px 0 0">Há alterações guardadas só neste aparelho. Se você sair agora, elas serão apagadas. Conecte-se à internet e espere o envio terminar.</p>
-      <div class="actions"><button type="button" class="btn" data-act="closeform">Continuar na conta</button><button type="button" class="btn danger" data-act="nv-logout-ja">Sair e apagar</button></div></div>`;
+    $("#overlay").innerHTML=`<div class="sheet nova" role="dialog" aria-modal="true" aria-labelledby="ts">${topoForm("ts","","Ainda não foi tudo para a nuvem")}
+      <p>Há alterações guardadas só neste aparelho. Se você sair agora, elas serão apagadas. Conecte-se à internet e espere o envio terminar.</p>
+      ${botao("closeform","Continuar na conta")}<button type="button" class="linkbtn2 perigo" data-act="nv-logout-ja">Sair e apagar</button></div>`;
     $("#overlay").hidden=false;$("#overlay .btn").focus();return;
   }
   lembrarCasa(null);
@@ -1102,80 +1045,91 @@ function authMsg(e){
     "auth/network-request-failed":"Sem conexão com a internet."}[c]||"Não foi possível continuar. Tente de novo.";
 }
 const CRIT_SENHA=[
-  {id:"tam",txt:"Pelo menos 8 caracteres",ok:s=>s.length>=8},
-  {id:"letra",txt:"Pelo menos uma letra",ok:s=>/\p{L}/u.test(s)},
-  {id:"num",txt:"Pelo menos um número",ok:s=>/\d/.test(s)},
-  {id:"esp",txt:"Sem espaços no início ou no fim",ok:s=>s.length>0&&s===s.trim()}];
+  {id:"tam",txt:"8 caracteres ou mais",ok:s=>s.length>=8},
+  {id:"letra",txt:"uma letra",ok:s=>/\p{L}/u.test(s)},
+  {id:"num",txt:"um número",ok:s=>/\d/.test(s)},
+  {id:"esp",txt:"nenhum espaço no início ou no fim",ok:s=>s===s.trim()}];
 const senhaOk=s=>CRIT_SENHA.every(c=>c.ok(s));
-function critSenha(mostrarErro){
-  const ul=$("#nv-crit"),s=$("#nv-senha")?.value||"";if(!ul)return;
-  if(mostrarErro)ul.classList.add("tentou");
-  CRIT_SENHA.forEach(c=>{const li=ul.querySelector(`[data-c="${c.id}"]`),ok=c.ok(s);li.classList.toggle("ok",ok);li.querySelector(".sr").textContent=ok?" (atendido)":" (pendente)"});
-}
+/* o que a senha já cumpre fica em destaque na frase abaixo do campo */
+function critSenha(){const s=$("#nv-senha")?.value||"";CRIT_SENHA.forEach(c=>$(`#nv-crit [data-c="${c.id}"]`)?.classList.toggle("ok",c.ok(s)))}
 const OLHO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const OLHO_X='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a10.6 10.6 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
 const olhoBtn=()=>`<button type="button" class="olho" data-act="nv-versenha" aria-controls="nv-senha" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha">${OLHO}</button>`;
+/* Telas antes do app: conta, casa e primeiro uso. Uma pergunta por tela, sem a barra de abas. */
+const NOME_APP="dá pra gastar?";
+const telaPu=(titulo,corpo,det="")=>`<div class="pnl pu"><div class="pnl-topo"><h1>${NOME_APP}</h1><span class="det">${det}</span></div><h2 class="pergunta">${titulo}</h2>${corpo}</div>`;
+const botao=(act,t,x="")=>`<button type="button" class="btn" data-act="${act}" ${x}>${t}</button>`,botaoLink=(act,t,x="")=>`<button type="button" class="linkbtn2" data-act="${act}" ${x}>${t}</button>`;
+const quemConvida=c=>esc(c.pessoas?.[c.dono]?.nome||"Alguém");
 function viewConta(){
-  const marca=`<div class="marca"><img src="icons/icon-192.png" alt=""><div><h1>Caixa e Reserva</h1><p class="hint">Contas da casa, juntos, em tempo real.</p></div></div>`;
-  if(NV.estado==="carregando")return `<div class="conta">${marca}<div class="skeleton"></div><p class="hint">Conectando…</p></div>`;
+  if(NV.estado==="carregando")return telaPu("Conectando…",`<div class="skeleton"></div>`);
   if(NV.estado==="erro"){
     const rede=!navigator.onLine||NV.erro==="unavailable"||!FB;
-    return `<div class="conta">${marca}<div class="panel"><h2>${rede?"Sem conexão":"Não foi possível abrir sua casa"}</h2>
-    <p class="hint">${rede?"Verifique a internet. Na primeira vez o app precisa estar on-line.":"Toque em Tentar de novo. Se continuar, saia da conta e entre de novo."+(NV.erro?" (código: "+esc(NV.erro)+")":"")}</p>
-    <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="nv-recarregar">Tentar de novo</button>${FB&&NV.user?`<button type="button" class="btn ghost" data-act="nv-logout">Sair da conta</button>`:""}<button type="button" class="btn ghost" data-act="nv-local">Usar sem conta</button></div></div></div>`;
+    return telaPu(rede?"Sem conexão":"Não foi possível abrir sua casa",`<p class="det">${rede?"Verifique a internet. Na primeira vez o app precisa estar on-line.":"Toque em Tentar de novo. Se continuar, saia da conta e entre de novo."+(NV.erro?" (código: "+esc(NV.erro)+")":"")}</p>
+    ${botao("nv-recarregar","Tentar de novo")}${FB&&NV.user?botaoLink("nv-logout","Sair da conta"):""}${botaoLink("nv-local","Usar só neste aparelho")}`);
   }
   if(NV.estado==="entrar"){
     const criar=NV.tela==="criar";
-    return `<div class="conta">${marca}
-    <form class="panel" id="nvform" novalidate><h2>${criar?"Criar conta":"Entrar"}</h2>
-      ${criar?`<div class="field"><label for="nv-nome">Seu nome</label><input id="nv-nome" autocomplete="given-name" placeholder="Ex.: Ana"></div>`:""}
-      <div class="field"><label for="nv-mail">E-mail</label><input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="voce@email.com"></div>
-      <div class="field"><label for="nv-senha">Senha</label><div class="senha"><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}"${criar?' aria-describedby="nv-crit"':""}>${olhoBtn()}</div>
-        ${criar?`<ul class="crit" id="nv-crit" aria-live="polite">${CRIT_SENHA.map(c=>`<li data-c="${c.id}"><span class="ic" aria-hidden="true"></span>${c.txt}<span class="sr"> (pendente)</span></li>`).join("")}</ul>`:""}</div>
-      <p class="hint" id="nverr" style="color:var(--bad)" role="alert"></p>
-      <div class="actions"><button type="submit" class="btn">${criar?"Criar conta":"Entrar"}</button><button type="button" class="btn ghost" data-act="nv-tela">${criar?"Já tenho conta":"Criar conta"}</button></div>
-      ${criar?"":`<button type="button" class="linkbtn" data-act="nv-esqueci" style="justify-self:start">Esqueci minha senha</button>`}
-    </form>
-    <p class="hint rodape">Prefere não criar conta? <button type="button" class="linkbtn" data-act="nv-local">Usar só neste aparelho</button></p></div>`;
+    return telaPu(criar?"Crie sua conta":"Entre na sua conta",`<form id="nvform" novalidate><section class="bloco"><div class="linhas">
+      ${criar?campo("nv-nome","Seu nome",`<input id="nv-nome" autocomplete="given-name" maxlength="40">`):""}
+      ${campo("nv-mail","E-mail",`<input id="nv-mail" type="email" autocomplete="email" inputmode="email" autocapitalize="off">`)}
+      ${campo("nv-senha","Senha",`<span class="dt senha"><input id="nv-senha" type="password" autocomplete="${criar?"new-password":"current-password"}"${criar?' aria-describedby="nv-crit"':""}>${olhoBtn()}</span>`)}</div></section>
+      ${criar?`<p class="det" id="nv-crit"><span data-c="tam">8 caracteres ou mais</span>, com <span data-c="letra">letra</span> e <span data-c="num">número</span>.</p>`:""}
+      <p class="det erro" id="nverr" role="alert"></p><button type="submit" class="btn">${criar?"Criar conta":"Entrar"}</button></form>
+      ${botaoLink("nv-tela",criar?"Já tenho conta":"Criar conta")}${criar?"":botaoLink("nv-esqueci","Esqueci minha senha")}${botaoLink("nv-local","Usar só neste aparelho")}`);
   }
   /* semcasa */
-  const u=NV.user,loc=lsRead(),nLoc=(loc?.lanc||[]).length;
-  return `<div class="conta">${marca}
-    <div class="panel"><h2>Olá, ${esc(meuNome())}</h2><p class="hint">${esc(u.email||"")} · <button type="button" class="linkbtn" data-act="nv-logout">Sair</button></p></div>
-    ${!u.emailVerified?`<div class="panel"><h2>Foi convidado(a)? Confirme seu e-mail</h2>
-      <p style="margin:6px 0 0">Enviamos um link para <b>${esc(u.email||"")}</b>. Abra o e-mail (olhe também no <b>spam</b>), toque no link e volte para cá: o convite aparece sozinho.</p>
-      <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="nv-verifiquei">Já confirmei</button><button type="button" class="btn ghost" data-act="nv-reenviar">Reenviar e-mail</button></div></div>`:""}
-    ${NV.convites.map(c=>`<div class="panel" style="border-color:var(--accent)"><h2>Convite para a casa</h2><p style="margin:6px 0 12px">${esc(c.pessoas?.[c.dono]?.nome||"Alguém")} convidou você para dividir as contas da casa.</p>
-      <button type="button" class="btn" data-act="nv-aceitar" data-id="${esc(c.id)}">Entrar nesta casa</button></div>`).join("")}
-    ${u.emailVerified&&!NV.convites.length?`<p class="hint" style="text-align:center">Nenhum convite para ${esc(u.email||"")} até agora. Se alguém te convidou, confira se usou este mesmo e-mail.</p>`:""}
-    <div class="panel"><h2>Começar uma casa nova</h2><p class="hint">${NV.convites.length||!u.emailVerified?"Só se ninguém te convidou. ":""}Depois você convida quem divide as contas em Ajustes.</p>
-      ${nLoc?`<label class="check"><input type="checkbox" id="nv-levar" checked> Levar os ${nLoc} lançamentos e as configurações deste aparelho</label>`:""}
-      <button type="button" class="btn" data-act="nv-criar" style="margin-top:10px">Criar minha casa</button></div></div>`;
+  const u=NV.user,nLoc=(lsRead()?.lanc||[]).length,mail=esc(u.email||"");
+  return telaPu("Com quem você divide as contas?",`
+    ${NV.convites.length?`<section class="bloco"><div class="linhas">${NV.convites.map(c=>`<div class="linha"><span class="t">${quemConvida(c)} convidou você</span><span class="det">Para ver as mesmas contas</span>${botao("nv-aceitar","Entrar",`data-id="${esc(c.id)}"`)}</div>`).join("")}</div></section>`:""}
+    ${u.emailVerified?NV.convites.length?"":`<p class="det">Nenhum convite para ${mail}. Se alguém convidou você, confira se usou este mesmo e-mail.</p>`
+      :`<section class="bloco"><div class="linhas"><div class="linha"><span class="t">Recebeu um convite?</span><span class="det">Confirme seu e-mail</span>${botao("nv-verifiquei","Já confirmei")}</div></div>
+        <p class="det">Enviamos um link para ${mail}. Olhe também no spam. Depois de confirmar, o convite aparece aqui.</p>${botaoLink("nv-reenviar","Reenviar e-mail")}</section>`}
+    ${nLoc?`<section class="bloco"><div class="linhas"><label class="linha uma campo"><span class="t">Levar o que há neste aparelho</span><input type="checkbox" id="nv-levar" checked></label></div><p class="det">${nLoc} ${nLoc===1?"lançamento":"lançamentos"} e os ajustes vão para a casa nova.</p></section>`:""}
+    ${botao("nv-criar","Começar uma casa nova")}${botaoLink("nv-logout","Sair da conta")}`);
 }
-function painelCasa(){
-  const c=NV.casa;if(!c)return "";
-  const eu=NV.user.uid,dono=c.dono===eu,ps=c.pessoas||{},membros=c.membros||[];
-  const emailsMembros=new Set(membros.map(m=>(ps[m]?.email||"").toLowerCase()));
-  const pend=(c.emails||[]).filter(e=>!emailsMembros.has(e));
-  const arm=k=>NV.armado===k;
-  const recebidos=NV.convites.map(x=>`<section class="panel" style="border-color:var(--accent)"><h2>Convite recebido</h2>
-    <p style="margin:6px 0 12px">${esc(x.pessoas?.[x.dono]?.nome||"Alguém")} convidou você para outra casa. Ao entrar, você passa a ver as contas de lá; os lançamentos desta casa ficam nela.</p>
-    <button type="button" class="btn${arm("ac"+x.id)?" armed":""}" data-act="nv-trocar" data-id="${esc(x.id)}">${arm("ac"+x.id)?"Toque de novo para entrar":"Entrar nesta casa"}</button></section>`).join("");
-  return recebidos+`<section class="panel"><h2>Casa compartilhada${tip("Todos os membros veem e editam os mesmos dados, em tempo real. O app não manda e-mail de convite: depois de convidar, toque em Enviar convite e mande a mensagem pelo WhatsApp ou outro aplicativo.")}</h2>
-    <div style="margin-top:8px">${membros.map(m=>`<div class="pessoa"><span class="t">${esc(ps[m]?.nome||"Membro")}${m===eu?" (você)":""}</span><span class="s">${esc(ps[m]?.email||"")}${m===c.dono?" · dono(a) da casa":""}</span>
-      ${dono&&m!==eu?`<button type="button" class="btn danger${arm("rm"+m)?" armed":""}" data-act="nv-remover" data-uid="${esc(m)}">${arm("rm"+m)?"Confirmar":"Remover"}</button>`:""}</div>`).join("")}
-    ${pend.map(e=>`<div class="pessoa"><span class="t">${esc(e)}</span><span class="s">Convidado(a) · ainda não entrou</span>
-      <span class="tools" style="grid-column:1/-1;margin-top:6px"><button type="button" class="btn" style="min-height:36px;padding:6px 12px" data-act="nv-enviar" data-email="${esc(e)}">Enviar convite</button>${dono?`<button type="button" class="btn ghost" style="min-height:36px;padding:6px 12px" data-act="nv-cancelar" data-email="${esc(e)}" aria-label="Cancelar convite de ${esc(e)}">Cancelar</button>`:""}</span></div>`).join("")}</div>
-    ${dono?`<div class="tools" style="margin-top:12px"><div class="grow"><input id="nv-convite" type="email" inputmode="email" autocapitalize="off" placeholder="E-mail de quem divide as contas" aria-label="E-mail para convidar"></div><button type="button" class="btn" data-act="nv-convidar">Convidar</button></div>
-      ${membros.length<2&&!pend.length?`<ol class="steps" style="margin-top:12px;font-size:13.5px;color:var(--ink-2)"><li>Digite o e-mail da pessoa e toque em Convidar.</li><li>Toque em Enviar convite e mande pelo WhatsApp.</li><li>Ela abre o link, cria a conta com esse e-mail, confirma o e-mail e toca em Entrar nesta casa.</li></ol>`:""}`:""}
-    <div class="form2"><div class="field"><label for="nv-meunome">Seu nome (aparece nos lançamentos)</label><input id="nv-meunome" value="${esc(ps[eu]?.nome||meuNome())}" autocomplete="given-name"></div></div>
-    <p class="hint" style="margin-top:12px">Conta: ${esc(NV.user.email||"")}</p>
-    <div class="actions" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost" data-act="nv-logout">Sair da conta</button>
-      ${dono?"":`<button type="button" class="btn danger${arm("sair")?" armed":""}" data-act="nv-sair">${arm("sair")?"Toque de novo para sair":"Sair da casa"}</button>`}</div></section>`;
+/* Casa, em Ajustes: pessoas, convites à espera e convites recebidos. Cada linha abre uma folha. */
+const ajLinha=(act,t,det="",v="",x="")=>`<button type="button" class="linha${det?"":" uma"}" data-act="${act}" ${x}><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}${v?`<span class="v num">${v}</span>`:""}</button>`;
+const ajMais=(act,t)=>`<button type="button" class="linha uma mais" data-act="${act}"><span class="t">${t}</span></button>`;
+function blocoCasa(){
+  let l="";
+  if(S.mode==="nuvem"&&NV.casa){
+    const c=NV.casa,eu=NV.user.uid,ps=c.pessoas||{},membros=c.membros||[],entrou=new Set(membros.map(m=>(ps[m]?.email||"").toLowerCase()));
+    l=NV.convites.map(x=>ajLinha("convrecebido",quemConvida(x)+" convidou você","Para as contas de outra casa","",`data-id="${esc(x.id)}"`)).join("")
+      +membros.slice().sort((a,b)=>(b===eu)-(a===eu)).map(m=>ajLinha("pessoa",esc(ps[m]?.nome||"Membro")+(m===eu?" (você)":""),esc(ps[m]?.email||""),"",`data-uid="${esc(m)}"`)).join("")
+      +(c.emails||[]).filter(e=>!entrou.has(e)).map(e=>ajLinha("convpendente",esc(e),"Ainda não entrou","",`data-email="${esc(e)}"`)).join("")
+      +(c.dono===eu?ajMais("convidar","Convidar pessoa"):"");
+  }else if(S.mode==="local"&&window.FIREBASE_CONFIG?.apiKey)l=ajLinha("nv-nuvem","Dividir as contas","Entrar ou criar conta");
+  return l&&`<section class="bloco"><h2>Casa</h2><div class="linhas">${l}</div></section>`;
 }
+const linhaEmail=m=>`<div class="linha uma campo"><span class="t">E-mail</span><span class="det">${esc(m)}</span></div>`;
+function folhaPessoa(id){
+  const c=NV.casa,p=c?.pessoas?.[id];if(!p)return;
+  const eu=id===NV.user.uid,dono=c.dono===NV.user.uid;
+  folha("pessoaform",eu?"Você":esc(p.nome||"Membro"),`<div class="linhas">${eu?campo("nv-meunome","Seu nome",`<input id="nv-meunome" autocomplete="given-name" maxlength="40" value="${esc(p.nome||meuNome())}">`):""}${linhaEmail(p.email||"")}</div>
+    ${eu?`<button type="submit" class="btn">Salvar</button>${botaoLink("nv-logout","Sair da conta")}${dono?"":botaoLink("nv-sair","Sair da casa")}`:dono?`<button type="button" class="linkbtn2 perigo" data-act="nv-remover" data-uid="${esc(id)}">Remover da casa</button>`:""}`,"",()=>{
+    const v=$("#nv-meunome")?.value.trim().slice(0,40);
+    if(v&&v!==p.nome)FB.F.updateDoc(FB.F.doc(FB.db,"casas",NV.casaId),{[`pessoas.${id}.nome`]:v}).catch(()=>toast("Não foi possível salvar o nome."));
+    closeForm();
+  });
+}
+const COMO_ENTRA=`<p class="det">A pessoa cria a conta com este e-mail, confirma o e-mail e passa a ver as mesmas contas.</p>`;
+function folhaConvidar(){
+  folha("convform","Convidar",`<div class="linhas">${campo("nv-convite","E-mail",`<input id="nv-convite" type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="de quem divide as contas">`)}</div>${COMO_ENTRA}
+    <p class="det erro" id="cverr" role="alert"></p><button type="submit" class="btn">Enviar convite</button>`,"#nv-convite",()=>{
+    const m=$("#nv-convite").value.trim().toLowerCase(),em=NV.casa?.emails||[],erro=t=>{$("#cverr").textContent=t;$("#nv-convite").focus()};
+    if(!/^\S+@\S+\.\S+$/.test(m))return erro("Confira o e-mail.");
+    if(em.includes(m))return erro("Este e-mail já foi convidado.");
+    if(em.length>=10)return erro("Limite de 10 convites.");
+    /* sem esperar a gravação: o menu de compartilhar do celular só abre logo depois do toque */
+    FB.F.updateDoc(FB.F.doc(FB.db,"casas",NV.casaId),{emails:FB.F.arrayUnion(m)}).catch(()=>toast("O convite não foi registrado. Verifique a conexão e convide de novo."));
+    closeForm();enviarConvite(m);
+  });
+}
+function folhaPendente(m){folha("pendform","Convite",`<div class="linhas">${linhaEmail(m)}</div>${COMO_ENTRA}${botao("nv-enviar","Enviar convite",`data-email="${esc(m)}"`)}${NV.casa?.dono===NV.user.uid?botaoLink("nv-cancelar","Cancelar convite",`data-email="${esc(m)}"`):""}`)}
+function folhaRecebido(id){const x=NV.convites.find(c=>c.id===id);if(x)folha("recform","Convite",`<p>${quemConvida(x)} convidou você para outra casa.</p><p class="det">Você passa a ver as contas de lá. Os lançamentos desta casa ficam nela.</p>${botao("nv-trocar","Entrar nesta casa",`data-id="${esc(id)}"`)}`)}
 /* O app não manda e-mail de convite: monta uma mensagem com o link e o e-mail, para enviar pelo WhatsApp etc. */
 const linkApp=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname:"https://hiagoxavier93-source.github.io/App-Financeiro/";
-const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app Caixa e Reserva.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar nesta casa"`;
+const textoConvite=m=>`Oi! Te convidei para dividirmos as contas da casa no app “${NOME_APP}”.\n\n1. Abra: ${linkApp()}\n2. Toque em "Criar conta" e use este e-mail: ${m}\n3. Confirme o e-mail pelo link que vai chegar (olhe também no spam)\n4. Volte ao app e toque em "Entrar"`;
 async function enviarConvite(m){
   const t=textoConvite(m);
   if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -1184,17 +1138,16 @@ async function enviarConvite(m){
 }
 function abrirTexto(titulo,dica,texto){
   S.form=null;S.eform=null;S.xform=null;S.bform=null;
-  $("#overlay").innerHTML=`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="tt" onsubmit="return false"><h2 id="tt">${esc(titulo)}</h2><p class="hint">${esc(dica)}</p>
-    <div class="field" style="margin-top:12px"><label for="t-txt">Mensagem</label><textarea id="t-txt" readonly style="font-family:var(--font-body);font-size:14px"></textarea></div>
-    <div class="actions"><button type="button" class="btn ghost" data-act="closeform">Fechar</button></div></form>`;
+  $("#overlay").innerHTML=`<form class="sheet nova" role="dialog" aria-modal="true" aria-labelledby="tt" onsubmit="return false">${topoForm("tt","",esc(titulo))}<p class="det">${esc(dica)}</p><textarea id="t-txt" aria-label="Texto para copiar" readonly></textarea></form>`;
   $("#overlay").hidden=false;$("#t-txt").value=texto;focusFirst("#t-txt",true);
 }
-function armar(k){if(NV.armado===k){NV.armado="";return true}NV.armado=k;clearTimeout(armar.t);armar.t=setTimeout(()=>{NV.armado="";render()},4000);render();return false}
+/* Ações que não se desfazem pedem um segundo toque no mesmo botão. */
+function armar(b,texto){if(b.dataset.armado)return true;const t=b.textContent;b.dataset.armado="1";b.textContent=texto;setTimeout(()=>{delete b.dataset.armado;b.textContent=t},4000);return false}
 document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="nvform")return;ev.preventDefault();
   const U=FB.U,email=$("#nv-mail").value.trim(),senha=$("#nv-senha").value,err=$("#nverr"),criar=NV.tela==="criar";
   if(!/^\S+@\S+\.\S+$/.test(email)){err.textContent="Informe um e-mail válido.";return}
-  if(criar&&!senhaOk(senha)){critSenha(true);err.textContent="A senha ainda não atende a todos os critérios.";$("#nv-senha").focus();return}
+  if(criar&&!senhaOk(senha)){err.textContent="A senha precisa de: "+CRIT_SENHA.filter(c=>!c.ok(senha)).map(c=>c.txt).join(", ")+".";$("#nv-senha").focus();return}
   if(senha.length<6){err.textContent="A senha precisa de pelo menos 6 caracteres.";return}
   const btn=ev.target.querySelector("[type=submit]");btn.disabled=true;err.textContent="";
   try{
@@ -1232,40 +1185,27 @@ document.addEventListener("click",async e=>{
   if(a==="nv-criar"){t.disabled=true;await criarCasa(!!$("#nv-levar")?.checked);t.disabled=false;return}
   if(a==="nv-aceitar"){t.disabled=true;return aceitarConvite(t.dataset.id)}
   const casa=NV.casaId&&F.doc(FB.db,"casas",NV.casaId),falha=()=>toast("Não foi possível salvar. Verifique a conexão.");
-  if(a==="nv-convidar"){
-    const m=($("#nv-convite")?.value||"").trim().toLowerCase();
-    if(!/^\S+@\S+\.\S+$/.test(m)){toast("Digite um e-mail válido para convidar.");return}
-    if((NV.casa.emails||[]).includes(m)){toast("Este e-mail já foi convidado.");return}
-    if((NV.casa.emails||[]).length>=10){toast("Limite de 10 convites.");return}
-    F.updateDoc(casa,{emails:F.arrayUnion(m)}).then(()=>toast("Convite registrado. Agora toque em Enviar convite.")).catch(falha);return;
-  }
-  if(a==="nv-cancelar"){F.updateDoc(casa,{emails:F.arrayRemove(t.dataset.email)}).catch(falha);return}
+  if(a==="nv-cancelar"){F.updateDoc(casa,{emails:F.arrayRemove(t.dataset.email)}).catch(falha);closeForm();return}
   if(a==="nv-enviar")return enviarConvite(t.dataset.email);
-  if(a==="nv-trocar"){if(!armar("ac"+t.dataset.id))return;t.disabled=true;return aceitarConvite(t.dataset.id)}
+  if(a==="nv-trocar"){t.disabled=true;await aceitarConvite(t.dataset.id);closeForm();return}
   if(a==="nv-remover"){
-    const id=t.dataset.uid;if(!armar("rm"+id))return;
+    const id=t.dataset.uid;if(!armar(t,"Toque de novo para remover"))return;
     const em=(NV.casa.pessoas?.[id]?.email||"").toLowerCase();
-    F.updateDoc(casa,{membros:F.arrayRemove(id),emails:F.arrayRemove(em)}).then(()=>toast("Pessoa removida da casa.")).catch(falha);return;
+    F.updateDoc(casa,{membros:F.arrayRemove(id),emails:F.arrayRemove(em)}).then(()=>toast("Pessoa removida da casa.")).catch(falha);closeForm();return;
   }
   if(a==="nv-sair"){
-    if(!armar("sair"))return;
+    if(!armar(t,"Toque de novo para sair da casa"))return;closeForm();
     try{await F.updateDoc(casa,{membros:F.arrayRemove(NV.user.uid)});await F.setDoc(F.doc(FB.db,"usuarios",NV.user.uid),{casa:null})}catch{falha();return}
     toast("Você saiu da casa.");entrarNaCasa();return;
   }
 });
-document.addEventListener("change",e=>{
-  if(e.target.id!=="nv-meunome"||!FB||!NV.casaId)return;
-  const v=e.target.value.trim().slice(0,40);if(!v){e.target.value=pessoasCasa()[NV.user.uid]?.nome||"";return}
-  FB.F.updateDoc(FB.F.doc(FB.db,"casas",NV.casaId),{[`pessoas.${NV.user.uid}.nome`]:v}).catch(()=>toast("Não foi possível salvar o nome."));
-});
-
 /* ============ contagem de uso (temporária) ============
    Para decidir o que tirar do app: conta por USO_DIAS, em cada aparelho, quantas vezes cada tela, bloco e botão é usado.
    Só nomes fixos daqui e quantidades: nunca valores, descrições nem quem usou. O total fica no localStorage e uma cópia
-   em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, painelUso() em
+   em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, a linha "Copiar contagem de uso" em
    Ajustes, as chamadas usoTela/usar e os data-b das telas. */
 const USO_KEY="caixa-reserva-uso",USO_DIAS=14;
-const USO_ACOES=["novo","saldo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","plano","cat-edit","editfixa","newfixa","newent"];
+const USO_ACOES=["novo","saldo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","plano","cats","editfixa","newfixa","metas","limite"];
 let USO=null,usoT=null,usoAgora="",usoVistos=new Set(),usoAntes=[],usoSaiu=0;
 function usoLer(){
   if(USO)return USO;
@@ -1318,16 +1258,8 @@ async function usoCopiar(){
   try{await navigator.clipboard.writeText(t);toast(falta?"Contagem copiada, só deste aparelho. Com internet, ela soma os outros celulares.":`Contagem copiada (${us.length} ${us.length===1?"aparelho":"aparelhos"}).`)}
   catch{abrirTexto("Contagem de uso","Selecione todo o texto e copie.",t)}
 }
-function painelUso(){
-  const u=usoLer(),f=usoFimEm(u);
-  return `<section class="panel"><h2>Contagem de uso${tip("Conta quantas vezes cada tela e botão é usado, para decidir o que tirar do app. Não guarda valores, descrições nem quem usou. Em uma casa compartilhada, a contagem de cada aparelho fica junto dos dados da casa.")}</h2>
-    <p class="hint" style="margin-top:6px">${usoAtivo()?`Até ${fmtDM(f)} neste aparelho.`:`Terminou em ${fmtDM(f)} neste aparelho.`}</p>
-    <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="usocopiar">Copiar contagem</button></div></section>`;
-}
-
 /* ============ componentes ============ */
 const tip=t=>t?`<button type="button" class="info" data-t="${esc(t)}" aria-label="Ver explicação" aria-expanded="false">i</button>`:"";
-const lab=(id,text,t)=>`<div class="lab"><label for="${id}">${text}</label>${tip(t)}</div>`;
 let popBtn=null;
 function hidePop(){const p=$("#pop");if(p)p.hidden=true;if(popBtn){popBtn.setAttribute("aria-expanded","false");popBtn=null}}
 function showPop(b){
@@ -1376,11 +1308,15 @@ const addMonths=(s,k)=>{const p=parseYMD(s),t=new Date(p.y,p.m+k,1),dim=new Date
 /* Com saldo informado, vale o menor saldo daqui até o fim do período (e, no último, até a primeira entrada do mês que vem):
    gastar mais que isso deixaria a conta sem dinheiro para uma conta já lançada, mesmo que depois entre mais. */
 function podeGastar(f,d){
-  const P=f.per[f.pIdx(d)],dias=Math.max(1,P.ate-d+1),prox=f.per[P.i+1],ate=prox?"até "+prox.nome:"até o fim do mês";
-  let cx=f.series[P.ate-1].saldo;
+  const P=f.per[f.pIdx(d)],prox=f.per[P.i+1];
+  let dias=Math.max(1,P.ate-d+1),ate=prox?"até "+prox.nome:"até o fim do mês",cx=f.series[P.ate-1].saldo;
   if(f.temSaldo){
+    /* o dinheiro precisa chegar à próxima entrada, mesmo que ela só caia no mês seguinte */
     let qs=f.series.slice(d-1,P.ate);
-    if(!prox){const n=new Date(f.y,f.m+1,1),g=flowInfo(n.getFullYear(),n.getMonth()),e=g.E.find(e=>e.valor>0);qs=qs.concat(g.series.slice(0,e?e.d-1:g.last))}
+    if(!prox){
+      const n=new Date(f.y,f.m+1,1),g=flowInfo(n.getFullYear(),n.getMonth()),e=g.E.find(e=>e.valor>0),k=e?e.d-1:g.last;
+      qs=qs.concat(g.series.slice(0,k));dias+=k;ate=e?"até "+e.nome:"até o fim de "+MESES[n.getMonth()].toLowerCase();
+    }
     cx=Math.min(...qs.map(q=>q.saldo));
   }
   if(P.i===0&&f.temLimite)return{per:1,livre:Math.min(f.margem,cx),caixa:cx,dias,trava:f.margem<=cx?"limite":"caixa",ate,prox:prox.nome};
@@ -1404,41 +1340,27 @@ function viewHome(){
   const mkDia=dia.slice(0,7),prox=avulsos().concat(fixosEntre(mkDia,mesDe(mesIdx(mkDia)+12))).filter(l=>l.data>dia).map(l=>l.data).sort()[0];
   const enDia=entradasEm(dia);
   const dp=parseYMD(dia),fd=fluxoDe(dp),saldoDia=fd.series[Math.min(dp.d,fd.last)-1].saldo;
-  /* primeiro uso: sem renda e sem lançamentos, os cartões só mostrariam zeros; no lugar deles, os 3 passos */
-  const inicio=renda()<=0&&r<=0&&!S.lanc.length&&!c.saldo;
   const pg=podeGastar(f,d),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
   const sem=semDinheiro(f,y,m,d),prxM=new Date(y,m+1,1);
   const px=doCaixa(monthLanc(y,m).concat(monthLanc(prxM.getFullYear(),prxM.getMonth()))).filter(l=>l.data>td).sort((a,b)=>a.data===b.data?b.valor-a.valor:a.data<b.data?-1:1)[0];
-  const cxTxt=f.temSaldo?`o menor saldo previsto ${pg.prox?pg.ate:"até a próxima entrada"} (${brl(pg.caixa)})`:`o caixa previsto ${pg.ate} (${brl(pg.caixa)})`;
+  const cxTxt=f.temSaldo?`o menor saldo previsto ${pg.ate} (${brl(pg.caixa)})`:`o caixa previsto ${pg.ate} (${brl(pg.caixa)})`;
   const heroTip=pg.per===1&&f.temLimite
     ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e ${cxTxt}, dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
     :`${cxTxt[0].toUpperCase()+cxTxt.slice(1)}, dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pnl"><div class="pnl-topo"><h1>Painel</h1><span class="det">${fullDate(td)}</span>${gear()}</div>
-  ${inicio?`<section class="hero" aria-label="Primeiros passos">
-    <div class="passos" tabindex="0" aria-label="Deslize para ver os próximos passos">${[
-      ["Informe sua renda","Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia."],
-      ["Lance seus gastos","Toque em + sempre que gastar. Leva segundos, e o Painel mostra quanto ainda dá para gastar."],
-      ["Monte sua reserva",`Comece por um colchão de ${brl(c.reserva.colchao)}, guardando ${brl(c.reserva.aporte)} por mês. Acompanhe na aba Reserva.`]
-    ].map(([t,x],i)=>`<div class="passo" role="group" aria-label="Passo ${i+1} de 3"><p class="eyebrow">Passo ${i+1} de 3</p><p class="big">${t}</p><p class="sub">${x}</p></div>`).join("")}</div>
-    <div class="hero-pe"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button>
-      <div class="pontos" role="group" aria-label="Passos">${[0,1,2].map(i=>`<button type="button" data-act="passo" data-i="${i}" aria-label="Ver passo ${i+1}" aria-current="${i===0}"></button>`).join("")}</div></div>
-  </section>`:renda()<=0&&r<=0&&!c.saldo?`<section class="hero" aria-label="Comece pela renda">
-    <p class="eyebrow">Primeiro passo</p><p class="big">Informe sua renda</p>
-    <p class="sub">Quanto entra por mês e em que dia. Com isso o app calcula quanto dá para gastar por dia.</p>
-    <div style="margin-top:12px"><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar renda</button></div>
-  </section>`:`<section class="livre conta-hoje" aria-label="Em conta hoje">
+  <section class="livre conta-hoje" aria-label="Em conta hoje">
     <p class="rot">Em conta hoje${tip(f.temSaldo?`Saldo informado em ${fmtDM(c.saldo.data)}, mais as entradas recebidas e menos os gastos lançados depois.`:"Entradas já recebidas no mês menos os gastos lançados até hoje.")}</p>
     <p class="big num ${tamBig(disp)}${disp<0?" neg":""}"><button type="button" class="tocar" data-act="saldo" aria-label="Em conta hoje: ${brl(disp)}. Tocar para corrigir">${brlUn(disp)}</button></p>
     ${disp<=0&&atrasadas.length?`<p class="sit ruim">Falta confirmar ${esc(atrasadas[0].nome)}</p>`:!sem?`<p class="sit">O dinheiro chega até o fim do mês</p>`
       :`<p class="sit ruim">${sem.dias===1?`Sem dinheiro em ${fmtDM(sem.de)}`:`Sem dinheiro de ${fmtDM(sem.de)} a ${fmtDM(sem.ate)}`}</p><p class="sub">Faltam ${brl(sem.falta)} para cobrir ${sem.dias===1?"esse dia":`esses ${sem.dias} dias`}</p>`}
   </section>
   ${atrasadas.map(p=>`<div class="aviso"><span class="det"><b>${esc(p.nome)}</b> previsto para ${fmtDM(p.data)} ainda não foi lançado.</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}
+  ${renda()<=0&&r<=0?`<div class="aviso"><span>Quanto entra por mês</span><button type="button" class="btn" data-act="editfixa" data-id="${esc(fixas()[0]?.id||"")}">Informar</button></div>`:""}
   ${c.saldo?"":`<div class="aviso"><span>Saldo no banco hoje</span><button type="button" class="btn" data-act="saldo">Informar</button></div>`}
   <section data-b="painel-realizado" class="linhas" aria-label="Para se planejar">
     ${linha(`Pode gastar por dia${tip(heroTip)}`,esc(pg.ate[0].toUpperCase()+pg.ate.slice(1)),Math.max(0,pg.livre/pg.dias))}
     ${px?linha(esc(px.desc||catOf(px.cat)?.nome||"Sem descrição"),`Próxima conta · ${quandoVence(px.data)}`,px.valor,"",'data-act="tab" data-tab="lancamentos"'):""}
-  </section>`}
-  ${inicio?"":`
+  </section>
   <section data-b="painel-dia" class="painel-dia" aria-label="Gastos do dia">
     <div class="dia-topo"><h2>Gastos do dia</h2>
       <div>${mesFaixa?`<span class="det">${mesFaixa}</span>`:""}<button type="button" data-act="diaprev" aria-label="7 dias anteriores">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="rot" data-act="dianext" aria-label="Próximos 7 dias">${ICON('<path d="M15 6l-6 6 6 6"/>')}</button></div></div>
@@ -1454,7 +1376,7 @@ function viewHome(){
   </section>
   <section data-b="painel-reserva" class="linhas" aria-label="Reserva de emergência">
     ${linha("Reserva",`de ${brl(nx.meta)}`,Rv.guard,"",'data-act="tab" data-tab="reserva"')}
-  </section>`}</div>`;
+  </section></div>`;
 }
 
 /* ============ RESUMO (antigo painel) ============ */
@@ -1526,22 +1448,22 @@ const blocoBarras=(id,titulo,itens,g)=>itens.length?`<section data-b="${id}" cla
 /* Saldo dia a dia em degraus: ele só muda no dia do gasto ou da entrada. Tocar ou arrastar mostra o dia em #leitura. */
 let grafSerie=null;
 function graficoSaldo(f,m,hoje){
-  const W=Math.max(240,Math.min(608,($("#view").clientWidth||342)-32)),H=160,B=24,S0=f.series,n=f.last,vs=S0.map(q=>q.saldo),mx=Math.max(1,...vs),mn=Math.min(0,...vs);
-  const w=W/n,Y=v=>8+(mx-v)/(mx-mn)*(H-B-16),y0=Y(0).toFixed(1),min=menorSaldo(f);grafSerie={m,s:S0};
-  const topo=S0.map((q,i)=>`${i?"L":"M"}${(i*w).toFixed(1)} ${Y(q.saldo).toFixed(1)}L${((i+1)*w).toFixed(1)} ${Y(q.saldo).toFixed(1)}`).join(""),area=`${topo}L${W} ${y0}L0 ${y0}Z`;
+  const W=Math.max(240,Math.min(608,($("#view").clientWidth||342)-32)),H=160,B=24,S0=f.series.slice(f.ini-1),n=f.last,vs=S0.map(q=>q.saldo),mx=Math.max(1,...vs),mn=Math.min(0,...vs);
+  const w=W/n,Y=v=>8+(mx-v)/(mx-mn)*(H-B-16),y0=Y(0).toFixed(1),min=menorSaldo(f);grafSerie={m,n,s:S0};
+  const topo=S0.map((q,i)=>`${i?"L":"M"}${((q.d-1)*w).toFixed(1)} ${Y(q.saldo).toFixed(1)}L${(q.d*w).toFixed(1)} ${Y(q.saldo).toFixed(1)}`).join(""),area=`${topo}L${W} ${y0}L${((f.ini-1)*w).toFixed(1)} ${y0}Z`;
   const tx=(d,t,c)=>{const x=(d-.5)*w;return `<text x="${(x<20?0:x>W-20?W:x).toFixed(1)}" y="${H-4}" text-anchor="${x<20?"start":x>W-20?"end":"middle"}"${c?' class="hj"':""}>${t}</text>`};
   const xh=((hoje-.5)*w).toFixed(1);
-  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Saldo em conta dia a dia. Menor saldo: ${brl(min.saldo)} no dia ${min.d}. No fim do mês: ${brl(S0[n-1].saldo)}.">
+  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Saldo em conta dia a dia. Menor saldo: ${brl(min.saldo)} no dia ${min.d}. No fim do mês: ${brl(f.series[n-1].saldo)}.">
     <clipPath id="g-pos"><rect width="${W}" height="${y0}"/></clipPath><clipPath id="g-neg"><rect y="${y0}" width="${W}" height="${H}"/></clipPath><path class="ar" d="${area}" clip-path="url(#g-pos)"/><path class="ng" d="${area}" clip-path="url(#g-neg)"/>
     <line class="z" x1="0" x2="${W}" y1="${y0}" y2="${y0}"/><path class="ln" d="${topo}"/>${hoje?`<line class="h" x1="${xh}" x2="${xh}" y1="8" y2="${H-B}"/>${tx(hoje,"Hoje",1)}`:""}${[1,10,20,n].filter(d=>!hoje||Math.abs(d-hoje)>3).map(d=>tx(d,d)).join("")}<line class="cur" x1="0" x2="0" y1="8" y2="${H-B}" hidden/></svg>`;
 }
 const semRS=v=>brl(v).replace(/R\$\s*/,'<span class="lg">$&</span>'); /* em telas estreitas o "R$" sai para caber */
-const menorSaldo=f=>f.series.reduce((a,q)=>q.saldo<a.saldo?q:a);
+const menorSaldo=f=>f.series.slice(f.ini-1).reduce((a,q)=>q.saldo<a.saldo?q:a);
 const leitura=(d,m,det,v)=>`<span class="t">Dia ${pad(d)}/${pad(m+1)}</span><span class="det">${det}</span><span class="v num ${v<0?"neg":""}">${brlUn(v)}</span>`;
 for(const ev of["pointerdown","pointermove"])document.addEventListener(ev,e=>{
   const g=e.target.closest?.(".graf");if(!g||!grafSerie)return;
-  const q=g.getBoundingClientRect(),n=grafSerie.s.length,d=Math.min(n,Math.max(1,Math.ceil((e.clientX-q.left)/q.width*n))),x=(d-.5)*g.viewBox.baseVal.width/n,c=g.querySelector(".cur");
-  c.removeAttribute("hidden");c.setAttribute("x1",x);c.setAttribute("x2",x);$("#leitura").innerHTML=leitura(d,grafSerie.m,"Em conta no fim do dia",grafSerie.s[d-1].saldo);
+  const q=g.getBoundingClientRect(),n=grafSerie.n,d0=grafSerie.s[0].d,d=Math.min(n,Math.max(d0,Math.ceil((e.clientX-q.left)/q.width*n))),x=(d-.5)*g.viewBox.baseVal.width/n,c=g.querySelector(".cur");
+  c.removeAttribute("hidden");c.setAttribute("x1",x);c.setAttribute("x2",x);$("#leitura").innerHTML=leitura(d,grafSerie.m,"Em conta no fim do dia",grafSerie.s[d-d0].saldo);
 });
 function viewFluxo(){
   const {y,m}=S.ym,c=S.cfg,f=flowInfo(y,m),tp=parseYMD(todayStr()),isNow=y===tp.y&&m===tp.m,ren=rendaMes(y,m),min=menorSaldo(f);
@@ -1552,7 +1474,7 @@ function viewFluxo(){
   return `<div class="pnl fluxo">${topoFluxo(false,y===tp.y?`<span class="lg">Em conta no</span><span class="cu">No</span> fim de ${mesTxt(y,m)}`:"No fim de "+mesTxt(y,m),f.series[f.last-1].saldo)}
   <section data-b="caixa-saldo" class="bloco"><h2>Dia a dia</h2>${graficoSaldo(f,m,isNow?tp.d:0)}
     <div class="linhas"><div class="linha" id="leitura" aria-live="polite">${leitura(min.d,m,"Menor saldo do mês",min.saldo)}</div>
-    ${f.temSaldo&&f.anterior?linha("Saldo no início do mês","",f.anterior,f.anterior<0?"neg":""):""}
+    ${f.ini>1?linha(`Saldo informado em ${fmtDM(c.saldo.data)}`,"",c.saldo.valor,c.saldo.valor<0?"neg":""):f.temSaldo&&f.anterior?linha("Saldo no início do mês","",f.anterior,f.anterior<0?"neg":""):""}
     ${f.per.map(P=>`<div class="linha larga"><span class="t">Dias ${P.de} a ${P.ate}</span><span class="v num ${P.sobra<0?"neg":""}">${brlUn(P.sobra)}</span><span class="det">Entram ${semRS(P.in)} · saem ${semRS(P.g)}</span></div>`).join("")}</div></section>
   ${cats.length?`<section data-b="resumo-categorias" class="bloco"><h2>Para onde foi</h2><div class="linhas">${vis.map(k=>linhaBarra(esc(k.nome),k.v,cats[0].v,`data-act="vercat" data-cat="${esc(k.id)}"`)).join("")}
     ${vis.length<cats.length?`<button type="button" class="linha uma mais" data-act="maiscat"><span class="t">Ver mais ${cats.length-vis.length}</span></button>`:""}</div></section>`:""}
@@ -1682,59 +1604,107 @@ document.addEventListener("submit",ev=>{
 
 /* ============ AJUSTES ============ */
 function viewAjustes(){
-  const c=S.cfg,soma=c.metas.ess+c.metas.des+c.metas.fut,okSoma=Math.abs(soma-1)<0.0001;
-  const lista=S.ent.filter(e=>!e.prev).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
-  const repTxt=e=>{const p=parseYMD(e.data);return e.rep==="mes"?`Todo mês, desde ${fmtDM(e.data)}/${p.y}`:e.rep==="ano"?`Todo ano em ${pad(p.d)}/${pad(p.m+1)}`:`${fmtDM(e.data)}/${p.y}`};
-  const tp=parseYMD(todayStr()),exMesAtual=sum(extrasDoMes(tp.y,tp.m));
-  return `<div class="pagehead"><div class="hl volta">${voltar()}<h1>Ajustes</h1></div></div>
-  ${S.mode==="nuvem"?painelCasa():""}
-  ${S.mode==="local"&&window.FIREBASE_CONFIG?.apiKey?`<section class="panel"><h2>Dividir as contas</h2><p class="hint" style="margin-top:4px">Entre com uma conta para ver as mesmas contas em vários aparelhos e com quem divide as despesas com você.</p><div style="margin-top:12px"><button type="button" class="btn" data-act="nv-nuvem">Entrar ou criar conta</button></div></section>`:""}
-  ${S.mode==="local"?`<div class="banner">Dados salvos só neste aparelho. Faça um backup de vez em quando (fim da página).${tip("Os dados ficam no navegador deste aparelho. Instalado na tela inicial, o app não perde os dados sozinho, mas limpar os dados do navegador ou trocar de celular apaga tudo. Use Backup para guardar uma cópia ou levar para outro aparelho.")}</div>`:""}
-  <section class="panel"><h2>Aparência${tip("Automático fica claro de dia e escuro depois do pôr do sol (horário de São Paulo). A escolha vale em todos os aparelhos em que você abrir o app.")}</h2>
-    <div class="seg" role="group" aria-label="Fundo" style="margin-top:10px">${TEMAS.map(([k,n])=>`<button type="button" data-act="tema" data-v="${k}" aria-pressed="${(c.tema||"auto")===k}">${n}</button>`).join("")}</div></section>
-  <section class="panel"><h2>Entradas do mês${tip("Até 4 entradas que você espera todo mês, com o valor e o dia de sempre. São uma previsão: quando o dinheiro cair, confirme em Lançamentos > A receber (Recebi), com a data e o valor reais. Cada período do fluxo começa no dia em que uma delas caiu.")}</h2>
-    <div class="list" style="margin-top:10px">${fixas().map(x=>`<button type="button" class="item" data-act="editfixa" data-id="${esc(x.id)}">
-      <span class="t">${esc(x.nome)}</span><span class="s">Todo dia ${x.dia}</span>${x.valor>0?`<span class="v num" style="color:var(--good)">+${brl(x.valor)}</span>`:`<span class="v" style="color:var(--accent)">Informe o valor</span>`}</button>`).join("")}</div>
-    <p class="hint" style="margin-top:8px">${renda()>0?`Renda fixa: <b class="num">${brl(renda())}</b> · ${c.fixas.length} de 4 entradas`:"Toque na entrada para informar quanto entra."}</p>
-    ${c.fixas.length<4?`<div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newfixa">Nova entrada do mês</button></div>`:""}
-    ${c.fixas.length>=2?`<div class="form2"><div class="field">${lab("lim","Limite antes de "+esc(fixas()[1].nome)+" (%)","= "+brl(c.limite*renda())+" de "+brl(renda())+" de renda fixa. Em meses com entradas extras, o limite sobe junto com a renda do mês.")}<input id="lim" type="number" min="0" max="100" step="1" data-cfg="limite" data-kind="pct" value="${Math.round(c.limite*100)}"></div></div>`:""}</section>
-  <section class="panel"><h2>Entradas extras${tip("13º, bonificação, PPR, presente, herança e outras entradas fora do salário. Elas somam na renda do mês, no caixa e no fluxo, no dia cadastrado.")}</h2>
-    <p class="hint" style="margin-top:6px">${lista.length?`Em ${MESES[tp.m].toLowerCase()}: <b class="num">${brl(exMesAtual)}</b>`:"Nenhuma entrada extra cadastrada."}</p>
-    ${lista.length?`<div class="list" style="margin-top:10px">${lista.map(e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
-      <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada extra")}</span>
-      <span class="s">${esc(catEntOf(e.cat)?.nome||"Sem categoria")} · ${repTxt(e)}${e.ate?` · até ${fmtDM(e.ate)}/${parseYMD(e.ate).y}`:""}</span>
-      <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`).join("")}</div>`:""}
-    <div style="margin-top:12px"><button type="button" class="btn ghost" data-act="newent">Nova entrada extra</button></div></section>
-  <section class="panel"><h2>Metas da renda${tip("As três devem somar 100%.")} ${okSoma?`<span class="chip good">Soma 100%</span>`:`<span class="chip bad">Soma ${pct(soma)}</span>`}</h2>
-    <div class="form2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="field"><label for="m1">Essencial (%)</label><input id="m1" type="number" min="0" max="100" data-cfg="metas.ess" data-kind="pct" value="${Math.round(c.metas.ess*100)}"></div>
-      <div class="field"><label for="m2">Desejo (%)</label><input id="m2" type="number" min="0" max="100" data-cfg="metas.des" data-kind="pct" value="${Math.round(c.metas.des*100)}"></div>
-      <div class="field"><label for="m3">Futuro (%)</label><input id="m3" type="number" min="0" max="100" data-cfg="metas.fut" data-kind="pct" value="${Math.round(c.metas.fut*100)}"></div>
-    </div></section>
-  <section class="panel" aria-label="Categorias"><div class="pagehead"><h2>Categorias${tip("Renomear não perde lançamentos. Essencial, Desejo e Futuro definem em qual grupo a categoria entra.")}</h2><button type="button" class="today-btn" data-act="cat-edit" aria-expanded="${!!S.catEdit}">${S.catEdit?"Pronto":"Editar"}</button></div>
-    ${S.catEdit?`<div class="catgrid">${c.cats.map(k=>`<div class="catrow"><input aria-label="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}">
-      <select aria-label="Tipo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${["Essencial","Desejo","Futuro"].map(t=>`<option ${k.tipo===t?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>
-    <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></div>`
-    :["Essencial","Desejo","Futuro"].map(t=>{const ks=c.cats.filter(k=>k.tipo===t);return ks.length?`<p class="hint catres"><b>${t} · ${ks.length}</b> ${ks.map(k=>esc(k.nome)).join(" · ")}</p>`:""}).join("")}</section>
-  <section class="panel"><h2>Importar lançamentos${tip("Copie as linhas de uma planilha (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo, nesta ordem) e cole aqui. Os lançamentos são somados aos que já existem; os repetidos (mesma data, descrição e valor) são ignorados.")}</h2>
-    <p class="hint" style="margin-top:6px">Traga os gastos de uma planilha sem digitar um por um.</p>
-    <div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" data-act="impabrir">Colar da planilha</button></div></section>
-  <section class="panel"><h2>Backup${tip("Copia todos os seus dados (configurações, lançamentos e entradas) para guardar ou levar para outro aparelho. Para restaurar, cole o backup ou abra o arquivo salvo: os dados deste aparelho são substituídos pelos do backup.")}</h2>
-    <p class="hint" style="margin-top:6px">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} · ${S.ent.length} ${S.ent.length===1?"entrada extra":"entradas extras"}</p>
-    <div class="tools" style="margin-top:12px"><button type="button" class="btn" data-act="bkcopy">Copiar dados</button>${S.mode!=="db"?`<button type="button" class="btn ghost" data-act="bksave">Salvar arquivo</button>`:""}
-      <button type="button" class="btn ghost" data-act="bkpaste">Colar dados</button><label class="btn ghost">Abrir arquivo<input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden></label></div></section>
-  ${painelUso()}`;
+  const c=S.cfg,fx=fixas(),pc=v=>Math.round(v*100)+"%",rep=S.ent.filter(e=>!e.prev&&e.rep!=="nao");
+  return `<div class="pnl ajustes"><div class="pnl-topo">${voltar()}<h1>Ajustes</h1></div>
+  <section class="livre" aria-label="Entra por mês"><p class="rot">Entra por mês</p><p class="big num ${tamBig(renda())}">${brlUn(renda())}</p></section>
+  <section class="bloco"><h2>Entradas</h2><div class="linhas">${fx.map(x=>ajLinha("editfixa",esc(x.nome),"Todo dia "+x.dia,x.valor>0?brlUn(x.valor):"Informar",`data-id="${esc(x.id)}"`)).join("")}
+    ${rep.map(e=>ajLinha("editent",esc(e.desc||catEntOf(e.cat)?.nome||"Entrada"),(e.rep==="ano"?"Todo ano em "+fmtDM(e.data):"Todo mês")+(e.ate?` até ${fmtDM(e.ate)}/${e.ate.slice(0,4)}`:""),brlUn(e.valor),`data-id="${esc(e.id)}"`)).join("")}
+    ${fx.length<4?ajMais("newfixa","Nova entrada do mês"):""}</div></section>
+  ${blocoCasa()}
+  <section class="bloco"><h2>Preferências</h2><div class="linhas">${ajLinha("metas","Metas",`<span class="lg">Essencial ${pc(c.metas.ess)}, desejo ${pc(c.metas.des)}, futuro ${pc(c.metas.fut)}</span><span class="cu">${pc(c.metas.ess)}, ${pc(c.metas.des)} e ${pc(c.metas.fut)}</span>`)}
+    ${fx.length>1?ajLinha("limite","Limite até "+esc(fx[1].nome),"No máximo "+brl(c.limite*renda()),pc(c.limite)):""}
+    ${ajLinha("cats","Categorias",c.cats.length+" categorias")}
+    ${campo("tema","Aparência",`<select id="tema">${TEMAS.map(([k,n])=>`<option value="${k}" ${c.tema===k?"selected":""}>${n}</option>`).join("")}</select>`)}</div></section>
+  <section class="bloco"><h2>Seus dados</h2><div class="linhas">${ajLinha("guardar","Guardar cópia",S.mode==="local"?"Os dados estão só neste aparelho":"")}${ajLinha("restaurar","Restaurar cópia")}${ajLinha("impabrir","Trazer de planilha")}${ajLinha("usocopiar","Copiar contagem de uso",(usoAtivo()?"Conta até ":"Terminou em ")+fmtDM(usoFimEm(usoLer())))}</div></section></div>`;
 }
+const campoPct=(id,rot,v)=>campo(id,rot,`<span class="dt"><input id="${id}" class="num" type="number" inputmode="numeric" min="0" max="100" value="${Math.round(v*100)}"><span aria-hidden="true">%</span></span>`);
+const lerPct=id=>{const t=$(id).value.trim(),v=Number(t);return t&&v>=0&&v<=100?v:NaN};
+function folhaMetas(){
+  const m=S.cfg.metas,f=folha("metasform","Metas",`<div class="linhas">${campoPct("m1","Essencial, no máximo",m.ess)}${campoPct("m2","Desejo, no máximo",m.des)}${campoPct("m3","Futuro, no mínimo",m.fut)}</div><p class="det" id="msoma" role="status"></p><button type="submit" class="btn">Salvar</button>`,"#m1",()=>{
+    const v=soma();if(!v||!cfgPronta())return;S.cfg.metas={ess:v[0]/100,des:v[1]/100,fut:v[2]/100};persistCfg();closeForm();toast("Metas salvas.");render()});
+  const soma=()=>{const v=["#m1","#m2","#m3"].map(lerPct),t=v.reduce((a,b)=>a+b,0),ok=t===100,q=$("#msoma");q.textContent=ok?"As três somam 100%.":Number.isFinite(t)?`Somam ${t}%. Precisam somar 100%.`:"Use de 0 a 100 em cada uma.";q.classList.toggle("erro",!ok);return ok?v:null};
+  soma();f.addEventListener("input",soma);
+}
+function folhaLimite(){
+  const fx=fixas();if(fx.length<2)return;
+  const f=folha("limform","Limite até "+esc(fx[1].nome),`<div class="valor pc"><input id="lim" class="num" type="number" inputmode="numeric" min="0" max="100" aria-label="Limite em porcentagem da renda" value="${Math.round(S.cfg.limite*100)}"><span class="un">%</span></div><p class="det" id="limr" role="status"></p><button type="submit" class="btn">Salvar</button>`,"#lim",()=>{
+    const v=ver();if(!Number.isFinite(v)||!cfgPronta())return;S.cfg.limite=v/100;persistCfg();closeForm();toast("Limite salvo.");render()});
+  const ver=()=>{const v=lerPct("#lim"),ok=Number.isFinite(v),q=$("#limr");q.textContent=ok?`No máximo ${brl(v/100*renda())} dos ${brl(renda())} do mês.`:"Informe de 0 a 100.";q.classList.toggle("erro",!ok);return v};
+  ver();f.addEventListener("input",ver);
+}
+/* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela. */
+function folhaCats(){
+  const T=["Essencial","Desejo","Futuro"],topo=$("#overlay .rola")?.scrollTop||0;
+  folha("catform","Categorias",`<div class="rola">${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(k=>`<div class="linha uma campo cat"><input aria-label="Nome da categoria" maxlength="40" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===t?"selected":""}>${g}</option>`).join("")}</select></div>`).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
+  $("#overlay .rola").scrollTop=topo;
+}
+function folhaGuardar(){folha("guardaform","Guardar cópia",`<p class="det">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} e todos os ajustes.</p>${S.mode!=="db"?botao("bksave","Salvar arquivo")+botaoLink("bkcopy","Copiar como texto"):botao("bkcopy","Copiar como texto")}`)}
+function folhaRestaurar(){folha("restform","Restaurar cópia",`<p class="det">Os dados de hoje são trocados pelos da cópia.</p><label class="btn arq">Abrir arquivo<input type="file" id="bkfile" class="sr" accept=".json,application/json,text/plain"></label>${botaoLink("bkpaste","Colar texto")}`)}
+
+/* ============ PRIMEIRO USO ============ */
+/* Sem renda e sem saldo, o app pergunta quanto entra e quanto há no banco, uma pergunta por tela. Quem já tem lançamentos vê só
+   a da renda. PU guarda o passo e o que foi digitado, para um redesenho no meio (dados que chegam) não apagar nada. */
+let PU=null;
+const PU_KEY="caixa-reserva-inicio"; /* "depois": a pessoa preferiu informar mais tarde, neste aparelho */
+function passoInicio(){
+  if(PU&&(PU.t==="renda"?renda()>0:S.cfg.saldo))PU=null; /* quem divide a casa informou antes, no outro aparelho */
+  if(PU)return PU;
+  if(!S.ready||DB&&!S.cfgOk||S.cfg.saldo||renda()>0)return null;
+  const t=parseYMD(todayStr());if(rendaMes(t.y,t.m)>0)return null;
+  try{if(localStorage.getItem(PU_KEY))return null}catch{}
+  return PU={t:"renda",so:S.lanc.length>0,fx:[],r:{}};
+}
+function viewInicio(){
+  const r=PU.r,n=PU.fx.length,v=(id,pad)=>esc(r[id]??pad);
+  if(PU.t==="renda")return telaPu("Quanto entra por mês?",`<form id="puform" novalidate>
+    ${valorGrande("pu-valor","","Quanto entra, em reais").replace('value=""',`value="${v("pu-valor","")}"`)}
+    <section class="bloco"><div class="linhas">${PU.fx.map(x=>linha(esc(x.nome),"Todo dia "+x.dia,x.valor)).join("")}${campo("pu-nome","Nome",`<input id="pu-nome" autocomplete="off" maxlength="40" value="${v("pu-nome",n?"Entrada "+(n+1):"Salário")}">`)}${campo("pu-dia","Cai todo dia",`<input id="pu-dia" class="num" type="number" min="1" max="31" inputmode="numeric" value="${v("pu-dia",n?20:5)}">`)}</div></section>
+    <p class="det erro" id="puerr" role="alert"></p><button type="submit" class="btn">Continuar</button></form>
+    ${n<3?botaoLink("pumais","Tem outra entrada no mês"):""}${botaoLink("pudepois","Informar depois")}`,PU.so?"":"1 de 2");
+  const ja=semConfirmar();
+  return telaPu("Quanto há no banco hoje?",`<form id="puform" class="${r.neg?"negativo":""}" novalidate>
+    <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([q,t])=>`<button type="button" data-act="sinal" data-v="${q}" aria-pressed="${(q==="-1")===!!r.neg}">${t}</button>`).join("")}</div>
+    ${valorSaldo(v("s-valor",""))}
+    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."}${ja.length?` ${esc(ja.map(p=>p.nome).join(" e "))} já ${ja.length>1?"contam como recebidas":"conta como entrada recebida"}.`:""}</p>
+    <p class="det erro" id="puerr" role="alert"></p><button type="submit" class="btn">Ver o Painel</button></form>${botaoLink("pudepois","Informar depois")}`,"2 de 2");
+}
+document.addEventListener("input",e=>{if(PU&&e.target.closest("#puform"))PU.r[e.target.id]=e.target.value});
+/* Guarda a entrada digitada em PU.fx; em branco só passa se já houver outra. */
+function puEntrada(podeVazio){
+  const t=$("#pu-valor").value.trim(),v=valorForm(t),d=Math.round(Number($("#pu-dia").value)),erro=(x,id)=>{$("#puerr").textContent=x;$(id).focus();return false};
+  if(!t&&podeVazio&&PU.fx.length)return true;
+  if(v==null)return erro("Informe quanto entra. Exemplo: 3.500,00.","#pu-valor");
+  if(!(d>=1&&d<=31))return erro("Informe um dia entre 1 e 31.","#pu-dia");
+  PU.fx.push({id:S.cfg.fixas[PU.fx.length]?.id||"f"+uid().slice(1),nome:$("#pu-nome").value.trim()||"Entrada",valor:v,dia:d});PU.r={};return true;
+}
+function puTela(foco){document.activeElement?.blur?.();doRender();window.scrollTo(0,0);if(foco)$(foco)?.focus({preventScroll:true})}
+document.addEventListener("submit",async ev=>{
+  if(ev.target.id!=="puform"||!PU)return;ev.preventDefault();
+  if(PU.t==="renda"){
+    if(!cfgPronta()||!puEntrada(true))return;
+    S.cfg.fixas=PU.fx;persistCfg();
+    if(PU.so){PU=null;return puTela()}
+    PU={t:"saldo",fx:[],r:{}};return puTela("#s-valor");
+  }
+  const v=lerSaldo(ev.target);
+  if(!Number.isFinite(v)){$("#puerr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
+  if(!cfgPronta())return;
+  const bt=ev.target.querySelector("[type=submit]");bt.disabled=true;
+  /* o saldo já inclui o que caiu até hoje: essas entradas ficam confirmadas e não pedem "Recebi" */
+  const ja=await confirmarNoSaldo(semConfirmar());
+  if(!ja||!definirSaldo(v,ja)){bt.disabled=false;return}
+  PU=null;setTab("painel");
+});
 
 /* ============ roteamento e render ============ */
 function currentView(){
   if(S.mode==="nuvem"&&NV.estado!=="ok")return viewConta();
-  if(!S.ready)return `<div class="pagehead"><h1>${TABS.find(t=>t[0]===S.tab)[1]}</h1></div>
-    <div class="skeleton"></div><div class="skeleton" style="height:90px"></div>
-    ${S.slow?`<div class="banner">Os dados ainda não responderam. Verifique a conexão; a página atualiza sozinha quando chegarem.</div>`:`<p class="hint">Carregando seus dados…</p>`}`;
+  if(passoInicio())return viewInicio();
+  if(!S.ready)return `<div class="pnl"><div class="pnl-topo"><h1>${TABS.find(t=>t[0]===S.tab)[1]}</h1></div><div class="skeleton"></div><div class="skeleton" style="height:96px"></div>
+    <p class="det">${S.slow?"Os dados ainda não responderam. Verifique a conexão; a página atualiza sozinha quando chegarem.":"Carregando seus dados…"}</p></div>`;
   return{painel:viewHome,lancamentos:viewLanc,fluxo:()=>S.sub==="padroes"?viewPadroes():viewFluxo(),reserva:viewReserva,ajustes:viewAjustes}[S.tab]();
 }
-const fabVisivel=()=>S.tab!=="ajustes"&&S.ready&&!(S.mode==="nuvem"&&NV.estado!=="ok");
+const semNav=()=>S.mode==="nuvem"&&NV.estado!=="ok"||!!PU,fabVisivel=()=>S.ready&&!semNav(); /* semNav: telas de conta e primeiro uso */
 function navHTML(short){const b=TABS.filter(t=>!short||t[0]!=="ajustes").map(([id,n,p,sh])=>`<button type="button" class="tab" data-act="tab" data-tab="${id}" aria-label="${n}" ${S.tab===id?'aria-current="page"':""}>${ICON(p)}<span>${short&&sh?sh:n}</span></button>`);
   /* na barra do celular, um vão no meio para o botão + */
   if(short&&fabVisivel())b.splice(Math.ceil(b.length/2),0,'<span class="tab-vao" aria-hidden="true"></span>');
@@ -1757,16 +1727,15 @@ function acharDepois(b){
 }
 function doRender(){
   const focado=acharDepois(document.activeElement),abriu=acharDepois(overlayDe); /* abriu: botão que abriu o formulário aberto */
-  pending=false;hidePop();
+  pending=false;hidePop();if(!(S.mode==="nuvem"&&NV.estado!=="ok"))passoInicio();
   $("#tabbar").innerHTML=navHTML(true);
-  $("#rail").innerHTML=`<div class="brand">Caixa e Reserva</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
+  $("#rail").innerHTML=`<div class="brand">${NOME_APP}</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
   document.body.classList.toggle("tela-painel",!!$("#view .pnl"));corDaBarra();
   window.scrollTo(0,y);
   overlayDe=abriu()||overlayDe;focado()?.focus({preventScroll:true});
-  const semNav=S.mode==="nuvem"&&NV.estado!=="ok";
-  $("#tabbar").hidden=$("#rail").hidden=semNav;$("#shell").classList.toggle("sem-nav",semNav);
+  const sn=semNav();$("#tabbar").hidden=$("#rail").hidden=sn;$("#shell").classList.toggle("sem-nav",sn);
   $("#fab").hidden=!fabVisivel();
   usoTela();
 }
@@ -1872,15 +1841,36 @@ function openForm(l,pre){
   o.hidden=false;
   focusFirst("#f-valor");
 }
+/* Folha com título e X; os formulários pequenos de Ajustes usam esta. aoSalvar recebe o submit. */
+function folha(id,titulo,corpo,foco,aoSalvar){
+  S.form=S.eform=S.xform=S.bform=S.iform=S.oform=null;
+  const o=$("#overlay");o.innerHTML=`<form class="sheet nova" id="${id}" role="dialog" aria-modal="true" aria-labelledby="${id}-t" novalidate>${topoForm(id+"-t","",titulo)}${corpo}</form>`;o.hidden=false;
+  const f=o.firstElementChild;f.addEventListener("submit",ev=>{ev.preventDefault();aoSalvar?.(f)});
+  if(foco)focusFirst(foco);else f.querySelector(".fechar").focus();
+  return f;
+}
 function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
+const valorSaldo=v=>`<div class="valor${v.length>7?" longo":""}"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" value="${v}" required></div>`;
+const lerSaldo=f=>parseMoney($("#s-valor").value)*(f.classList.contains("negativo")?-1:1);
+/* Confirma entradas previstas no dia delas (ou hoje, se caíram antes do dia). Devolve as chaves das que caíram hoje (ver definirSaldo), ou null se não gravou. */
+async function confirmarNoSaldo(ps){
+  const ja=[];
+  const td=todayStr();
+  for(const p of ps){
+    const e={id:uid(),data:p.data<td?p.data:td,desc:p.nome,cat:tipoDaPrevisao(p),valor:p.prevista,rep:"nao",ate:"",prev:p.id,por:meuUid()};
+    if(!await saveEnt(e))return null;
+    if(e.data===td)ja.push(e.id+"~"+p.mes);
+  }
+  return ja;
+}
 /* Saldo inicial: quanto há no banco agora (ver saldoAnterior). Abre pelo cartão do Painel ou tocando no número grande. */
 function openSaldoForm(){
-  const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay"),faltam=semConfirmar(td),calc=flowInfo(y,m).conta(d);
+  const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay"),faltam=semConfirmar(7),calc=flowInfo(y,m).conta(d);
   o.innerHTML=`<form class="sheet nova" id="sform" role="dialog" aria-modal="true" aria-labelledby="sd" novalidate>
     <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>
     <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([v,n])=>`<button type="button" data-act="sinal" data-v="${v}">${n}</button>`).join("")}</div>
-    <div class="valor"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" required></div>
-    ${faltam.length?`<div class="linhas">${faltam.map((p,i)=>campo("s-ja"+i,`${esc(p.nome)} de ${fmtDM(p.data)}`,`<select id="s-ja${i}"><option value="">Escolha…</option><option value="1">Já está no saldo</option><option value="0">Ainda não caiu</option></select>`)).join("")}</div>`:""}
+    ${valorSaldo("")}
+    ${faltam.length?`<div class="linhas">${faltam.map((p,i)=>campo("s-ja"+i,`${esc(p.nome)} de ${fmtDM(p.data)}`,`<select id="s-ja${i}">${p.data>td?"":`<option value="">Escolha…</option>`}<option value="1">Já está no saldo</option><option value="0" ${p.data>td?"selected":""}>Ainda não caiu</option></select>`)).join("")}</div>`:""}
     <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(calc)}.</p>
     <p class="det erro" id="serr" role="alert"></p>
     <button type="submit" class="btn">Salvar</button></form>`;
@@ -1888,23 +1878,19 @@ function openSaldoForm(){
   o.hidden=false;focusFirst("#s-valor");
 }
 /* O teclado numérico do iPhone não tem sinal de menos: o sinal vem da opção marcada, e um "-" digitado ou colado também vale. */
-function sinalSaldo(v){document.querySelectorAll("[data-act=sinal]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));$("#sform").classList.toggle("negativo",v==="-1")}
+function sinalSaldo(v){document.querySelectorAll("[data-act=sinal]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));$("#s-valor").closest("form").classList.toggle("negativo",v==="-1");if(PU)PU.r.neg=v==="-1"}
 document.addEventListener("input",e=>{if(e.target.id==="s-valor"&&/[-−]/.test(e.target.value)){e.target.value=e.target.value.replace(/[-−]/g,"");sinalSaldo("-1")}});
 document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="sform")return;ev.preventDefault();
-  const v=parseMoney($("#s-valor").value)*($("#sform").classList.contains("negativo")?-1:1);
+  const v=lerSaldo(ev.target);
   if(!Number.isFinite(v)){$("#serr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
   /* entrada que já está no saldo fica confirmada no dia previsto; sem isso, tocar depois em "Recebi" somaria de novo */
-  const faltam=semConfirmar(),sel=faltam.map((_,i)=>$("#s-ja"+i)),vazio=sel.findIndex(x=>x&&!x.value);
+  const faltam=semConfirmar(7),sel=faltam.map((_,i)=>$("#s-ja"+i)),vazio=sel.findIndex(x=>x&&!x.value);
   if(vazio>=0){$("#serr").textContent=`Diga se ${faltam[vazio].nome} já está nesse saldo.`;sel[vazio].focus();return}
   if(!cfgPronta())return;
-  const bt=ev.target.querySelector("[type=submit]"),ja=[];bt.disabled=true;
-  for(const [i,p] of faltam.entries()){
-    if(sel[i]?.value!=="1")continue;
-    const e={id:uid(),data:p.data,desc:p.nome,cat:tipoDaPrevisao(p),valor:p.prevista,rep:"nao",ate:"",prev:p.id,por:meuUid()};
-    if(!await saveEnt(e)){bt.disabled=false;return}
-    if(p.data===todayStr())ja.push(e.id+"~"+p.mes);
-  }
+  const bt=ev.target.querySelector("[type=submit]");bt.disabled=true;
+  const ja=await confirmarNoSaldo(faltam.filter((_,i)=>sel[i]?.value==="1"));
+  if(!ja){bt.disabled=false;return}
   if(!definirSaldo(v,ja)){bt.disabled=false;return}
   closeForm();toast("Saldo salvo.");render();
 });
@@ -1914,18 +1900,12 @@ function openFixaForm(x){
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}
   x=x||{id:"f"+uid().slice(1),nome:"Entrada "+(n+1),valor:"",dia:1};
   S.xform=x;S.form=null;S.eform=null;
-  $("#overlay").innerHTML=`<form class="sheet" id="xform" role="dialog" aria-modal="true" aria-labelledby="xt" novalidate>
-    <div class="lab"><h2 id="xt">${novo?"Nova entrada do mês":"Editar entrada do mês"}</h2>${tip("Entra todo mês no dia informado. Em meses mais curtos, vale o último dia do mês.")}</div>
-    <div class="form2">
-      <div class="field" style="grid-column:1/-1"><label for="x-nome">Nome</label><input id="x-nome" autocomplete="off" placeholder="Ex.: Salário" value="${esc(x.nome)}"></div>
-      <div class="field"><label for="x-valor">Valor (R$)</label><input id="x-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${x.valor===""||x.valor===0?"":moneyIn(x.valor)}" required></div>
-      <div class="field"><label for="x-dia">Dia do mês</label><input id="x-dia" type="number" min="1" max="31" inputmode="numeric" value="${x.dia}" required></div>
-    </div>
-    <p class="hint" id="xerr" style="color:var(--bad);margin-top:10px" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn">Salvar</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
-      ${novo||n<=1?"":`<button type="button" class="btn danger" data-act="delfixa">Excluir</button>`}</div></form>`;
+  $("#overlay").innerHTML=`<form class="sheet nova" id="xform" role="dialog" aria-modal="true" aria-labelledby="xt" novalidate>${topoForm("xt","",novo?"Nova entrada do mês":"Entrada do mês")}
+    ${valorGrande("x-valor",x.valor>0?x.valor:"")}
+    <div class="linhas">${campo("x-nome","Nome",`<input id="x-nome" autocomplete="off" maxlength="40" placeholder="Salário" value="${esc(x.nome)}">`)}${campo("x-dia","Cai todo dia",`<input id="x-dia" class="num" type="number" min="1" max="31" inputmode="numeric" value="${x.dia}" required>`)}</div>
+    <p class="det erro" id="xerr" role="alert"></p><button type="submit" class="btn">Salvar</button>${novo||n<=1?"":botaoLink("delfixa","Excluir")}</form>`;
   $("#overlay").hidden=false;
-  x.valor===0?focusFirst("#x-valor"):focusFirst("#x-nome",true); /* renda ainda sem valor: vai direto ao valor */
+  if(x.valor>0)$("#xform .fechar").focus();else focusFirst("#x-valor");
 }
 /* Previsões que uma entrada pode confirmar: as ainda abertas no mês da data, mais a que ela já confirma. */
 function previsoesPara(data,e){
@@ -1935,7 +1915,7 @@ function previsoesPara(data,e){
 function syncEntPrev(){
   const sel=$("#e-prev"),w=$("#e-prevwrap");if(!sel||!w)return;
   const data=$("#e-data").value,rep=$("#e-rep").value,atual=sel.value,ps=rep==="nao"?previsoesPara(data,S.eform):[];
-  sel.innerHTML=`<option value="">Não, é outra entrada</option>`+ps.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)} de ${fmtDM(x.data)} (${brl(x.prevista)})</option>`).join("");
+  sel.innerHTML=`<option value="">Não</option>`+ps.map(x=>`<option value="${esc(x.id)}">Sim, ${esc(x.nome)}</option>`).join("");
   sel.value=ps.some(x=>x.id===atual)?atual:"";w.hidden=!ps.length;
   /* confirmando uma previsão, repetição não se aplica; "repetir até" só aparece quando repete */
   $("#e-repwrap").hidden=!!sel.value;$("#e-atewrap").hidden=rep==="nao";
@@ -1946,16 +1926,18 @@ function openEntForm(e,pre){
   const novo=!e;
   e=e||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",rep:"nao",ate:"",prev:"",...(pre||{})};
   S.eform=e;S.form=null;S.confirmDel=false;
-  const reps=[["nao","Só esta vez"],["ano","Todo ano nesta data"],["mes","Todo mês neste dia"]];
+  const topE=["esalario","eadiant","epresente","efreela"].filter(catEntOf),foraE=!!e.cat&&!topE.includes(e.cat);
+  const reps=[["nao","Não repetir"],["mes","Todo mês"],["ano","Todo ano"]];
   $("#overlay").innerHTML=`<form class="sheet nova" id="eform" role="dialog" aria-modal="true" aria-labelledby="et" novalidate>
-    ${topoForm("et","Nova entrada",e.prev&&novo?"Confirmar entrada":"Editar entrada",novo&&!e.prev?[["Saída","parasaida"],["Entrada",""]]:null)}
+    ${topoForm("et","Nova entrada",e.prev&&novo?"Recebi":"Editar entrada",novo&&!e.prev?[["Saída","parasaida"],["Entrada",""]]:null)}
     ${valorGrande("e-valor",e.valor)}
-    <p class="det" id="e-dif"></p>
+    <p class="det" id="e-dif" aria-live="polite"></p>
+    <div class="opcoes" role="group" aria-label="Tipo de entrada">${topE.map(id=>`<button type="button" data-act="ecat" data-cat="${id}" aria-pressed="${e.cat===id}">${esc(catEntOf(id).nome)}</button>`).join("")}<button type="button" data-act="eoutra" aria-pressed="${foraE}">Outra</button></div>
     <div class="linhas">
-      ${campo("e-cat","Tipo",`<select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select>`)}
+      <div class="linha uma campo" id="e-catw" ${foraE?"":"hidden"}><label class="t" for="e-cat">Tipo</label><select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
       ${campo("e-desc","Descrição",`<input id="e-desc" autocomplete="off" placeholder="Opcional" value="${esc(e.desc)}">`)}
       ${campo("e-data","Data",`<input id="e-data" type="date" value="${esc(e.data)}" required>`,"Use a data em que o dinheiro caiu, ou vai cair. Ele soma no caixa e na renda do mês nesse dia.")}
-      <div id="e-prevwrap" hidden>${campo("e-prev","Confirma",`<select id="e-prev"><option value="${esc(e.prev||"")}"></option></select>`,"Ligue ao salário ou adiantamento esperado deste mês. Ele sai de A receber e o app passa a usar a data e o valor que você informar.")}</div>
+      <div id="e-prevwrap" hidden>${campo("e-prev","É a prevista?",`<select id="e-prev"><option value="${esc(e.prev||"")}"></option></select>`,"Ligue ao salário ou adiantamento esperado deste mês. Ele sai de A receber e o app passa a usar a data e o valor que você informar.")}</div>
       <div id="e-repwrap">${campo("e-rep","Repetir",`<select id="e-rep">${reps.map(([v,t])=>`<option value="${v}" ${(e.rep||"nao")===v?"selected":""}>${t}</option>`).join("")}</select>`)}</div>
       <div id="e-atewrap">${campo("e-ate","Até",`<input id="e-ate" type="date" value="${esc(e.ate||"")}">`,"Opcional. Em branco, repete sem data final.")}</div>
     </div>
@@ -2111,13 +2093,9 @@ async function importBackup(b){
 }
 function openBackupForm(texto){
   const copiar=texto!=null;S.bform={copiar,b:null};S.form=null;S.eform=null;S.xform=null;
-  $("#overlay").innerHTML=`<form class="sheet" id="bform" role="dialog" aria-modal="true" aria-labelledby="bt" novalidate>
-    <h2 id="bt">${copiar?"Copiar dados":"Colar dados"}</h2>
-    <p class="hint">${copiar?"Selecione todo o texto abaixo, copie e guarde (por exemplo, numa nota ou mensagem para você mesmo).":"Cole aqui o backup copiado em Ajustes > Backup do outro aparelho."}</p>
-    <div class="field" style="margin-top:12px"><label for="b-txt">Backup</label><textarea id="b-txt" spellcheck="false" autocomplete="off" ${copiar?"readonly":""} placeholder='{"app":"caixa-reserva", …}'></textarea></div>
-    <p class="hint" id="bsum" style="margin-top:10px"></p>
-    <p class="hint" id="berr" style="color:var(--bad);margin-top:10px" role="alert"></p>
-    <div class="actions">${copiar?"":`<button type="submit" class="btn" id="bgo">Continuar</button>`}<button type="button" class="btn ghost" data-act="closeform">${copiar?"Fechar":"Cancelar"}</button></div></form>`;
+  $("#overlay").innerHTML=`<form class="sheet nova" id="bform" role="dialog" aria-modal="true" aria-labelledby="bt" novalidate>${topoForm("bt","",copiar?"Guardar cópia":"Restaurar cópia")}
+    ${copiar?`<p class="det">Selecione todo o texto, copie e guarde.</p>`:""}<textarea id="b-txt" aria-label="Cópia dos dados" spellcheck="false" autocomplete="off" ${copiar?"readonly":""} placeholder="Cole aqui"></textarea>
+    <p class="det" id="bsum"></p><p class="det erro" id="berr" role="alert"></p>${copiar?"":`<button type="submit" class="btn" id="bgo">Continuar</button>`}</form>`;
   $("#overlay").hidden=false;
   const ta=$("#b-txt");
   if(copiar)ta.value=texto;focusFirst("#b-txt",copiar);
@@ -2188,13 +2166,9 @@ function parseImport(txt){
 }
 function openImportForm(){
   S.iform={r:null};S.form=null;S.eform=null;S.xform=null;S.bform=null;
-  $("#overlay").innerHTML=`<form class="sheet" id="iform" role="dialog" aria-modal="true" aria-labelledby="it" novalidate>
-    <h2 id="it">Importar lançamentos</h2>
-    <p class="hint">Na planilha, selecione as linhas (Data, Descrição, Categoria, Valor, Forma de pagamento, Motivo), copie e cole abaixo.</p>
-    <div class="field" style="margin-top:12px"><label for="i-txt">Linhas da planilha</label><textarea id="i-txt" spellcheck="false" autocomplete="off" placeholder="07/12/2026;Aluguel;Moradia;2000,00;Pix;Necessidade"></textarea></div>
-    <p class="hint" id="isum" style="margin-top:10px"></p>
-    <p class="hint" id="ierr" style="color:var(--bad);margin-top:6px;white-space:pre-line" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn" id="igo">Conferir</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button></div></form>`;
+  $("#overlay").innerHTML=`<form class="sheet nova" id="iform" role="dialog" aria-modal="true" aria-labelledby="it" novalidate>${topoForm("it","","Trazer de planilha")}
+    <p class="det">Copie as linhas da planilha nesta ordem: data, descrição, categoria, valor, pagamento e motivo.</p><textarea id="i-txt" aria-label="Linhas da planilha" spellcheck="false" autocomplete="off" placeholder="Cole aqui"></textarea>
+    <p class="det" id="isum"></p><p class="det erro" id="ierr" style="white-space:pre-line" role="alert"></p><button type="submit" class="btn" id="igo">Conferir</button></form>`;
   $("#overlay").hidden=false;focusFirst("#i-txt");
 }
 function impCheck(){
@@ -2237,12 +2211,18 @@ document.addEventListener("click",async e=>{
   if(a==="impabrir")return openImportForm();
   if(a==="novo")return openForm();
   if(a==="saldo")return cfgPronta()?openSaldoForm():undefined;
-  if(a==="tema"){if(!cfgPronta())return;temaTeste="";S.cfg.tema=t.dataset.v;applyTema(S.cfg.tema);persistCfg();return doRender()}
   if(a==="plano")return openPlanoForm(t.dataset.foco);
   if(a==="maiscat"){S.maisCat=true;return doRender()}
   if(a==="mesano"){S.ym={y:S.ym.y,m:Number(t.dataset.m)};S.sub="caixa";syncHash();window.scrollTo(0,0);return doRender()}
-  if(a==="passo"){const tr=$(".passos");if(tr)tr.scrollTo({left:Number(t.dataset.i)*tr.clientWidth,behavior:"smooth"});return}
-  if(a==="cat-edit"){S.catEdit=!S.catEdit;return doRender()}
+  const F5={metas:folhaMetas,limite:folhaLimite,cats:folhaCats,convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
+  if(a==="pessoa")return folhaPessoa(t.dataset.uid);
+  if(a==="convpendente")return folhaPendente(t.dataset.email);
+  if(a==="convrecebido")return folhaRecebido(t.dataset.id);
+  if(a==="ecat"||a==="eoutra"){
+    const w=$("#e-catw"),f=$("#e-cat");w.hidden=a==="ecat";document.querySelectorAll("[data-act=ecat],[data-act=eoutra]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));
+    if(a==="ecat"){f.value=t.dataset.cat;f.dispatchEvent(new Event("change",{bubbles:true}))}else f.focus();return}
+  if(a==="pumais"){if(puEntrada(false))puTela("#pu-valor");return}
+  if(a==="pudepois"){if(PU.t==="renda")try{localStorage.setItem(PU_KEY,"depois")}catch{}PU=null;return puTela()}
   if(a==="qcat"){const sel=$("#f-cat");if(sel){sel.value=t.dataset.cat;syncObjForm()}return}
   if(a==="fmais")return abrirMais(t.getAttribute("aria-expanded")!=="true");
   if(a==="escopo"){S.form.escopo=t.dataset.v;document.querySelectorAll("[data-act=escopo]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));return}
@@ -2308,17 +2288,13 @@ document.addEventListener("click",async e=>{
   }
   if(a==="addcat"){
     if(!cfgPronta())return;
-    S.catEdit=true;const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();
-    setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),30);
+    const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();folhaCats();
+    setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),40);
   }
 });
-/* passos do primeiro uso: o ponto acompanha o passo visível */
-document.addEventListener("scroll",e=>{const tr=e.target;if(!tr.classList?.contains("passos"))return;
-  const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));
-  document.querySelectorAll(".pontos button").forEach((b,k)=>b.setAttribute("aria-current",String(k===i)))},true);
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){if(!S.q&&e.target.value)usar("busca");S.q=e.target.value;refreshList()}
-  if(e.target.id==="nv-senha")critSenha(false);
+  if(e.target.id==="nv-senha")critSenha();
 });
 /* tocar no olho não tira o foco da senha (o teclado do celular não fecha) */
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
@@ -2331,20 +2307,10 @@ document.addEventListener("change",e=>{
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
     if(!cfgPronta()){doRender();return}
-    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else k.tipo=t.value;
+    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();return folhaCats()}
     persistCfg();render();return;
   }
-  if(t.dataset.cfg){
-    if(!cfgPronta()){doRender();return}
-    let v=t.value;const kind=t.dataset.kind;
-    if(kind==="money"){v=parseMoney(v);if(!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido, como 1.250,00.");doRender();return}v=r2(v)}
-    else if(kind==="moneyopt"){v=String(v).trim()===""?null:parseMoney(v);if(v!==null&&!(Number.isFinite(v)&&v>=0)){toast("Informe um valor válido ou deixe em branco.");doRender();return}if(v!==null)v=r2(v)}
-    else if(kind==="int"){v=Math.round(Number(v));if(!(v>=1&&v<=31)){toast("Informe um dia entre 1 e 31.");doRender();return}}
-    else if(kind==="ym"){v=String(v).trim();if(!okYM(v)){toast("Informe o mês como AAAA-MM, por exemplo 2027-01.");doRender();return}}
-    else if(kind==="pct"){v=String(v).trim()===""?NaN:Number(v)/100;if(!(v>=0&&v<=1)){toast("Informe uma porcentagem entre 0 e 100.");doRender();return}}
-    const path=t.dataset.cfg.split(".");let o=S.cfg;while(path.length>1)o=o[path.shift()];o[path[0]]=v;
-    persistCfg();render();
-  }
+  if(t.id==="tema"){if(!cfgPronta()){t.value=S.cfg.tema;return}temaTeste="";S.cfg.tema=t.value;applyTema(S.cfg.tema,true);persistCfg()}
 });
 routeHash();
 boot();
