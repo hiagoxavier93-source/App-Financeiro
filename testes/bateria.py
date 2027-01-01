@@ -2732,9 +2732,33 @@ def busca_abre_na_lupa_e_fechar_limpa_os_filtros(p):
     c.pg.click("[data-act=busca]"); assert c.ev("document.activeElement.id") == "q"
     c.pg.fill("#q", "aluguel"); c.pg.click("[data-act=tipof][data-v=sai]")
     assert c.ev("[S.q,S.tipoF]") == ["aluguel", "sai"]
-    c.pg.click("[data-act=busca]"); assert c.ev("[S.q,S.tipoF,S.catF]") == ["", "", ""] and "Falta pagar" in c.txt()
+    c.pg.click("[data-act=busca]"); assert c.ev("[S.q,S.tipoF,S.catF]") == ["", "sai", ""] and "Falta pagar" in c.txt()  # o filtro de tipo fica à vista, fora da busca
     assert not c.erros, c.erros
     c.close()
+
+
+@teste
+def filtro_de_entradas_e_saidas_a_vista_com_cores(p):
+    ent = {"x1": {"data": "2026-12-04", "desc": "Presente", "cat": "eoutras", "valor": 500, "rep": "nao", "ate": ""}}
+    for tema in ("claro", "escuro"):
+        c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK, **ent))); c.ev("t=>document.documentElement.dataset.tema=t", tema); c.tab("lancamentos")
+        assert not c.pg.query_selector("#q"), "o filtro aparece sem abrir a busca"
+        rgb = lambda s: [int(x) for x in re.findall(r"\d+", c.ev("s=>getComputedStyle(document.querySelector(s)).color", s))[:3]]
+        r, g, _ = rgb("#list [data-act=edit] .v"); assert r > g + 60, (tema, "saída em vermelho", r, g)
+        r, g, _ = rgb("#list [data-act=editent] .v"); assert g > r + 60, (tema, "entrada em verde", r, g)
+        c.pg.click("[data-act=tipof][data-v=ent]")
+        assert "Entradas em dezembro" in c.txt() and "5.500,00" in c.txt(".livre") and "2 recebidas · falta receber R$ 3.800,00" in c.txt(".livre"), c.txt(".livre")
+        assert c.ev("document.querySelectorAll('#list [data-act=edit]').length") == 0 and c.ev("document.querySelectorAll('#list [data-act=editent]').length") == 2
+        c.pg.click("[data-act=tipof][data-v=sai]")
+        assert c.ev("document.querySelectorAll('#list [data-act=editent]').length") == 0 and not c.pg.query_selector("#sec-areceber")
+        # salvar algo do outro tipo volta a Tudo; trocar de aba também
+        c.pg.click("[data-act=tipof][data-v=ent]"); novo_gasto(c, "10", "2026-12-06", "Pão", "mercado"); salvar(c)
+        assert c.ev("S.tipoF") == "" and "Pão" in c.txt("#list")
+        c.pg.click("[data-act=tipof][data-v=ent]"); c.tab("painel"); c.tab("lancamentos"); assert c.ev("S.tipoF") == ""
+        # mês sem entradas diz isso, e não "nada encontrado"
+        c.pg.click("[data-act=prev]"); c.pg.click("[data-act=tipof][data-v=ent]"); assert "Sem entradas neste mês" in c.txt("#list")
+        assert not c.erros, c.erros
+        c.close()
 
 
 # ---------- entradas confirmadas (previsão x recebida) ----------
