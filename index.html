@@ -247,13 +247,18 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .tocar{all:unset;cursor:pointer}.tocar:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
 /* ===== Lançamentos ===== */
 /* só nesta tela: saídas em vermelho e entradas em verde, de dia e de noite (o resto do app segue a paleta) */
-.lanc{--sai:#A8231B;--entra:#14603A;--tipo-ink:#fff}:root[data-tema="escuro"] .lanc{--sai:#FF9C8F;--entra:#7FDDA0;--tipo-ink:#0D1A1D}
+.lanc{--sai:#A8231B;--entra:#14603A;--brilho:.85}:root[data-tema="escuro"] .lanc{--sai:#FF9C8F;--entra:#7FDDA0;--brilho:.16}
 .lanc .linha .v.sai,.lanc .linha .v.sai .un,.lanc .big.sai,.lanc .big.sai .un{color:var(--sai)}
 .lanc .linha .v.num.pos,.lanc .linha .v.num.pos .un,.lanc .big.ent,.lanc .big.ent .un{color:var(--entra)}
-@media (max-width:359px){.opcoes.tipos button{padding:0 12px}}
-.tipos button[data-v="sai"]{color:var(--sai)}.tipos button[data-v="ent"]{color:var(--entra)}
-.tipos button[data-v="sai"][aria-pressed="true"]{background:var(--sai);border-color:var(--sai);color:var(--tipo-ink)}
-.tipos button[data-v="ent"][aria-pressed="true"]{background:var(--entra);border-color:var(--entra);color:var(--tipo-ink)}
+/* seletor de vidro: a gota (.gota) desliza até a opção escolhida; a animação fica em deslizarGota() */
+.opcoes.tipos{--cor:var(--accent);position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:100%;max-width:400px;height:48px;padding:3px;border-radius:24px;background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz),inset 0 -1px 3px rgba(18,39,43,.08);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.tipos[data-v="sai"]{--cor:var(--sai)}.tipos[data-v="ent"]{--cor:var(--entra)}
+.opcoes.tipos button{position:relative;padding:0;border:0;background:none;font-weight:600}
+.opcoes.tipos button[aria-pressed="true"]{background:none;color:var(--cor)}
+.opcoes.tipos button[data-v="sai"]{color:var(--sai)}.opcoes.tipos button[data-v="ent"]{color:var(--entra)}
+.gota{position:absolute;top:3px;left:3px;width:calc((100% - 6px)/3);height:40px;border-radius:20px;transform:translateX(calc(var(--i)*100%));pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,var(--brilho)),rgba(255,255,255,calc(var(--brilho)*.35)) 55%,rgba(255,255,255,calc(var(--brilho)*.7))),color-mix(in srgb,var(--cor) 18%,transparent);
+  border:1px solid color-mix(in srgb,var(--cor) 35%,var(--borda));box-shadow:inset 0 1px 1px var(--luz),inset 0 -6px 10px -6px color-mix(in srgb,var(--cor) 45%,transparent),0 3px 10px rgba(18,39,43,.16)}
 .lanc #list{display:grid;gap:16px}
 .mesnav{display:flex;align-items:center;justify-content:space-between;height:24px}.mesnav div{display:flex}
 .mesnav button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}.mesnav button:last-child{width:24px}.mesnav .rot2 svg{transform:rotate(180deg)}
@@ -1431,6 +1436,13 @@ const X_ICON='<path d="M6 6l12 12M18 6L6 18"/>',SETA_ICON='<path d="M15 6l-6 6 6
 /* rótulo do número principal com as setas que trocam o mês (ou o ano) */
 const mesNav=(rot,q="mês")=>`<div class="mesnav"><p class="rot">${rot}</p><div>${(t=>S.ym.y===t.y&&(q==="ano"||S.ym.m===t.m))(parseYMD(todayStr()))?"":`<button type="button" class="linkdia" data-act="today">Hoje</button>`}<button type="button" data-act="prev" aria-label="${q==="ano"?"Ano":"Mês"} anterior">${ICON(SETA_ICON)}</button><button type="button" class="rot2" data-act="next" aria-label="Próximo ${q}">${ICON(SETA_ICON)}</button></div></div>`;
 const buscando=()=>!!(S.buscaAberta||S.q||S.catF);
+const TIPOS=["","sai","ent"];
+/* a tela é redesenhada a cada toque: a gota nova parte de onde a antiga estava, estica no caminho e assenta */
+function deslizarGota(de){
+  const g=$(".gota"),i=TIPOS.indexOf(S.tipoF);if(!g||i===de||!g.animate||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const x=(p,sx,sy)=>({transform:`translateX(${p*100}%) scale(${sx},${sy})`}),s=Math.sign(i-de);
+  g.animate([x(de,1,1),{...x((de+i)/2,1.25,.88),offset:.4},{...x(i+s*.02,.97,1.04),offset:.75},x(i,1,1)],{duration:420,easing:"ease-out"});
+}
 function viewLanc(){
   const {y,m}=S.ym,td=todayStr(),ls=monthLanc(y,m),fut=ls.filter(l=>l.data>td),prox=fut.map(l=>l.data).sort()[0],ab=buscando();
   const so=S.tipoF==="ent",es=so?filteredEnt().filter(e=>e.data<=td):[],falta=so?r2(sum(aReceber(y,m).map(p=>({valor:p.prevista})))+sum(filteredEnt().filter(e=>e.data>td))):0,v=sum(so?es:fut.length?fut:ls);
@@ -1442,7 +1454,7 @@ function viewLanc(){
    :`<section class="livre" aria-label="Resumo do mês">${mesNav((so?"Entradas em ":fut.length?"Falta pagar em ":"Gasto em ")+mesTxt(y,m))}
       <p class="big num ${tamBig(v)} ${S.tipoF}">${brlUn(v)}</p>
       <p class="sub">${so?`${es.length} ${es.length===1?"recebida":"recebidas"}${falta>0?` · falta receber ${brl(falta)}`:""}`:fut.length?`${fut.length} ${fut.length===1?"conta":"contas"} · próxima ${quandoVence(prox).toLowerCase()}`:`${ls.length} ${ls.length===1?"lançamento":"lançamentos"}`}</p></section>`}
-  <div class="opcoes tipos" role="group" aria-label="Mostrar">${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
+  <div class="opcoes tipos" role="group" aria-label="Mostrar" data-v="${S.tipoF}"><i class="gota" style="--i:${TIPOS.indexOf(S.tipoF)}"></i>${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
   <div id="list">${listHTML()}</div></div>`;
 }
 function refreshList(){
@@ -2304,7 +2316,7 @@ document.addEventListener("click",async e=>{
   if(a==="newent")return openEntForm();
   if(a==="paraent"){const v=$("#f-valor")?.value||"",d=$("#f-data")?.value||todayStr();closeForm();return openEntForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="parasaida"){const v=$("#e-valor")?.value||"",d=$("#e-data")?.value||todayStr();closeForm();return openForm(null,{valor:valorForm(v)??"",data:d})}
-  if(a==="tipof"){S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";return doRender()}
+  if(a==="tipof"){const de=TIPOS.indexOf(S.tipoF);S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";doRender();return deslizarGota(de)}
   if(a==="sinal"){sinalSaldo(t.dataset.v);$("#s-valor").focus();return}
   if(a==="maispagar"){S.maisPagar=true;return doRender()}
   if(a==="busca"){const ab=buscando();S.buscaAberta=!ab;if(ab){S.q=S.catF="";S.catVeio=false}doRender();if(!ab)$("#q").focus();return}
@@ -2346,7 +2358,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;S.catVeio=false;
     /* categoria é de gasto: com "Entradas" marcado a lista ficaria sempre vazia; volta para "Tudo" */
-    if(S.catF&&S.tipoF==="ent"){S.tipoF="";document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")))}
+    if(S.catF&&S.tipoF==="ent"){S.tipoF="";const g=$(".gota");g.style.setProperty("--i",0);g.parentNode.dataset.v="";deslizarGota(2);document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")))}
     refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;

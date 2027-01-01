@@ -2747,6 +2747,9 @@ def filtro_de_entradas_e_saidas_a_vista_com_cores(p):
         r, g, _ = rgb("#list [data-act=edit] .v"); assert r > g + 60, (tema, "saída em vermelho", r, g)
         r, g, _ = rgb("#list [data-act=editent] .v"); assert g > r + 60, (tema, "entrada em verde", r, g)
         c.pg.click("[data-act=tipof][data-v=ent]")
+        c.pg.wait_for_function("!$('.gota').getAnimations().length")
+        assert c.ev("(()=>{const g=$('.gota').getBoundingClientRect(),b=$('[data-act=tipof][data-v=ent]').getBoundingClientRect();return Math.abs(g.x-b.x)<2&&Math.abs(g.width-b.width)<2})()"), "a gota para sobre a opção escolhida"
+        assert c.ev("getComputedStyle($('[data-act=tipof][data-v=ent]')).backgroundColor") == "rgba(0, 0, 0, 0)", "o botão não cobre o vidro"
         assert "Entradas em dezembro" in c.txt() and "5.500,00" in c.txt(".livre") and "2 recebidas · falta receber R$ 3.800,00" in c.txt(".livre"), c.txt(".livre")
         assert c.ev("document.querySelectorAll('#list [data-act=edit]').length") == 0 and c.ev("document.querySelectorAll('#list [data-act=editent]').length") == 2
         c.pg.click("[data-act=tipof][data-v=sai]")
