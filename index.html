@@ -287,7 +287,7 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
 .pessoa:last-child{border-bottom:0}.pessoa .t{font-weight:600;overflow-wrap:anywhere}.pessoa .s{grid-column:1;font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
 .pessoa .btn{grid-row:1/3;grid-column:2;min-height:36px;padding:6px 12px}
 #toast .undo{margin-left:12px;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:6px 4px}
-@media (min-width:900px){.gear{display:none}.hl{flex:0 1 auto}}
+@media (min-width:900px){.gear:not(.lupa){display:none}.hl{flex:0 1 auto}}
 .hl.volta{justify-content:flex-start}
 /* celular: em Lançamentos e Fluxo o mês fica na linha do título; "Mês atual" desce para a linha de baixo quando aparece */
 .topo .curto{display:none}
@@ -305,7 +305,7 @@ body.tela-painel{padding-left:max(24px,env(safe-area-inset-left,0px));padding-ri
 .pnl h1,.pnl h2{font-size:28px;line-height:32px;font-weight:700}
 .pnl .det{font-size:13px;line-height:16px;font-weight:400;color:var(--ink-2)}
 .pnl-topo{display:flex;align-items:center;gap:16px;height:48px;margin-bottom:-8px}
-.pnl-topo .det{margin-left:auto;text-align:right}
+.pnl-topo .det{margin-left:auto;text-align:right}.pnl-topo .lupa{margin-left:auto}
 .pnl .gear{width:24px;height:48px;padding:0;border:0;border-radius:8px;background:none;position:relative}
 .pnl .gear::after{content:"";position:absolute;inset:0 -12px}
 .pnl svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -348,7 +348,7 @@ button.linha:hover .t{color:var(--accent)}
 .pnl .linkdia{height:24px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;line-height:24px;font-weight:600;position:relative}
 .linkdia::after{content:"";position:absolute;inset:-10px 0}
 .pnl .chips{margin:0}.painel-dia .linhas{margin-top:16px}
-@media (max-width:359px){.dchip em i{display:none}.dchip em i+u{display:inline}.linha.uma .t{white-space:normal}.linha .det{grid-column:1/-1}.linha .v{grid-row:1}}
+@media (max-width:359px){.dchip em i{display:none}.dchip em i+u{display:inline}.linha.uma .t{white-space:normal}.linha:not(.rec) .det{grid-column:1/-1}.linha .v{grid-row:1}}
 @media (min-width:900px){body.tela-painel #shell{gap:32px}}
 /* ===== Vidro do Painel sobre um fundo desenhado, de dia ou de noite (data-tema, ver applyTema) =====
    Paleta fechada com o usuário em 31/12/2026: não mudar. As outras telas seguem com as cores de :root até serem redesenhadas. */
@@ -417,7 +417,37 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .livre .big.d5,.livre .big.d6{white-space:nowrap}.livre .big.d5 .un:first-of-type,.livre .big.d6 .un:first-of-type{display:none}.livre .big.d6{font-size:56px}
 @media (max-width:359px){.livre .big.d4 .un:first-of-type{display:none}.livre .big.d5{font-size:56px}.livre .big.d6{font-size:48px}}
 .tocar{all:unset;cursor:pointer}.tocar:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
-/* ===== Folha nova dos formulários (saldo inicial) ===== */
+/* ===== Lançamentos ===== */
+.lanc #list{display:grid;gap:16px}
+.mesnav{display:flex;align-items:center;justify-content:space-between;height:24px}.mesnav div{display:flex}
+.mesnav button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}.mesnav button:last-child{width:24px}.mesnav .rot2 svg{transform:rotate(180deg)}
+.tela-painel .bloco,.tela-painel #list>.linhas,.tela-painel .busca{border-radius:24px;padding:7px 15px;background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.tela-painel #list>.linhas>.linha:first-child{box-shadow:none}
+.bloco h2{padding:8px 0}.bloco .dia{padding:8px 0;margin-top:8px!important;font-weight:600!important}
+.linha.mais .t{color:var(--accent);font-weight:600}
+.mesnav .rot{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mesnav .linkdia{width:auto!important;height:48px!important;align-self:center}
+.linha.rec .btn{grid-row:1/3;grid-column:2;height:40px;min-height:0;padding:0 16px}
+.busca{display:grid;gap:8px}.tela-painel .busca{padding:15px}
+.busca input,.busca select{height:48px;width:100%;border:1px solid var(--line);border-radius:16px;background:var(--vidro-2);padding:0 16px;font-size:16px;color:var(--ink)}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px}
+.opcoes button{height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--vidro-2);font-size:16px;line-height:24px;color:var(--ink)}
+.opcoes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.campo[hidden]{display:none}.campo .t{color:var(--ink)}
+.linha.campo{grid-template-columns:auto minmax(0,1fr)}
+.campo input,.campo select,.campo .dt,.campo .det,.campo .linkdia{grid-column:2;grid-row:1;justify-self:end;text-align:right}
+.campo input,.campo select{height:48px;max-width:100%;min-width:0;border:0;background:none;padding:0;font-size:16px;color:var(--ink);text-align-last:right}
+.campo select{-webkit-appearance:none;appearance:none}
+.campo input::placeholder{color:var(--ink-2)}.campo #f-desc{width:100%}
+.campo .dt{display:flex;align-items:center;gap:16px}
+.nova .linkdia{height:24px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600;position:relative}
+.linkbtn2{height:40px;border:0;background:none;color:var(--accent);font-size:16px;font-weight:600;margin:-8px 0 0}
+.campo>.t{display:flex;align-items:center}.campo .t:has(.info){overflow:visible}.nova .campo .info{vertical-align:0}
+.campo:has(>#f-objnome[hidden]){display:none}.campo #f-objnome{grid-column:1/-1;width:100%}
+.nova .linhas>div:not(.linha):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+.linha .v.num.pos{color:var(--good)}
+.bloco,#list>.linhas,.busca{min-width:0}
+/* ===== Folha nova dos formulários (saldo inicial, saída e entrada) ===== */
+#f-desc::-webkit-calendar-picker-indicator{display:none!important}
 .tela-painel #overlay{background:rgba(13,26,29,.32)}
 .tela-painel .sheet:not(.nova){background:var(--folha);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border-radius:24px 24px 0 0}
 .sheet.nova{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:23px 24px calc(24px + env(safe-area-inset-bottom,0px));font-size:16px;line-height:24px;border:1px solid var(--borda);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 var(--luz);background:var(--folha);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
@@ -428,7 +458,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .nova-topo{display:flex;align-items:center;justify-content:space-between;height:40px}
 .fechar{width:24px;height:40px;padding:0;border:0;background:none;color:var(--ink-2);position:relative}.fechar::after{content:"";position:absolute;inset:-4px -12px}
 .valor{display:flex;align-items:baseline;gap:8px;height:72px;font-family:var(--font-head)}
-.valor .un{font-size:28px;line-height:72px}.valor.longo .un{display:none} /* 5 dígitos: o número usa a largura toda */
+.valor .un{font-size:28px;line-height:72px}.valor.longo .rs,.menos{display:none}.negativo .menos{display:inline}.negativo .valor .un,.negativo .valor input{color:var(--bad)} /* 5 dígitos: o número usa a largura toda */
 .valor input{flex:1;min-width:0;width:100%;height:72px;padding:0;border:0;outline:0;background:none;font:700 72px/72px var(--font-head);letter-spacing:-.04em;color:var(--ink);caret-color:var(--accent)}
 .valor input::placeholder{color:var(--ink-2);opacity:.6}
 .nova>.btn{height:56px;border-radius:16px;font-size:16px}
@@ -609,7 +639,7 @@ const now0=new Date();
 const S={
   cfg:clone(DEFAULT_CFG),lanc:[],ent:[],ready:false,slow:false,mode:"memory",
   ym:{y:now0.getFullYear(),m:now0.getMonth()},tab:"painel",sub:"caixa",
-  q:"",catF:"",catVeio:false,tipoF:"",form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false
+  q:"",catF:"",catVeio:false,tipoF:"",buscaAberta:false,maisPagar:false,form:null,confirmDel:false,dia:null,eform:null,resEdit:false,catEdit:false
 };
 /* engrenagem de Ajustes (desenho do Lucide, licença ISC) */
 const AJ_ICON='<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
@@ -1421,9 +1451,11 @@ function shortBRL(v){const a=Math.abs(v);const s=a>=1000?(a/1000).toLocaleString
 /* Dinheiro com "R$" e centavos menores e mais claros; o texto continua igual ao de brl(). */
 const brlUn=v=>brl(v).replace(/^(-?)(R\$\s*)(.*)(,\d\d)$/,'$1<span class="un">$2</span>$3<span class="un">$4</span>');
 /* d4, d5 ou d6: quantos algarismos (com o sinal) o número grande tem, para caber na largura. */
+/* "dezembro", ou "dezembro de 2025" fora do ano atual */
+const mesTxt=(y,m)=>MESES[m].toLowerCase()+(y===parseYMD(todayStr()).y?"":" de "+y);
 const tamBig=v=>"d"+Math.max(4,Math.min(6,String(Math.floor(Math.abs(v))).length+(v<0?1:0)));
 /* Linha das listas do Painel: rótulo, detalhe e valor, sempre com 56 px. t e det já chegam prontos (com esc). */
-const linha=(t,det,v,cls="",attr="")=>`<${attr?`button type="button" ${attr}`:"div"} class="linha${det?"":" uma"}"><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}<span class="v num ${cls}">${brlUn(v)}</span></${attr?"button":"div"}>`;
+const linha=(t,det,v,cls="",attr="",sinal="")=>`<${attr?`button type="button" ${attr}`:"div"} class="linha${det?"":" uma"}"><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}<span class="v num ${cls}">${sinal}${brlUn(v)}</span></${attr?"button":"div"}>`;
 /* dias entre duas datas AAAA-MM-DD (b − a), sem erro de horário de verão */
 const diasEntre=(a,b)=>{const x=parseYMD(a),y=parseYMD(b);return Math.round((Date.UTC(y.y,y.m,y.d)-Date.UTC(x.y,x.m,x.d))/864e5)};
 /* "Amanhã" / "Em 4 dias" para contas a pagar */
@@ -1568,67 +1600,48 @@ function filteredEnt(){
   if(S.tipoF==="sai"||S.catF)return[];
   return S.ent.filter(e=>e.rep==="nao"&&e.data.startsWith(mk)&&(!q||(e.desc||"").toLowerCase().includes(q)||(catEntOf(e.cat)?.nome||"").toLowerCase().includes(q)));
 }
-const entItem=e=>`<button type="button" class="item" data-act="editent" data-id="${esc(e.id)}">
-  <span class="t">${esc(e.desc||catEntOf(e.cat)?.nome||"Entrada")}</span>
-  <span class="s">${esc(catEntOf(e.cat)?.nome||"Entrada")}${e.prev?" · confirma a previsão":""}${quem(e)?" · por "+esc(quem(e)):""}</span>
-  <span class="v num" style="color:var(--good)">+${brl(e.valor)}</span></button>`;
-/* Bloco "A receber" de Lançamentos: entradas do mês ainda não confirmadas, com o botão Recebi. Total só com 2 ou mais. */
-function aReceberHTML(){
-  const {y,m}=S.ym,td=todayStr(),q=S.q.trim().toLowerCase(),fut=filteredEnt().filter(e=>e.data>td);
-  /* a busca vale também para as previstas (nome ou tipo) */
-  const ps=aReceber(y,m).filter(p=>!q||p.nome.toLowerCase().includes(q)||(catEntOf(tipoDaPrevisao(p))?.nome||"").toLowerCase().includes(q));
-  if(!ps.length&&!fut.length||S.tipoF==="sai"||S.catF)return""; /* categoria filtrada é de gasto: entradas não entram */
-  const st=p=>p.st==="prev"?(p.data===td?"Previsto para hoje":"Previsto para "+fmtDM(p.data)):p.st==="atraso"?`Atrasado ${p.atraso} ${p.atraso===1?"dia":"dias"} · ainda conta no cálculo`:`Atrasado ${p.atraso} dias · fora do cálculo`;
-  return `<div class="secao" id="sec-areceber"><h3>A receber${tip("Entradas do mês que você espera receber. Quando o dinheiro cair, toque em Recebi e confira a data e o valor. O app passa a usar a data real no Painel e no Fluxo. Uma entrada atrasada continua contando por até "+LIMITE_ATRASO+" dias.")}</h3>${ps.length+fut.length>1?`<span class="num" style="color:var(--good)">+${brl(sum(ps.map(p=>({valor:p.prevista})))+sum(fut))}</span>`:""}</div>
-  <div class="dayc">${ps.map(p=>`<div class="item areceber"><span class="t">${esc(p.nome)}</span><span class="s">${st(p)} · <b class="num">${brl(p.prevista)}</b></span>
-    <button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}${fut.map(entItem).join("")}</div>`;
-}
+const entLinha=(e,det)=>linha(esc(e.desc||catEntOf(e.cat)?.nome||"Entrada"),(quem(e)?`<b>${esc(quem(e))}</b> · `:"")+(det||esc(catEntOf(e.cat)?.nome||"Entrada")),e.valor,"pos",`data-act="editent" data-id="${esc(e.id)}"`,"+");
 function listHTML(){
-  const ls=filteredLanc().sort((a,b)=>b.data.localeCompare(a.data)||(b.valor-a.valor)),td=todayStr();
-  const ents=filteredEnt().filter(e=>e.data<=td),topo=aReceberHTML();
-  const busca=S.q.trim();
-  if(!ls.length&&!ents.length&&busca)return topo||`<div class="empty"><strong style="overflow-wrap:anywhere">Nada encontrado para “${esc(busca)}”</strong><button type="button" class="btn ghost" data-act="limparbusca" style="margin-top:10px">Limpar busca</button></div>`;
-  if(!ls.length&&!ents.length)return topo+`<div class="empty"><strong>${S.catF||S.tipoF?"Nada encontrado":"Sem lançamentos neste mês"}</strong></div>`;
-  /* Dias como no extrato: um cartão por dia; total do dia só quando há 2 ou mais itens. */
-  const dias=(lista,asc,ee=[])=>{
-    const groups={},eg={};lista.forEach(l=>(groups[l.data]=groups[l.data]||[]).push(l));ee.forEach(e=>{(eg[e.data]=eg[e.data]||[]).push(e);groups[e.data]=groups[e.data]||[]});
-    const ks=Object.keys(groups).sort();if(!asc)ks.reverse();
-    return ks.map(d=>{
-      const g=groups[d],p=parseYMD(d),dow=DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7];
-      const dt=`${dow}, ${pad(p.d)}/${pad(p.m+1)}`;
-      return `<div class="daygroup"><h3>${asc?`<span><span class="quando">${quandoVence(d)}</span><small>${dt}</small></span>`:`<span>${dt}</span>`}${g.length>1?`<span class="num">${brl(sum(g))}</span>`:""}</h3>
-      <div class="dayc">${(eg[d]||[]).map(entItem).join("")}${g.map(l=>`<button type="button" class="item" data-act="edit" data-id="${esc(l.id)}">
-        <span class="t">${esc(l.desc||catOf(l.cat)?.nome||"Sem descrição")}</span>
-        <span class="s">${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}${repTag(l)}${l.forma?" · "+esc(l.forma):""}${l.motivo?" · "+esc(l.motivo):""}${quem(l)?" · por "+esc(quem(l)):""}</span>
-        <span class="v num">${brl(l.valor)}</span></button>`).join("")}</div></div>`}).join("");
-  };
-  /* Contas futuras ficam num bloco "A pagar" no topo (a mais próxima primeiro); o que já aconteceu vem depois. */
-  const fut=ls.filter(l=>l.data>td),pagos=ls.filter(l=>l.data<=td);
-  const secao=(id,titulo,lista,extra)=>`<div class="secao" id="${id}"><h3>${titulo}${extra||""}</h3><span class="num">${brl(sum(lista))}</span></div>`;
-  return topo+(fut.length?secao("sec-apagar","A pagar",fut,` <span class="pill">${fut.length} ${fut.length===1?"conta":"contas"}</span>`)+dias(fut,true):"")
-    +(pagos.length||ents.length?(fut.length?secao("sec-pagos",S.tipoF==="ent"?"Recebidas":"Já pagos",pagos):"")+dias(pagos,false,ents):"");
+  const td=todayStr(),{y,m}=S.ym,busca=S.q.trim(),q=busca.toLowerCase(),filtra=busca||S.catF||S.tipoF;
+  const ls=filteredLanc(),todas=filteredEnt(),ents=todas.filter(e=>e.data<=td),entFut=todas.filter(e=>e.data>td).sort((a,b)=>a.data.localeCompare(b.data));
+  /* a busca vale também para as previstas (nome ou tipo); categoria filtrada é de gasto: entradas não entram */
+  const rec=S.tipoF==="sai"||S.catF?[]:aReceber(y,m).filter(p=>!q||p.nome.toLowerCase().includes(q)||(catEntOf(tipoDaPrevisao(p))?.nome||"").toLowerCase().includes(q));
+  if(!ls.length&&!todas.length&&!rec.length)return `<section class="linhas"><div class="linha uma vazia"><span class="t">${busca?`Nada encontrado para “${esc(busca)}”`:filtra?"Nada encontrado":"Sem lançamentos neste mês"}</span>${busca?`<button type="button" class="linkdia" data-act="limparbusca">Limpar busca</button>`:""}</div></section>`;
+  const fut=ls.filter(l=>l.data>td).sort((a,b)=>a.data.localeCompare(b.data)||b.valor-a.valor),ver=filtra||S.maisPagar||fut.length===4?fut:fut.slice(0,3);
+  const cat=l=>esc(catOf(l.cat)?.nome||"Sem categoria")+objTag(l)+repTag(l),item=(l,det)=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),det,l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`);
+  const dias={};ents.forEach(e=>(dias[e.data]=dias[e.data]||[]).push(entLinha(e)));
+  ls.filter(l=>l.data<=td).sort((a,b)=>b.valor-a.valor).forEach(l=>(dias[l.data]=dias[l.data]||[]).push(item(l,(quem(l)?`<b>${esc(quem(l))}</b> · `:"")+cat(l))));
+  const rot=d=>d===td?"Hoje":d===dateAdd(td,-1)?"Ontem":(p=>`${DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}, ${fmtDM(d)}`)(parseYMD(d)),ks=Object.keys(dias).sort().reverse();
+  return (rec.length||entFut.length?`<section class="linhas" id="sec-areceber" aria-label="A receber">${rec.map(p=>`<div class="linha rec"><span class="t">${esc(p.nome)}</span><span class="det">${p.st==="prev"?(p.data===td?"Previsto para hoje":`Previsto para ${fmtDM(p.data)}`):`Atrasado ${p.atraso} ${p.atraso===1?"dia":"dias"}`} · ${brl(p.prevista)}</span><button type="button" class="btn" data-act="recebi" data-id="${esc(p.id)}" data-mes="${p.mes}">Recebi</button></div>`).join("")}${entFut.map(e=>entLinha(e,quandoVence(e.data))).join("")}</section>`:"")
+    +(fut.length?`<section class="bloco" id="sec-apagar" aria-label="A pagar"><h2>A pagar</h2><div class="linhas">${ver.map(l=>item(l,`${quandoVence(l.data)} · ${cat(l)}`)).join("")}
+      ${ver.length<fut.length?`<button type="button" class="linha uma mais" data-act="maispagar"><span class="t">Ver mais ${fut.length-ver.length}</span></button>`:""}</div></section>`:"")
+    +(ks.length?`<section class="bloco" id="sec-pagos" aria-label="${S.tipoF==="ent"?"Recebidas":"Já pagos"}"><h2>${S.tipoF==="ent"?"Recebidas":"Já pagos"}</h2>${ks.map(d=>`<h3 class="det dia">${rot(d)}</h3><div class="linhas">${dias[d].join("")}</div>`).join("")}</section>`:"");
 }
 function lsumHTML(){
   const ls=filteredLanc(),es=filteredEnt();
   return (S.tipoF==="ent"?"":`${ls.length} ${ls.length===1?"saída":"saídas"} · <b class="num">${brl(sum(ls))}</b>`)
     +(es.length?`${S.tipoF==="ent"?"":" · "}${es.length} ${es.length===1?"entrada":"entradas"} · <b class="num" style="color:var(--good)">+${brl(sum(es))}</b>`:S.tipoF==="ent"?"Nenhuma entrada lançada":"");
 }
+const X_ICON='<path d="M6 6l12 12M18 6L6 18"/>',SETA_ICON='<path d="M15 6l-6 6 6 6"/>';
+/* rótulo do número principal com as setas que trocam o mês (ou o ano) */
+const mesNav=(rot,q="mês")=>`<div class="mesnav"><p class="rot">${rot}</p><div>${(t=>S.ym.y===t.y&&(q==="ano"||S.ym.m===t.m))(parseYMD(todayStr()))?"":`<button type="button" class="linkdia" data-act="today">Hoje</button>`}<button type="button" data-act="prev" aria-label="${q==="ano"?"Ano":"Mês"} anterior">${ICON(SETA_ICON)}</button><button type="button" class="rot2" data-act="next" aria-label="Próximo ${q}">${ICON(SETA_ICON)}</button></div></div>`;
+const buscando=()=>!!(S.buscaAberta||S.q||S.catF||S.tipoF);
 function viewLanc(){
-  return head("Lançamentos")+`
-  <section class="panel">
-    <div class="tools uma">
-      <div class="grow"><input id="q" type="search" placeholder="Buscar" value="${esc(S.q)}" aria-label="Buscar por descrição ou categoria"></div>
-      <div class="catf"><select id="catf" aria-label="Filtrar por categoria"><option value="">Categorias</option>
-        ${S.cfg.cats.map(k=>`<option value="${esc(k.id)}" ${S.catF===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
-    </div>
-    <div class="seg" role="group" aria-label="Mostrar" style="margin-top:10px">${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
-    <p class="hint" id="lsum" style="margin-top:10px">${lsumHTML()}</p>
-    <div class="list" id="list">${listHTML()}</div>
-  </section>`;
+  const {y,m}=S.ym,td=todayStr(),ls=monthLanc(y,m),fut=ls.filter(l=>l.data>td),prox=fut.map(l=>l.data).sort()[0],v=sum(fut.length?fut:ls),ab=buscando();
+  return `<div class="pnl lanc"><div class="pnl-topo"><h1>Lançamentos</h1><button type="button" class="gear lupa" data-act="busca" aria-expanded="${ab}" aria-label="${ab?"Fechar busca":"Buscar e filtrar"}">${ICON(ab?X_ICON:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}</button>${gear()}</div>
+  ${ab?`<section class="busca" aria-label="Buscar e filtrar">
+      <input id="q" type="search" placeholder="Buscar" value="${esc(S.q)}" aria-label="Buscar por descrição ou categoria">
+      <select id="catf" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option>${S.cfg.cats.map(k=>`<option value="${esc(k.id)}" ${S.catF===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select>
+      <div class="opcoes" role="group" aria-label="Mostrar">${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
+      <p class="det" id="lsum">${lsumHTML()}</p></section>`
+   :`<section class="livre" aria-label="Resumo do mês">${mesNav((fut.length?"Falta pagar em ":"Gasto em ")+mesTxt(y,m))}
+      <p class="big num ${tamBig(v)}">${brlUn(v)}</p>
+      <p class="sub">${fut.length?`${fut.length} ${fut.length===1?"conta":"contas"} · próxima ${quandoVence(prox).toLowerCase()}`:`${ls.length} ${ls.length===1?"lançamento":"lançamentos"}`}</p></section>`}
+  <div id="list">${listHTML()}</div></div>`;
 }
 function refreshList(){
   const l=$("#list");if(!l)return;l.innerHTML=listHTML();
-  $("#lsum").innerHTML=lsumHTML();
+  const r=$("#lsum");if(r)r.innerHTML=lsumHTML();
 }
 
 /* ============ FLUXO ============ */
@@ -1963,22 +1976,22 @@ setInterval(conferirDia,60000);
 function rotaDe(t){if(t==="analises")t="resumo";if(SUBS.some(x=>x[0]===t)){S.sub=t;t="fluxo"}return t}
 const hashAtual=()=>S.tab==="fluxo"&&S.sub!=="caixa"?S.sub:S.tab;
 function syncHash(){const h=hashAtual();try{history.replaceState(null,"","#"+h)}catch{location.hash=h}}
-function setTab(t){if(t==="ajustes"&&S.tab!=="ajustes")S.volta=hashAtual();S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
+function setTab(t){S.buscaAberta=S.maisPagar=false;if(t==="ajustes"&&S.tab!=="ajustes")S.volta=hashAtual();S.tab=rotaDe(t);syncHash();window.scrollTo(0,0);doRender()}
 function routeHash(){const h=location.hash.slice(1);if(!h)return false;const sub0=S.sub,t=rotaDe(h==="fluxo"?"caixa":h);if(TABS.some(x=>x[0]===t)&&(t!==S.tab||S.sub!==sub0)){S.tab=t;return true}return false}
 window.addEventListener("hashchange",()=>{if(routeHash())doRender()});
 /* teste de dia e noite pedido pelo usuário: tocar no título "Painel" */
 document.addEventListener("click",e=>{if(e.target.closest?.(".pnl-topo h1")){temaTeste=document.documentElement.dataset.tema==="escuro"?"claro":"escuro";applyTema(S.cfg.tema,true)}});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches?.(EDITANDO))doRender()},0));
-let rzT,rzW=0;new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
+let rzT,rzW=0;new ResizeObserver(en=>{const w=document.documentElement.clientWidth /* a largura do body muda com a margem de cada tela */;if(w===rzW)return;const first=!rzW;rzW=w;if(first)return;clearTimeout(rzT);rzT=setTimeout(()=>{if(["painel","fluxo","reserva"].includes(S.tab))render()},150)}).observe(document.body);
 
 /* ============ formulário de lançamento ============ */
 /* Linha-resumo das opções recolhidas do formulário de lançamento (forma · motivo · repetição). */
-function resumoForm(forma,motivo,rep,n){return[forma,motivo,rep==="parc"?`Parcelado em ${n}x`:rep==="mes"?"Todo mês":rep===""?"Não repetir":""].filter(Boolean).join(" · ")}
+function resumoForm(forma,motivo){return[forma,motivo].filter(Boolean).join(" · ")}
 function syncResumo(){const r=$("#f-resumo"),pg=$("#f-pag"),o=pg&&!$("#f-pagwrap").hidden&&pg.value?objOf(pg.value):null;
-  if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value,$("#f-rep")?$("#f-rep").value:null,$("#f-n")?.value)+(o?" · Pago com "+o.nome:"");syncRep()}
+  if(r)r.textContent=resumoForm($("#f-forma").value,$("#f-mot").value)+(o?" · Pago com "+o.nome:"");syncRep()}
 /* Explica a repetição escolhida: no parcelado, quantas parcelas, o total e o mês da última. */
 function syncRep(){
-  const h=$("#f-rephint"),rep=$("#f-rep")?.value;if(!h)return;
+  const h=$("#f-rephint"),rep=$("#f-rep")?.value;if(!h||!$("#f-n"))return;
   $("#f-nwrap").hidden=rep!=="parc";
   const n=Math.round(Number($("#f-n").value)),v=valorForm($("#f-valor").value),data=$("#f-data").value;
   h.textContent=rep==="mes"?"Repete todo mês, sem data final."
@@ -1989,6 +2002,8 @@ function syncRep(){
    Categoria "Guardar para objetivos" pede o objetivo; as outras oferecem "Pago com" (recolhido). */
 function syncObjForm(){
   document.querySelectorAll("[data-act=qcat]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cat===$("#f-cat")?.value)));
+  const outra=$("[data-act=outracat]"),fora=!!$("#f-cat")?.value&&!$("[data-act=qcat][aria-pressed=true]");
+  if(outra)outra.setAttribute("aria-pressed",String(fora));if(fora)$("#cat-linha").hidden=false;
   const cat=$("#f-cat")?.value,g=cat&&cat===S.cfg.objCat,w=$("#f-objwrap"),pw=$("#f-pagwrap");
   if(w)w.hidden=!g;if(pw)pw.hidden=g;
   const sel=$("#f-obj"),nm=$("#f-objnome");if(nm&&sel)nm.hidden=sel.value!=="__novo";
@@ -2001,7 +2016,11 @@ function efeitoHoje(datas){
   const pg=podeGastar(flowInfo(y,m),d);
   return pg.livre>0?` Agora pode gastar ${brl(pg.livre/pg.dias)} por dia.`:` Sem folga ${pg.ate}.`;
 }
-function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));b.querySelector(".a").textContent=abrir?"Recolher":"Alterar";if(abrir)$("#f-forma").focus()}
+function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));if(abrir)$("#f-forma").focus()}
+/* Peças dos formulários novos: topo (título ou a chave Saída/Entrada, e o X), valor grande e linha com rótulo e campo. */
+const topoForm=(id,oculto,titulo,tipos)=>`<div class="nova-topo">${tipos?`<h2 class="sr" id="${id}">${oculto}</h2><div class="opcoes" role="group" aria-label="Tipo de lançamento">${tipos.map(([n,act])=>`<button type="button" ${act?`data-act="${act}"`:""} aria-pressed="${!act}">${n}</button>`).join("")}</div>`:`<h2 id="${id}">${titulo}</h2>`}<button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>`;
+const valorGrande=(id,v)=>{const t=v===""?"":moneyIn(v);return `<div class="valor${t.length>7?" longo":""}"><label class="un" for="${id}" aria-hidden="true"><span class="rs">R$</span></label><input id="${id}" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor em reais" value="${t}" required></div>`};
+const campo=(id,rot,html,t)=>`<div class="linha uma campo">${t?`<span class="t"><label for="${id}">${rot}</label>${tip(t)}</span>`:`<label class="t" for="${id}">${rot}</label>`}${html}</div>`;
 function openForm(l,pre){
   const novo=!l,fixo=!novo&&l.rep==="mes"; /* fixo: um mês de um gasto que se repete todo mês */
   l=l||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",forma:S.lastForma||"Pix",motivo:S.lastMot||"Necessidade",...(pre||{})};
@@ -2013,52 +2032,55 @@ function openForm(l,pre){
   const o=$("#overlay"),oc=S.cfg.objCat,os=S.cfg.objetivos;
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
-  o.innerHTML=`<form class="sheet" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
-    ${novo?`<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:10px"><button type="button" aria-pressed="true">Saída</button><button type="button" data-act="paraent" aria-pressed="false">Entrada</button></div>`:""}
-    <h2 id="ft">${novo?"Nova saída":"Editar lançamento"}</h2>${!novo&&quem(l)?`<p class="hint">Lançado por ${esc(quem(l))}</p>`:""}${fixo?`<p class="hint">Repete todo mês${l.ate?` até ${ymTxt(l.ate)}`:", sem data final"}.</p>`:""}
-    ${!novo&&l.data>todayStr()?`<div class="pagohoje"><span>A pagar · vence ${quandoVence(l.data).toLowerCase()}, ${fmtDM(l.data)}</span><button type="button" class="btn" data-act="pagohoje">Paguei hoje</button></div>`:""}
-    <div class="form2">
-      <div class="field" style="grid-column:1/-1"><label for="f-valor">Valor</label><div class="vbig"><span aria-hidden="true">R$</span><input id="f-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${l.valor===""?"":moneyIn(l.valor)}" required></div></div>
-      <div class="field"><div class="lab"><label for="f-data">Data</label><span class="dsc"><button type="button" class="linkbtn" data-act="dset" data-v="hoje">Hoje</button><button type="button" class="linkbtn" data-act="dset" data-v="ontem">Ontem</button></span></div><input id="f-data" type="date" value="${esc(l.data)}" required></div>
-      <div class="field"><label for="f-desc">Descrição</label><input id="f-desc" list="dl-desc" autocomplete="off" placeholder="Ex.: Mercado da semana" value="${esc(l.desc)}"><datalist id="dl-desc">${topDescs.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist></div>
-      <div class="field" style="grid-column:1/-1"><label for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select>
-        ${topCats.length?`<div class="qcats" aria-label="Categorias mais usadas">${topCats.map(id=>`<button type="button" class="today-btn" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${esc(catOf(id).nome)}</button>`).join("")}</div>`:""}</div>
-      <div class="field" id="f-objwrap" style="grid-column:1/-1" ${l.cat===oc?"":"hidden"}>${lab("f-obj","Para qual objetivo","Este dinheiro sai do caixa do mês e fica separado no objetivo. Acompanhe na aba Reserva.")}
-        ${os.length?`<select id="f-obj"><option value="">Escolha…</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat===oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}<option value="__novo">Novo objetivo…</option></select>`:""}
-        <input id="f-objnome" autocomplete="off" maxlength="60" placeholder="Nome do novo objetivo. Ex.: Quarto das crianças" aria-label="Nome do novo objetivo" ${os.length?"hidden":""} style="${os.length?"margin-top:8px":""}"></div>
-      <div class="field" style="grid-column:1/-1"><button type="button" class="fmais" data-act="fmais" aria-expanded="false" aria-controls="f-mais"><span class="t" id="f-resumo">${esc(resumoForm(l.forma,l.motivo,novo?"":null)+(pagoObj(l)&&objOf(l.obj)?" · Pago com "+objOf(l.obj).nome:""))}</span><span class="a">Alterar</span></button></div>
-      <div class="form2" id="f-mais" hidden style="grid-column:1/-1;margin-top:0">
-      <div class="field"><label for="f-forma">Forma de pagamento</label><select id="f-forma">${opt(FORMAS,l.forma)}</select></div>
-      ${os.length?`<div class="field" id="f-pagwrap" ${l.cat===oc?"hidden":""}>${lab("f-pag","Pago com","Escolha um objetivo quando a compra for paga com dinheiro que você já tinha separado. Conta como gasto da categoria, mas não sai do caixa do mês de novo.")}<select id="f-pag"><option value="">Dinheiro do mês</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat!==oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}</select></div>`:""}
-      ${novo?`<div class="field">${lab("f-rep","Repetir","Parcelado cria um lançamento por parcela, com (1/10) na descrição; o valor informado é o de cada parcela. Todo mês repete no mesmo dia, sem data final, como o aluguel: para mudar ou parar, abra o gasto em qualquer mês.")}<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select></div>
-      <div class="field" id="f-nwrap" hidden><label for="f-n">Quantas parcelas</label><input id="f-n" type="number" min="2" max="60" value="10" inputmode="numeric"></div>
-      <p class="hint" id="f-rephint" style="grid-column:1/-1" aria-live="polite" hidden></p>`:""}
-      <div class="field" style="grid-column:1/-1">${lab("f-mot","Motivo do gasto","O motivo é o que mais ajuda a enxergar padrões de consumo: hábito, impulso, pressão social.")}<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select></div>
-      </div>
+  const catFora=!!l.cat&&!topCats.includes(l.cat);
+  o.innerHTML=`<form class="sheet nova" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
+    ${topoForm("ft",novo?"Nova saída":"",novo?"":"Editar",novo?[["Saída",""],["Entrada","paraent"]]:null)}
+    ${!novo&&(quem(l)||fixo)?`<p class="det">${[quem(l)?"Lançado por "+esc(quem(l)):"",fixo?`Repete todo mês${l.ate?` até ${ymTxt(l.ate)}`:", sem data final"}`:""].filter(Boolean).join(" · ")}</p>`:""}
+    ${!novo&&l.data>todayStr()?`<div class="linha uma campo"><span class="t">Vence ${quandoVence(l.data).toLowerCase()}</span><button type="button" class="linkdia" data-act="pagohoje">Paguei hoje</button></div>`:""}
+    ${valorGrande("f-valor",l.valor)}
+    ${topCats.length?`<div class="opcoes" role="group" aria-label="Categoria">${topCats.map(id=>`<button type="button" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${esc(catOf(id).nome)}</button>`).join("")}<button type="button" data-act="outracat" aria-pressed="${catFora}">Outra</button></div>`:""}
+    <div class="linhas">
+      <div class="linha uma campo" id="cat-linha" ${catFora||!topCats.length?"":"hidden"}><label class="t" for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select></div>
+      <div id="f-objwrap" ${l.cat===oc?"":"hidden"}>
+        ${os.length?campo("f-obj","Objetivo",`<select id="f-obj"><option value="">Escolha…</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat===oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}<option value="__novo">Novo objetivo…</option></select>`,"Este dinheiro sai do caixa do mês e fica separado no objetivo. Acompanhe na aba Reserva."):""}
+        <div class="linha uma campo"><input id="f-objnome" autocomplete="off" maxlength="60" placeholder="Nome do novo objetivo" aria-label="Nome do novo objetivo" ${os.length?"hidden":""}></div></div>
+      ${campo("f-desc","Descrição",`<input id="f-desc" list="dl-desc" autocomplete="off" placeholder="Opcional" value="${esc(l.desc)}"><datalist id="dl-desc">${topDescs.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist>`)}
+      ${campo("f-data","Data",`<span class="dt"><button type="button" class="linkdia" data-act="dset" data-v="ontem">Ontem</button><input id="f-data" type="date" value="${esc(l.data)}" required></span>`)}
+      ${novo?campo("f-rep","Repetir",`<select id="f-rep"><option value="">Não repetir</option><option value="parc">Parcelado</option><option value="mes">Todo mês</option></select>`)
+        +`<div class="linha uma campo" id="f-nwrap" hidden><label class="t" for="f-n">Quantas parcelas</label><input id="f-n" type="number" min="2" max="60" value="10" inputmode="numeric"></div>`:""}
+      <button type="button" class="linha uma campo" data-act="fmais" aria-expanded="false" aria-controls="f-mais"><span class="t">Mais detalhes</span><span class="det" id="f-resumo">${esc(resumoForm(l.forma,l.motivo)+(pagoObj(l)&&objOf(l.obj)?" · Pago com "+objOf(l.obj).nome:""))}</span></button>
+      <div id="f-mais" hidden>${campo("f-forma","Pagamento",`<select id="f-forma">${opt(FORMAS,l.forma)}</select>`)}
+        ${os.length?`<div class="linha uma campo" id="f-pagwrap" ${l.cat===oc?"hidden":""}><span class="t"><label for="f-pag">Pago com</label>${tip("Escolha um objetivo quando a compra for paga com dinheiro que você já tinha separado. Conta como gasto da categoria, mas não sai do caixa do mês de novo.")}</span><select id="f-pag"><option value="">Dinheiro do mês</option>${os.map(o=>`<option value="${esc(o.id)}" ${l.cat!==oc&&l.obj===o.id?"selected":""}>${esc(o.nome)}</option>`).join("")}</select></div>`:""}
+        ${campo("f-mot","Motivo",`<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select>`)}</div>
     </div>
-    ${fixo?`<div class="field" style="margin-top:12px"><div class="lab"><b>Mudar ou excluir</b>${tip("Só este mês: os outros meses ficam como estão. Este e os próximos: vale deste mês em diante; os meses anteriores não mudam.")}</div>
-      <div class="seg" role="group" aria-label="Mudar ou excluir">${[["um","Só este mês"],["prox","Este e os próximos"]].map(([v,t])=>`<button type="button" data-act="escopo" data-v="${v}" aria-pressed="${v==="um"}">${t}</button>`).join("")}</div></div>`:""}
-    <p class="hint" id="ferr" style="color:var(--bad);margin-top:10px" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn">Salvar</button>${novo?`<button type="submit" class="btn ghost" data-again="1">Salvar e lançar outro</button>`:""}<button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
-      ${novo?"":`<button type="button" class="btn danger" data-act="del">Excluir</button>`}</div></form>`;
+    <p class="det" id="f-rephint" aria-live="polite" hidden></p>
+    ${fixo?`<div class="opcoes" role="group" aria-label="Mudar ou excluir">${[["um","Só este mês"],["prox","Este e os próximos"]].map(([v,t])=>`<button type="button" data-act="escopo" data-v="${v}" aria-pressed="${v==="um"}">${t}</button>`).join("")}</div>`:""}
+    <p class="det erro" id="ferr" role="alert"></p>
+    <button type="submit" class="btn">Salvar</button>
+    ${novo?`<button type="submit" class="linkbtn2" data-again="1">Salvar e lançar outro</button>`:`<button type="button" class="linkbtn2" data-act="del">Excluir</button>`}</form>`;
   o.hidden=false;
   focusFirst("#f-valor");
 }
 function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
 /* Saldo inicial: quanto há no banco agora (ver saldoAnterior). Abre pelo cartão do Painel ou tocando no número grande. */
 function openSaldoForm(){
-  const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay");
+  const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay"),calc=flowInfo(y,m).conta(d);
   o.innerHTML=`<form class="sheet nova" id="sform" role="dialog" aria-modal="true" aria-labelledby="sd" novalidate>
-    <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-    <div class="valor"><label class="un" for="s-valor" aria-label="Saldo no banco hoje, em reais">R$</label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" required></div>
-    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(flowInfo(y,m).conta(d))}.</p>
+    <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>
+    <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([v,n])=>`<button type="button" data-act="sinal" data-v="${v}">${n}</button>`).join("")}</div>
+    <div class="valor"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" required></div>
+    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(calc)}.</p>
     <p class="det erro" id="serr" role="alert"></p>
     <button type="submit" class="btn">Salvar</button></form>`;
+  sinalSaldo(S.cfg.saldo&&calc<0?"-1":"1");
   o.hidden=false;focusFirst("#s-valor");
 }
+/* O teclado numérico do iPhone não tem sinal de menos: o sinal vem da opção marcada, e um "-" digitado ou colado também vale. */
+function sinalSaldo(v){document.querySelectorAll("[data-act=sinal]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));$("#sform").classList.toggle("negativo",v==="-1")}
+document.addEventListener("input",e=>{if(e.target.id==="s-valor"&&/[-−]/.test(e.target.value)){e.target.value=e.target.value.replace(/[-−]/g,"");sinalSaldo("-1")}});
 document.addEventListener("submit",ev=>{
   if(ev.target.id!=="sform")return;ev.preventDefault();
-  const v=parseMoney($("#s-valor").value);
+  const v=parseMoney($("#s-valor").value)*($("#sform").classList.contains("negativo")?-1:1);
   if(!Number.isFinite(v)){$("#serr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
   if(!definirSaldo(v))return;
   closeForm();toast("Saldo salvo.");render();
@@ -2102,21 +2124,21 @@ function openEntForm(e,pre){
   e=e||{id:uid(),data:todayStr(),desc:"",cat:"",valor:"",rep:"nao",ate:"",prev:"",...(pre||{})};
   S.eform=e;S.form=null;S.confirmDel=false;
   const reps=[["nao","Só esta vez"],["ano","Todo ano nesta data"],["mes","Todo mês neste dia"]];
-  $("#overlay").innerHTML=`<form class="sheet" id="eform" role="dialog" aria-modal="true" aria-labelledby="et" novalidate>
-    ${novo&&!e.prev?`<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:10px"><button type="button" data-act="parasaida" aria-pressed="false">Saída</button><button type="button" aria-pressed="true">Entrada</button></div>`:""}
-    <div class="lab"><h2 id="et">${e.prev&&novo?"Confirmar entrada":novo?"Nova entrada":"Editar entrada"}</h2>${tip("Soma na renda do mês, no caixa e no fluxo, no dia da data informada. Use a data em que o dinheiro caiu (ou vai cair).")}</div>
-    <div class="form2">
-      <div class="field"><label for="e-valor">Valor (R$)</label><input id="e-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${e.valor===""?"":moneyIn(e.valor)}" required></div>
-      <div class="field"><label for="e-data">Data</label><input id="e-data" type="date" value="${esc(e.data)}" required></div>
-      <div class="field" style="grid-column:1/-1"><label for="e-desc">Descrição</label><input id="e-desc" autocomplete="off" placeholder="Ex.: 13º salário, 2ª parcela" value="${esc(e.desc)}"></div>
-      <div class="field" id="e-prevwrap" style="grid-column:1/-1" hidden>${lab("e-prev","Confirma uma entrada prevista?","Ligue ao salário ou adiantamento esperado deste mês. Ele sai de A receber e o app passa a usar a data e o valor que você informar.")}<select id="e-prev"><option value="${esc(e.prev||"")}"></option></select><p class="hint" id="e-dif" style="margin-top:6px"></p></div>
-      <div class="field"><label for="e-cat">Tipo</label><select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
-      <div class="field" id="e-repwrap"><label for="e-rep">Repetição</label><select id="e-rep">${reps.map(([v,t])=>`<option value="${v}" ${(e.rep||"nao")===v?"selected":""}>${t}</option>`).join("")}</select></div>
-      <div class="field" id="e-atewrap" style="grid-column:1/-1">${lab("e-ate","Repetir até (opcional)","Só vale para entradas que se repetem. Em branco, repete sem data final.")}<input id="e-ate" type="date" value="${esc(e.ate||"")}"></div>
+  $("#overlay").innerHTML=`<form class="sheet nova" id="eform" role="dialog" aria-modal="true" aria-labelledby="et" novalidate>
+    ${topoForm("et","Nova entrada",e.prev&&novo?"Confirmar entrada":"Editar entrada",novo&&!e.prev?[["Saída","parasaida"],["Entrada",""]]:null)}
+    ${valorGrande("e-valor",e.valor)}
+    <p class="det" id="e-dif"></p>
+    <div class="linhas">
+      ${campo("e-cat","Tipo",`<select id="e-cat" required><option value="">Escolha…</option>${S.cfg.catsEntrada.map(k=>`<option value="${esc(k.id)}" ${e.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select>`)}
+      ${campo("e-desc","Descrição",`<input id="e-desc" autocomplete="off" placeholder="Opcional" value="${esc(e.desc)}">`)}
+      ${campo("e-data","Data",`<input id="e-data" type="date" value="${esc(e.data)}" required>`,"Use a data em que o dinheiro caiu, ou vai cair. Ele soma no caixa e na renda do mês nesse dia.")}
+      <div id="e-prevwrap" hidden>${campo("e-prev","Confirma",`<select id="e-prev"><option value="${esc(e.prev||"")}"></option></select>`,"Ligue ao salário ou adiantamento esperado deste mês. Ele sai de A receber e o app passa a usar a data e o valor que você informar.")}</div>
+      <div id="e-repwrap">${campo("e-rep","Repetir",`<select id="e-rep">${reps.map(([v,t])=>`<option value="${v}" ${(e.rep||"nao")===v?"selected":""}>${t}</option>`).join("")}</select>`)}</div>
+      <div id="e-atewrap">${campo("e-ate","Até",`<input id="e-ate" type="date" value="${esc(e.ate||"")}">`,"Opcional. Em branco, repete sem data final.")}</div>
     </div>
-    <p class="hint" id="eerr" style="color:var(--bad);margin-top:10px" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn">Salvar</button><button type="button" class="btn ghost" data-act="closeform">Cancelar</button>
-      ${novo?"":`<button type="button" class="btn danger" data-act="delent">Excluir</button>`}</div></form>`;
+    <p class="det erro" id="eerr" role="alert"></p>
+    <button type="submit" class="btn">Salvar</button>
+    ${novo?"":`<button type="button" class="linkbtn2" data-act="delent">Excluir</button>`}</form>`;
   $("#overlay").hidden=false;
   $("#e-prev").value=e.prev||"";syncEntPrev();
   focusFirst("#e-valor",!!e.prev);
@@ -2169,7 +2191,7 @@ document.addEventListener("submit",async e=>{
     else obj=sv;
   }else if($("#f-pag")&&!$("#f-pagwrap").hidden)obj=$("#f-pag").value;
   const rep=$("#f-rep")?.value||"",n=rep==="parc"?Math.round(Number($("#f-n").value)):1;
-  if(rep==="parc"&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 parcelas.";abrirMais(true);$("#f-n").focus();return}
+  if(rep==="parc"&&!(n>=2&&n<=60)){err.textContent="Informe de 2 a 60 parcelas.";$("#f-n").focus();return}
   const fixo=F.rep==="mes",proximos=fixo&&!pagoHoje&&F.escopo==="prox";
   if(proximos&&data.slice(0,7)<F.mes&&serieTemAntes(F)){err.textContent=`Para mudar os próximos, use uma data de ${ymTxt(F.mes)} em diante.`;$("#f-data").focus();return}
   if(novoObj&&!cfgPronta())return;
@@ -2434,6 +2456,10 @@ document.addEventListener("click",async e=>{
   if(a==="paraent"){const v=$("#f-valor")?.value||"",d=$("#f-data")?.value||todayStr();closeForm();return openEntForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="parasaida"){const v=$("#e-valor")?.value||"",d=$("#e-data")?.value||todayStr();closeForm();return openForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="tipof"){S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";return doRender()}
+  if(a==="sinal"){sinalSaldo(t.dataset.v);$("#s-valor").focus();return}
+  if(a==="maispagar"){S.maisPagar=true;return doRender()}
+  if(a==="busca"){const ab=buscando();S.buscaAberta=!ab;if(ab){S.q=S.catF=S.tipoF="";S.catVeio=false}doRender();if(!ab)$("#q").focus();return}
+  if(a==="outracat"){$("#cat-linha").hidden=false;$("#f-cat").focus();return}
   if(a==="limparbusca"){S.q="";const i=$("#q");if(i){i.value="";i.focus()}return refreshList()}
   if(a==="recebi"){
     const mk=t.dataset.mes||"",p=okYM(mk)?parseYMD(mk+"-01"):null,x=p&&aReceber(p.y,p.m).find(z=>z.id===t.dataset.id);if(!x)return;
