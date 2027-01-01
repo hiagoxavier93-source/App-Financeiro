@@ -477,6 +477,7 @@ function mergeCfg(saved){
   /* tipos de entrada que chegaram com as entradas lançadas (salário, adiantamento…): acrescenta os que faltam */
   D.catsEntrada.forEach((k,i)=>{if(c.catsEntrada.some(x=>x.id===k.id))return;
     const o=c.catsEntrada.findIndex(x=>x.id==="eoutros");c.catsEntrada.splice(i<3?i:(o>=0?o:c.catsEntrada.length),0,clone(k))});
+  if(!okYMD(c.ultimaCopia))delete c.ultimaCopia; /* dia da última cópia guardada (Ajustes > Guardar cópia) */
   if(!okYM(c.entradasDesde))delete c.entradasDesde; /* mês em que as entradas do mês passaram a ser confirmadas */
   const fr=(v,p)=>{v=Number(v);return v>=0&&v<=1?v:p};
   c.limite=fr(c.limite,D.limite);c.aportePct=fr(c.aportePct,D.aportePct);
@@ -1616,11 +1617,13 @@ function viewAjustes(){
     ${fx.length<4?ajMais("newfixa","Nova entrada do mês"):""}</div></section>
   ${blocoCasa()}
   <section class="bloco"><h2>Preferências</h2><div class="linhas">${ajLinha("metas","Metas",`<span class="lg">Essencial ${pc(c.metas.ess)}, desejo ${pc(c.metas.des)}, futuro ${pc(c.metas.fut)}</span><span class="cu">${pc(c.metas.ess)}, ${pc(c.metas.des)} e ${pc(c.metas.fut)}</span>`)}
-    ${fx.length>1?ajLinha("limite","Limite até "+esc(fx[1].nome),"No máximo "+brl(c.limite*renda()),pc(c.limite)):""}
+    ${fx.length>1?ajLinha("limite","Gastar até "+esc(fx[1].nome),`No máximo ${pc(c.limite)} da renda`,renda()>0?brlUn(r2(c.limite*renda())):pc(c.limite)):""}
     ${ajLinha("cats","Categorias",c.cats.length+" categorias")}
     ${campo("tema","Aparência",`<select id="tema">${TEMAS.map(([k,n])=>`<option value="${k}" ${c.tema===k?"selected":""}>${n}</option>`).join("")}</select>`)}</div></section>
-  <section class="bloco"><h2>Seus dados</h2><div class="linhas">${ajLinha("guardar","Guardar cópia",S.mode==="local"?"Os dados estão só neste aparelho":"")}${ajLinha("restaurar","Restaurar cópia")}${ajLinha("impabrir","Trazer de planilha")}${ajLinha("usocopiar","Copiar contagem de uso",(usoAtivo()?"Conta até ":"Terminou em ")+fmtDM(usoFimEm(usoLer())))}</div></section></div>`;
+  <section class="bloco"><h2>Seus dados</h2><div class="linhas">${ajLinha("guardar","Guardar cópia",copiaTxt())}${ajLinha("restaurar","Restaurar cópia")}${ajLinha("impabrir","Trazer de planilha")}${ajLinha("usocopiar","Copiar contagem de uso",(usoAtivo()?"Conta até ":"Terminou em ")+fmtDM(usoFimEm(usoLer())))}</div></section></div>`;
 }
+const copiaTxt=()=>{const d=S.cfg.ultimaCopia,td=todayStr();
+  return d?d===td?"Última hoje":`Última em ${fmtDM(d)}${d.slice(0,4)===td.slice(0,4)?"":"/"+d.slice(0,4)}`:S.mode==="local"?"Nenhuma, dados só neste aparelho":"Nenhuma ainda"};
 const campoPct=(id,rot,v)=>campo(id,rot,`<span class="dt"><input id="${id}" class="num" type="number" inputmode="numeric" min="0" max="100" value="${Math.round(v*100)}"><span aria-hidden="true">%</span></span>`);
 const lerPct=id=>{const t=$(id).value.trim(),v=Number(t);return t&&v>=0&&v<=100?v:NaN};
 function folhaMetas(){
@@ -2088,7 +2091,10 @@ function parseBackup(txt){
   const ent=d.entradas.filter(e=>e&&okId(e.id)&&okD(e.data)&&okV(e.valor))
     .map(e=>({id:e.id,data:e.data,desc:txtOf(e.desc),cat:txtOf(e.cat),valor:r2(Number(e.valor)),rep:["nao","mes","ano"].includes(e.rep)?e.rep:"nao",ate:okD(e.ate)?e.ate:"",
       ...(okId(e.prev)&&(e.rep||"nao")==="nao"?{prev:e.prev}:{}),...(okId(e.por)?{por:e.por}:{})}));
-  return{cfg:mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
+  const cfg=mergeCfg(d.cfg&&typeof d.cfg==="object"?d.cfg:null),q=new Date(typeof d.criado==="string"?d.criado:NaN);
+  /* depois de restaurar, a última cópia é a própria cópia restaurada */
+  if(!isNaN(q)){const dia=ymd(q.getFullYear(),q.getMonth(),q.getDate());if(okYMD(dia))cfg.ultimaCopia=dia}
+  return{cfg,lanc,ent,ignorados:d.lancamentos.length-lanc.length+d.entradas.length-ent.length};
 }
 async function importBackup(b){
   if(semCasa())return false;
@@ -2139,14 +2145,21 @@ document.addEventListener("change",e=>{
   if(e.target.id!=="bkfile")return;const f=e.target.files?.[0];e.target.value="";if(!f)return;
   f.text().then(t=>{openBackupForm();$("#b-txt").value=t;bkCheck()}).catch(()=>toast("Não foi possível abrir o arquivo."));
 });
+/* Anota o dia da cópia na configuração (vale para a casa toda). Sem casa ou sem configuração carregada, não anota nem avisa. */
+function marcarCopia(){
+  if((S.mode==="nuvem"&&!DB)||(DB&&!S.cfgOk)||S.cfg.ultimaCopia===todayStr())return;
+  S.cfg.ultimaCopia=todayStr();persistCfg();render();
+}
+/* Copiar automático recusado: o texto fica na tela e só conta quando a pessoa copia. */
+document.addEventListener("copy",e=>{if(e.target.id==="b-txt"&&S.bform?.copiar)marcarCopia()});
 async function copyBackup(){
   const t=backupJSON();
-  try{await navigator.clipboard.writeText(t);toast(`Backup copiado: ${S.lanc.length} lançamentos. Cole numa nota ou mensagem para guardar.`)}
+  try{await navigator.clipboard.writeText(t);marcarCopia();toast(`Backup copiado: ${S.lanc.length} lançamentos. Cole numa nota ou mensagem para guardar.`)}
   catch{openBackupForm(t)}
 }
 function saveBackupFile(){
   try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([backupJSON()],{type:"application/json"}));
-    a.download=`caixa-reserva-backup-${todayStr()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    a.download=`caixa-reserva-backup-${todayStr()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);marcarCopia()}
   catch{openBackupForm(backupJSON())}
 }
 

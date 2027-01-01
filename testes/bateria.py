@@ -987,7 +987,7 @@ def ajustes_renda_sem_valor_e_extras_vazias(p):
     cfg = dict(CFG); cfg["fixas"] = [{"id": "f1", "nome": "Salário", "valor": 0, "dia": 5}]
     c = Ctx(p, seed(cfg=cfg, lanc=[]))
     c.tab("ajustes"); t = c.txt()
-    assert "Salário Todo dia 5 Informar" in " ".join(t.split()) and "Limite até" not in t, t
+    assert "Salário Todo dia 5 Informar" in " ".join(t.split()) and "Gastar até" not in t, t
     c.pg.click("#view [data-act=editfixa]"); c.pg.fill("#x-valor", "3000"); c.pg.click("#xform [type=submit]")
     c.pg.wait_for_timeout(100); t = c.txt()
     assert "Informar" not in t and c.txt(".livre .big") == "R$ 3.000,00", t
@@ -1048,6 +1048,47 @@ def primeiro_uso_depois_negativo_e_quem_ja_lanca(p):
     c = Ctx(p, seed(cfg=cfg), inicio=True); assert "Quanto entra por mês?" in c.txt() and "1 de 2" not in c.txt()
     c.pg.fill("#pu-valor", "3000"); c.pg.click("#puform [type=submit]"); assert "Em conta hoje" in c.txt(), c.txt(); c.close()
     c = Ctx(p, seed(cfg=cfg), inicio=True); c.ev("()=>{S.cfg.fixas[0].valor=10;doRender()}"); assert "Em conta hoje" in c.txt(); c.close()
+
+
+@teste
+def ajustes_mostra_a_ultima_copia(p):
+    c = Ctx(p, seed(cfg=dict(CFG)))
+    linha = lambda: " ".join(c.txt("[data-act=guardar]").split())
+    c.tab("ajustes"); assert linha() == "Guardar cópia Nenhuma ainda", linha()
+    # copiar recusado pelo navegador: só conta quando a pessoa copia o texto
+    c.ev("void(navigator.clipboard.writeText=()=>Promise.reject())")
+    c.pg.click("[data-act=guardar]"); c.pg.click("[data-act=bkcopy]"); c.pg.wait_for_selector("#b-txt")
+    assert c.ev("S.cfg.ultimaCopia") is None
+    c.pg.focus("#b-txt"); c.pg.keyboard.press("Control+a"); c.pg.keyboard.press("Control+c"); c.pg.wait_for_timeout(50)
+    assert c.ev("S.cfg.ultimaCopia") == "2026-12-06"
+    c.ev("closeForm()"); assert linha() == "Guardar cópia Última hoje", linha()
+    assert c.ev("__store.config.main.ultimaCopia") == "2026-12-06", "a data precisa ser gravada"
+    c.ev("S.cfg.ultimaCopia='2026-12-01';doRender()"); assert linha() == "Guardar cópia Última em 01/12", linha()
+    c.ev("S.cfg.ultimaCopia='2025-11-30';doRender()"); assert linha() == "Guardar cópia Última em 30/11/2025", linha()
+    # restaurar: vale o dia em que aquela cópia foi feita; data estragada fica de fora
+    bk = "s=>parseBackup(JSON.stringify({app:BK_APP,criado:s,cfg:{ultimaCopia:'2026-99-99'},lancamentos:[],entradas:[]})).cfg.ultimaCopia??null"
+    assert c.ev(bk, "2026-10-05T15:00:00Z") == "2026-10-05" and c.ev(bk, "lixo") is None
+    assert not c.erros, c.erros
+    c.close()
+    # modo local: salvar arquivo anota e continua depois de recarregar
+    c = Ctx(p, local=True)
+    c.ev("S.cfg.fixas[0].valor=5000;persistCfg();doRender()"); c.tab("ajustes")
+    assert "dados só neste aparelho" in linha(), linha()
+    c.pg.click("[data-act=guardar]")
+    with c.pg.expect_download(): c.pg.click("[data-act=bksave]")
+    c.ev("closeForm()"); assert "Última hoje" in linha(), linha()
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); c.tab("ajustes"); assert "Última hoje" in linha(), linha()
+    c.close()
+
+
+@teste
+def ajustes_limite_em_reais(p):
+    c = Ctx(p, seed(cfg=cfg_entradas(None)))
+    c.tab("ajustes"); t = " ".join(c.txt("[data-act=limite]").split())
+    assert t == "Gastar até Adiantamento No máximo 70% da renda R$ 6.160,00", t
+    c.ev("S.cfg.fixas.forEach(x=>x.valor=0);doRender()")
+    assert "R$" not in c.txt("[data-act=limite]"), "sem renda não mostra R$ 0,00"
+    c.close()
 
 
 @teste
