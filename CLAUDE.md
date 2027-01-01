@@ -6,7 +6,7 @@ App financeiro pessoal em um único arquivo (`index.html`, JS puro, sem build). 
 - Interface em português do Brasil. Datas `AAAA-MM-DD`; dinheiro como número (2 casas), formatado só na tela com `brl()`.
 - Todo texto vindo do usuário passa por `esc()` antes de entrar em HTML.
 - Cores apenas por variáveis CSS (há tema claro e escuro). Celular primeiro; conferir 390 px e 1200 px.
-- Textos explicativos longos vão em balões: `tip("texto")` ou `lab(id, rótulo, texto)`. Mantenha as telas enxutas.
+- Textos explicativos longos vão em balões: `tip("texto")`. Mantenha as telas enxutas. Formulários pequenos abrem em folhas: `folha(id, título, corpo, foco, aoSalvar)`.
 - Ações novas: `data-act="..."` no HTML e um `if(a==="...")` no handler de clique do `document`.
 - Configuração em `config/main`; ao mudar o formato, migrar em `mergeCfg`.
 - Cálculos de caixa ficam em `flowInfo(y,m)`; não duplique essa lógica nas telas.
