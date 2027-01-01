@@ -1016,10 +1016,12 @@ def primeiro_uso_renda_e_saldo(p):
         # segunda entrada do mês
         c.pg.click("[data-act=pumais]"); assert "Salário" in c.txt("#puform .linhas") and c.pg.input_value("#pu-nome") == "Entrada 2"
         c.pg.fill("#pu-valor", "1000"); c.pg.fill("#pu-nome", "Vale"); c.pg.click("#puform [type=submit]")
-        assert "2 de 2" in c.txt() and "Salário já conta como entrada recebida" in c.txt(), c.txt()
+        assert "2 de 2" in c.txt() and "Salário de 05/12" in c.txt(), c.txt()
         assert c.ev("S.cfg.fixas.map(f=>[f.nome,f.valor,f.dia])") == [["Salário", 3000, 5], ["Vale", 1000, 20]]
         c.pg.click("#puform [type=submit]"); assert "Informe quanto há" in c.txt("#puerr")
-        c.pg.fill("#s-valor", "2500"); c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100)
+        c.pg.fill("#s-valor", "2500"); c.pg.click("#puform [type=submit]"); assert "Diga se Salário" in c.txt("#puerr")
+        c.pg.select_option("#s-ja0", "1"); c.ev("doRender()"); assert c.pg.input_value("#s-ja0") == "1"
+        c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100)
         assert c.ev("S.tab") == "painel" and "2.500,00" in c.txt(".conta-hoje .big"), c.txt()
         # o salário que já está no saldo não pede "Recebi" nem soma de novo
         assert c.ev("[semConfirmar().length,flowInfo(2026,11).conta(31),flowInfo(2026,11).series[30].saldo]") == [0, 2500, 3500]
@@ -1036,7 +1038,7 @@ def primeiro_uso_depois_negativo_e_quem_ja_lanca(p):
     c.close()
     c = Ctx(p, local=True, inicio=True)
     c.pg.fill("#pu-valor", "3000"); c.pg.fill("#pu-dia", "20"); c.pg.click("#puform [type=submit]")
-    assert "conta como" not in c.txt()
+    assert not c.pg.is_visible("#s-ja0")
     c.pg.click("[data-act=sinal][data-v='-1']"); c.pg.fill("#s-valor", "150"); c.ev("doRender()")
     assert c.pg.input_value("#s-valor") == "150" and c.ev("$('[data-act=sinal][data-v=\"-1\"]').getAttribute('aria-pressed')") == "true"
     c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100); assert c.ev("S.cfg.saldo.valor") == -150
@@ -1649,7 +1651,9 @@ def nuvem_primeiro_uso_so_para_quem_cria_a_casa(b, url):
     SEM = "localStorage.removeItem('caixa-reserva-inicio')"
     a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com"); a.ev(SEM)
     a.pg.click("[data-act=nv-criar]"); a.esperar("!!$('#pu-valor')")
-    a.pg.fill("#pu-valor", "3000"); a.pg.click("#puform [type=submit]"); a.pg.fill("#s-valor", "700"); a.pg.click("#puform [type=submit]")
+    a.pg.fill("#pu-valor", "3000"); a.pg.click("#puform [type=submit]"); a.pg.fill("#s-valor", "700")
+    if a.pg.is_visible("#s-ja0"): a.pg.select_option("#s-ja0", "0")
+    a.pg.click("#puform [type=submit]")
     a.esperar("!$('#puform')&&S.cfg.saldo.valor===700"); a.ev("setTab('ajustes')"); convidar(a, "ana@x.com")
     a.pg.click("[data-act=convpendente]"); a.pg.click("[data-act=nv-cancelar]"); a.esperar("!NV.casa.emails.includes('ana@x.com')")
     convidar(a, "ana@x.com"); a.esperar("NV.casa.emails.includes('ana@x.com')")
@@ -1660,6 +1664,24 @@ def nuvem_primeiro_uso_so_para_quem_cria_a_casa(b, url):
     # Ana sai da casa (dois toques)
     bb.ev("setTab('ajustes')"); bb.pg.click("[data-act=pessoa] >> nth=0"); bb.pg.click("[data-act=nv-sair]"); bb.pg.click("[data-act=nv-sair]")
     bb.esperar("NV.estado==='semcasa'"); a.esperar("NV.casa.membros.length===1")
+    assert not a.erros and not bb.erros, (a.erros, bb.erros)
+
+
+@nuvem_teste
+def nuvem_os_dois_informam_o_saldo_ao_mesmo_tempo(b, url):
+    """Os dois no passo do saldo, com o salário de hoje já no saldo: fica uma entrada só."""
+    a = Nuvem(b, url); a.criar_conta("Hiago", "hiago@x.com"); a.pg.click("[data-act=nv-criar]"); a.esperar("NV.estado==='ok'&&S.ready&&S.cfgOk")
+    a.ev("setTab('ajustes')"); convidar(a, "ana@x.com"); a.esperar("NV.casa.emails.includes('ana@x.com')")
+    bb = Nuvem(b, url); bb.criar_conta("Ana", "ana@x.com"); confirmar_email("ana@x.com"); bb.pg.click("[data-act=nv-verifiquei]"); bb.esperar("NV.convites.length===1")
+    bb.pg.click("[data-act=nv-aceitar]"); bb.esperar("NV.estado==='ok'&&S.ready&&S.cfgOk")
+    a.ev("()=>{S.cfg.fixas=[{id:'f1',nome:'Salário',valor:5000,dia:parseYMD(todayStr()).d}];persistCfg()}")
+    for x in (a, bb):
+        x.esperar("S.cfg.fixas[0].valor===5000"); x.ev("()=>{PU={t:'saldo',fx:[],r:{}};doRender()}")
+        x.pg.fill("#s-valor", "6000"); x.pg.select_option("#s-ja0", "1")
+    for x in (a, bb): x.ev("$('#puform').requestSubmit()")
+    for x in (a, bb):
+        x.esperar("!pendentes()&&S.cfg.saldo&&S.ent.length>0"); x.pg.wait_for_timeout(500)
+        r = x.ev("(()=>{const p=parseYMD(todayStr());return[flowInfo(p.y,p.m).conta(p.d),rendaMes(p.y,p.m),S.ent.length]})()"); assert r == [6000, 5000, 1], r
     assert not a.erros and not bb.erros, (a.erros, bb.erros)
 
 
@@ -2402,6 +2424,35 @@ def saldo_com_entrada_que_caiu_antes_do_dia(p):
     assert c.ev("[flowInfo(2026,11).conta(31),flowInfo(2026,11).series[30].saldo]") == [100, 3900]; c.close()
     c = Ctx(p, seed(cfg=cfg_entradas(), ent=dict(SAL_OK), lanc=[]), time="2026-12-10T12:00:00")
     c.ev("openSaldoForm()"); assert not c.pg.is_visible("#s-ja0"); c.close()
+
+
+@teste
+def primeiro_uso_salario_antes_ou_depois_do_dia(p):
+    for hoje, ja, fim in (("2026-12-03", "1", 5200), ("2026-12-03", "0", 10200), ("2026-12-05", "1", 5200), ("2026-12-05", "0", 10200)):
+        c = Ctx(p, local=True, time=hoje + "T12:00:00", inicio=True)
+        c.pg.fill("#pu-valor", "5000"); c.pg.click("#puform [type=submit]"); c.pg.fill("#s-valor", "5200"); c.pg.select_option("#s-ja0", ja)
+        c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(80)
+        assert c.ev("[flowInfo(2026,11).series[30].saldo,rendaMes(2026,11),semConfirmar(7).length]") == [fim, 5000, 0 if ja == "1" else 1], (hoje, ja)
+        # o outro celular confirmando a mesma entrada não cria uma segunda
+        if ja == "1": assert c.ev("S.ent.map(e=>e.id)") == ["m-f1-2026-12"]
+        assert not c.erros, c.erros
+        c.close()
+
+
+@teste
+def pode_gastar_antes_do_primeiro_salario_do_mes(p):
+    ent = {"s": {"data": "2026-12-05", "desc": "Salário", "cat": "esalario", "valor": 3000, "rep": "nao", "ate": "", "prev": "sal"}}
+    uma = [{"id": "sal", "nome": "Salário", "valor": 3000, "dia": 5}]; duas = uma + [{"id": "adi", "nome": "Adiantamento", "valor": 1000, "dia": 18}]
+    JS = "(()=>{const d=parseYMD(todayStr()),g=podeGastar(flowInfo(d.y,d.m),d.d);return[g.livre,g.dias,g.ate]})()"
+    for fx in (uma, duas):
+        cfg = dict(CFG, entradasDesde="2026-12", fixas=fx, saldo={"valor": 500, "data": "2026-12-31", "ja": []})
+        for hoje, dias in (("2026-12-31", 5), ("2027-01-01", 4), ("2027-01-04", 1)):
+            c = Ctx(p, seed(cfg=cfg, lanc=[], ent=ent), time=hoje + "T12:00:00")
+            certo = [2800, 14, "até Adiantamento"] if fx is duas and dias == 1 else [500, dias, "até Salário"]  # véspera: 500 num dia passaria do limite (200)
+            assert c.ev(JS) == certo, (hoje, len(fx), c.ev(JS)); assert not c.erros, c.erros; c.close()
+    # limite pequeno manda mais que o caixa
+    c = Ctx(p, seed(cfg=dict(cfg, limite=0.1), lanc=[], ent=ent), time="2027-01-01T12:00:00")
+    assert c.ev(JS) == [400, 17, "até Adiantamento"], c.ev(JS); c.close()
 
 
 @teste

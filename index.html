@@ -1310,17 +1310,21 @@ const addMonths=(s,k)=>{const p=parseYMD(s),t=new Date(p.y,p.m+k,1),dim=new Date
 function podeGastar(f,d){
   const P=f.per[f.pIdx(d)],prox=f.per[P.i+1];
   let dias=Math.max(1,P.ate-d+1),ate=prox?"até "+prox.nome:"até o fim do mês",cx=f.series[P.ate-1].saldo;
+  const atePer=ate,diasPer=dias;
   if(f.temSaldo){
     /* o dinheiro precisa chegar à próxima entrada, mesmo que ela só caia no mês seguinte */
     let qs=f.series.slice(d-1,P.ate);
-    if(!prox){
+    const e1=P.i===0&&f.E.find(e=>e.valor>0&&e.d>d&&e.d<=P.ate);
+    if(e1){dias=e1.d-d;ate="até "+e1.nome;qs=f.series.slice(d-1,e1.d-1)} /* antes da primeira entrada do mês */
+    else if(!prox){
       const n=new Date(f.y,f.m+1,1),g=flowInfo(n.getFullYear(),n.getMonth()),e=g.E.find(e=>e.valor>0),k=e?e.d-1:g.last;
       qs=qs.concat(g.series.slice(0,k));dias+=k;ate=e?"até "+e.nome:"até o fim de "+MESES[n.getMonth()].toLowerCase();
     }
     cx=Math.min(...qs.map(q=>q.saldo));
   }
-  if(P.i===0&&f.temLimite)return{per:1,livre:Math.min(f.margem,cx),caixa:cx,dias,trava:f.margem<=cx?"limite":"caixa",ate,prox:prox.nome};
-  return{per:P.i+1,livre:cx,caixa:cx,dias,trava:"caixa",ate,prox:prox?prox.nome:""};
+  /* o limite vale até a 2ª entrada e o caixa, até a próxima: manda o menor valor por dia */
+  if(P.i===0&&f.temLimite&&f.margem/diasPer<=cx/dias)return{per:1,livre:f.margem,caixa:cx,dias:diasPer,trava:"limite",ate:atePer,ateCx:ate,prox:prox.nome};
+  return{per:P.i+1,livre:cx,caixa:cx,dias,trava:"caixa",ate,ateCx:ate,prox:prox?prox.nome:""};
 }
 function viewHome(){
   const td=todayStr(),{y,m,d}=parseYMD(td),c=S.cfg,f=flowInfo(y,m),r=rendaMes(y,m),disp=f.conta(d);
@@ -1343,9 +1347,9 @@ function viewHome(){
   const pg=podeGastar(f,d),Rv=reservaInfo(y),nx=Rv.marcos.find(k=>k.p<1)||Rv.marcos.filter(k=>k.meta>0).pop()||Rv.marcos[0];
   const sem=semDinheiro(f,y,m,d),prxM=new Date(y,m+1,1);
   const px=doCaixa(monthLanc(y,m).concat(monthLanc(prxM.getFullYear(),prxM.getMonth()))).filter(l=>l.data>td).sort((a,b)=>a.data===b.data?b.valor-a.valor:a.data<b.data?-1:1)[0];
-  const cxTxt=f.temSaldo?`o menor saldo previsto ${pg.ate} (${brl(pg.caixa)})`:`o caixa previsto ${pg.ate} (${brl(pg.caixa)})`;
+  const cxTxt=f.temSaldo?`o menor saldo previsto ${pg.ateCx} (${brl(pg.caixa)})`:`o caixa previsto ${pg.ateCx} (${brl(pg.caixa)})`;
   const heroTip=pg.per===1&&f.temLimite
-    ?`Menor valor entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e ${cxTxt}, dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} até lá. Gastos já lançados e contas a pagar do período já estão descontados. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}.`
+    ?`O menor valor por dia entre a margem do limite de ${pct(c.limite)} (${brl(f.margem)}) e ${cxTxt}. Hoje o que mais limita é o ${pg.trava==="limite"?"limite de "+pct(c.limite):"caixa"}, dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} ${pg.ate}. Gastos já lançados e contas a pagar já estão descontados.`
     :`${cxTxt[0].toUpperCase()+cxTxt.slice(1)}, dividido pelos ${pg.dias} ${pg.dias===1?"dia":"dias"} restantes. Contas a pagar já estão descontadas.`;
   return `<div class="pnl"><div class="pnl-topo"><h1>Painel</h1><span class="det">${fullDate(td)}</span>${gear()}</div>
   <section class="livre conta-hoje" aria-label="Em conta hoje">
@@ -1661,11 +1665,12 @@ function viewInicio(){
     <section class="bloco"><div class="linhas">${PU.fx.map(x=>linha(esc(x.nome),"Todo dia "+x.dia,x.valor)).join("")}${campo("pu-nome","Nome",`<input id="pu-nome" autocomplete="off" maxlength="40" value="${v("pu-nome",n?"Entrada "+(n+1):"Salário")}">`)}${campo("pu-dia","Cai todo dia",`<input id="pu-dia" class="num" type="number" min="1" max="31" inputmode="numeric" value="${v("pu-dia",n?20:5)}">`)}</div></section>
     <p class="det erro" id="puerr" role="alert"></p><button type="submit" class="btn">Continuar</button></form>
     ${n<3?botaoLink("pumais","Tem outra entrada no mês"):""}${botaoLink("pudepois","Informar depois")}`,PU.so?"":"1 de 2");
-  const ja=semConfirmar();
+  const ps=semConfirmar(7);
   return telaPu("Quanto há no banco hoje?",`<form id="puform" class="${r.neg?"negativo":""}" novalidate>
     <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([q,t])=>`<button type="button" data-act="sinal" data-v="${q}" aria-pressed="${(q==="-1")===!!r.neg}">${t}</button>`).join("")}</div>
     ${valorSaldo(v("s-valor",""))}
-    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."}${ja.length?` ${esc(ja.map(p=>p.nome).join(" e "))} já ${ja.length>1?"contam como recebidas":"conta como entrada recebida"}.`:""}</p>
+    ${ps.length?`<section class="bloco"><div class="linhas">${perguntasSaldo(ps,r)}</div></section>`:""}
+    <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."}</p>
     <p class="det erro" id="puerr" role="alert"></p><button type="submit" class="btn">Ver o Painel</button></form>${botaoLink("pudepois","Informar depois")}`,"2 de 2");
 }
 document.addEventListener("input",e=>{if(PU&&e.target.closest("#puform"))PU.r[e.target.id]=e.target.value});
@@ -1688,10 +1693,9 @@ document.addEventListener("submit",async ev=>{
   }
   const v=lerSaldo(ev.target);
   if(!Number.isFinite(v)){$("#puerr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
-  if(!cfgPronta())return;
+  const dentro=respostasSaldo(semConfirmar(7),"#puerr");if(!dentro||!cfgPronta())return;
   const bt=ev.target.querySelector("[type=submit]");bt.disabled=true;
-  /* o saldo já inclui o que caiu até hoje: essas entradas ficam confirmadas e não pedem "Recebi" */
-  const ja=await confirmarNoSaldo(semConfirmar());
+  const ja=await confirmarNoSaldo(dentro);
   if(!ja||!definirSaldo(v,ja)){bt.disabled=false;return}
   PU=null;setTab("painel");
 });
@@ -1852,12 +1856,24 @@ function folha(id,titulo,corpo,foco,aoSalvar){
 function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
 const valorSaldo=v=>`<div class="valor${v.length>7?" longo":""}"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" value="${v}" required></div>`;
 const lerSaldo=f=>parseMoney($("#s-valor").value)*(f.classList.contains("negativo")?-1:1);
+/* Uma pergunta por entrada que pode já estar no saldo; r traz as respostas já dadas (primeiro uso). */
+const perguntasSaldo=(ps,r={})=>ps.map((p,i)=>{
+  const fut=p.data>todayStr(),v=r["s-ja"+i]??(fut?"0":""),o=(k,t)=>`<option value="${k}" ${v===k?"selected":""}>${t}</option>`;
+  return campo("s-ja"+i,`${esc(p.nome)} de ${fmtDM(p.data)}`,`<select id="s-ja${i}">${fut?"":o("","Escolha…")}${o("1","Já está no saldo")}${o("0","Ainda não caiu")}</select>`)}).join("");
+/* As entradas marcadas como já no saldo; null (com aviso em #erro) se falta responder alguma. */
+function respostasSaldo(ps,erro){
+  const sel=ps.map((_,i)=>$("#s-ja"+i)),vazio=sel.findIndex(x=>x&&!x.value);
+  if(vazio>=0){$(erro).textContent=`Diga se ${ps[vazio].nome} já está nesse saldo.`;sel[vazio].focus();return null}
+  return ps.filter((_,i)=>sel[i]?.value==="1");
+}
 /* Confirma entradas previstas no dia delas (ou hoje, se caíram antes do dia). Devolve as chaves das que caíram hoje (ver definirSaldo), ou null se não gravou. */
 async function confirmarNoSaldo(ps){
   const ja=[];
   const td=todayStr();
   for(const p of ps){
-    const e={id:uid(),data:p.data<td?p.data:td,desc:p.nome,cat:tipoDaPrevisao(p),valor:p.prevista,rep:"nao",ate:"",prev:p.id,por:meuUid()};
+    /* id fixo por entrada e mês, igual ao de migrarEntradas: se os dois informam o saldo juntos, fica um registro só */
+    let id=`m-${p.id}-${p.mes}`;if(S.ent.some(x=>x.id===id))id=uid();
+    const e={id,data:p.data<td?p.data:td,desc:p.nome,cat:tipoDaPrevisao(p),valor:p.prevista,rep:"nao",ate:"",prev:p.id,por:meuUid()};
     if(!await saveEnt(e))return null;
     if(e.data===td)ja.push(e.id+"~"+p.mes);
   }
@@ -1870,7 +1886,7 @@ function openSaldoForm(){
     <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>
     <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([v,n])=>`<button type="button" data-act="sinal" data-v="${v}">${n}</button>`).join("")}</div>
     ${valorSaldo("")}
-    ${faltam.length?`<div class="linhas">${faltam.map((p,i)=>campo("s-ja"+i,`${esc(p.nome)} de ${fmtDM(p.data)}`,`<select id="s-ja${i}">${p.data>td?"":`<option value="">Escolha…</option>`}<option value="1">Já está no saldo</option><option value="0" ${p.data>td?"selected":""}>Ainda não caiu</option></select>`)).join("")}</div>`:""}
+    ${faltam.length?`<div class="linhas">${perguntasSaldo(faltam)}</div>`:""}
     <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(calc)}.</p>
     <p class="det erro" id="serr" role="alert"></p>
     <button type="submit" class="btn">Salvar</button></form>`;
@@ -1885,11 +1901,10 @@ document.addEventListener("submit",async ev=>{
   const v=lerSaldo(ev.target);
   if(!Number.isFinite(v)){$("#serr").textContent="Informe quanto há na conta.";$("#s-valor").focus();return}
   /* entrada que já está no saldo fica confirmada no dia previsto; sem isso, tocar depois em "Recebi" somaria de novo */
-  const faltam=semConfirmar(7),sel=faltam.map((_,i)=>$("#s-ja"+i)),vazio=sel.findIndex(x=>x&&!x.value);
-  if(vazio>=0){$("#serr").textContent=`Diga se ${faltam[vazio].nome} já está nesse saldo.`;sel[vazio].focus();return}
+  const dentro=respostasSaldo(semConfirmar(7),"#serr");if(!dentro)return;
   if(!cfgPronta())return;
   const bt=ev.target.querySelector("[type=submit]");bt.disabled=true;
-  const ja=await confirmarNoSaldo(faltam.filter((_,i)=>sel[i]?.value==="1"));
+  const ja=await confirmarNoSaldo(dentro);
   if(!ja){bt.disabled=false;return}
   if(!definirSaldo(v,ja)){bt.disabled=false;return}
   closeForm();toast("Saldo salvo.");render();
@@ -2057,7 +2072,7 @@ const BK_APP="caixa-reserva";
 const backupJSON=()=>JSON.stringify({app:BK_APP,versao:1,criado:new Date().toISOString(),cfg:S.cfg,lancamentos:S.lanc,entradas:S.ent});
 /* Lê e saneia um backup colado ou aberto de arquivo. Devolve {erro} ou {cfg,lanc,ent,ignorados}. */
 function parseBackup(txt){
-  let d;try{d=JSON.parse(String(txt).trim())}catch{return{erro:"O texto não é um backup válido. Copie de novo, inteiro, em Ajustes > Backup."}}
+  let d;try{d=JSON.parse(String(txt).trim())}catch{return{erro:"O texto não é um backup válido. Copie de novo, inteiro, em Ajustes > Guardar cópia."}}
   if(!d||d.app!==BK_APP||!Array.isArray(d.lancamentos)||!Array.isArray(d.entradas))return{erro:"Este texto não é um backup do Caixa e Reserva."};
   const okD=okYMD,okId=v=>typeof v==="string"&&/^[\w-]{1,64}$/.test(v),txtOf=v=>v==null?"":String(v).slice(0,200);
   /* 1e999 no JSON vira Infinity: passava como válido e era gravado como null (item sumia) */
