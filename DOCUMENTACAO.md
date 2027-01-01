@@ -110,7 +110,7 @@ Na nuvem, `persistCfg` grava só as chaves que mudaram desde a última leitura (
   objetivos:[{id,nome,meta,prazo,guardado}], // provisões de curto prazo (até 20); meta 0 = sem meta; prazo "AAAA-MM" ou ""
   catsEntrada:[{id,nome}],           // categorias de entrada extra (13º, bônus, PPR, presente, herança…)
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
-  saldo:null,                        // saldo inicial da conta: {valor,data,ja[]}, ver 5.10
+  saldo:null,                        // saldo inicial da conta: {valor,data,ja[],fora[]?}, ver 5.10
   tema:"auto"                        // "auto" (dia e noite pela hora) | "claro" | "escuro"
 }
 ```
@@ -124,7 +124,9 @@ Na nuvem, `persistCfg` grava só as chaves que mudaram desde a última leitura (
 - Uma entrada confirmada sai de `extrasDoMes` e entra pela previsão: em `flowInfo` o `E` usa o dia real, então **o período começa no dia em que a entrada caiu**. `fixAte(d)` inclui o que ainda conta (projeção); `recAte(d)` só o que caiu (Painel, "Em conta hoje").
 - Uma previsão é confirmada no máximo uma vez por mês. Se a previsão for excluída, a entrada que a confirmava vira entrada comum (extra).
 - **Migração** (`migrarEntradas`, uma vez, quando os dados chegam): grava `entradasDesde` = mês atual e cria as entradas das previsões com valor que já caíram neste mês, na data prevista, com id fixo `m-<previsão>-<AAAA-MM>` (dois celulares migrando juntos gravam o mesmo documento). Versões antigas do app preservam `entradasDesde` (o `mergeCfg` antigo copia chaves desconhecidas), mas até atualizar contam essas entradas como extras (renda dobrada no mês atual naquele aparelho).
-- `tipoDaPrevisao`: nome com "adiant" ou "vale" sugere o tipo "Adiantamento salarial"; senão "Salário".
+- **Recebi** (`receber`): um toque confirma a entrada, sem abrir formulário, com o valor previsto e a data de hoje (num mês que já passou, a data prevista). O aviso tem **Desfazer**; para corrigir valor, data ou tipo, toca-se na entrada em Lançamentos. Id fixo `m-<previsão>-<AAAA-MM>`, para dois celulares não gravarem duas. Num mês que ainda não começou, abre o formulário para conferir a data.
+- **Comemoração** (`chuvaDeMoedas`): moedas estouram do botão depois que a entrada foi gravada; não aparece para quem pediu menos movimento no aparelho.
+- `tipoDaPrevisao`: vale alimentação, refeição, transporte, combustível ou cultura sugere "Outras entradas"; nome com "adiant" ou "vale", "Adiantamento salarial"; senão "Salário".
 
 ### 4.3 Regras de repetição das entradas extras (`extrasDoMes`)
 
@@ -206,6 +208,7 @@ Dinheiro separado para um gasto planejado (ex.: quarto das crianças). Não é i
 - `f.conta(d)` = em conta no fim do dia `d`, só com o que já caiu ("Em conta hoje"). `series` é a projeção e inclui entradas atrasadas até 5 dias, também as do mês anterior.
 - **Entrada prevista até hoje e não confirmada** (`semConfirmar`): o formulário pergunta se ela já está no saldo. "Já está no saldo" confirma a entrada no dia previsto, sem somar; "Ainda não caiu" mantém o **Recebi**, que soma quando cair. Sem a pergunta, o salário já depositado contaria duas vezes. As previstas para os próximos 7 dias do mês também aparecem, já em "Ainda não caiu", porque o pagamento pode cair antes: nesse caso a entrada é confirmada com a data de hoje. O registro confirmado aqui tem id fixo (`m-<entrada>-<AAAA-MM>`), para dois celulares ao mesmo tempo não criarem dois. Uma entrada do mês seguinte que cai ainda neste mês não é tratada.
 - Entrada prevista do mês anterior sem confirmação continua com o aviso **Recebi** no Painel.
+- `saldo.fora`: ids de entradas do mês anterior ao saldo (ou do mesmo mês) confirmadas com **Recebi** depois que ele foi informado, com data de antes dele. O dinheiro não estava no valor, então soma. Um saldo novo limpa a lista.
 - Saldo negativo: opções Positivo/Negativo no formulário, porque o teclado numérico do iPhone não tem sinal de menos.
 - Reserva e objetivos não devem ser somados ao saldo: o app já os tira do caixa quando são guardados.
 

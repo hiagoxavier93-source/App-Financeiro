@@ -94,6 +94,10 @@ button{cursor:pointer}
 .skeleton{height:120px;border-radius:16px;background:linear-gradient(90deg,var(--surface-2),var(--surface),var(--surface-2));background-size:200% 100%;animation:sk 1.4s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+/* comemoração do "Recebi": a moeda é dourada nos dois temas */
+.moedas{--moeda:#F2B632;--moeda-luz:#FFE9A3;--moeda-borda:#A86E0B;position:fixed;inset:0;z-index:55;overflow:hidden;pointer-events:none}
+.moedas i{position:absolute;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 28%,var(--moeda-luz),var(--moeda) 58%);border:1.5px solid var(--moeda-borda);color:var(--moeda-borda);font-style:normal;font-weight:700;line-height:1;will-change:transform}
+.moedas i::before{content:"$"}
 @media (min-width:900px){
   body{padding-block:24px 96px}
   #shell{grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
@@ -522,7 +526,7 @@ function mergeCfg(saved){
   if(c.reserva.custo!=null&&c.reserva.custo!==""){const v=Number(c.reserva.custo);c.reserva.custo=Number.isFinite(v)&&v>=0?r2(v):null}
   c.reserva.redirecionar=fr(c.reserva.redirecionar,D.reserva.redirecionar);
   /* saldo inicial: valor pode ser negativo (cheque especial) */
-  const sb=c.saldo;c.saldo=sb&&typeof sb==="object"&&typeof sb.valor==="number"&&Number.isFinite(sb.valor)&&okYMD(sb.data)?{valor:r2(sb.valor),data:sb.data,ja:(Array.isArray(sb.ja)?sb.ja:[]).map(String)}:null;
+  const sb=c.saldo;c.saldo=sb&&typeof sb==="object"&&typeof sb.valor==="number"&&Number.isFinite(sb.valor)&&okYMD(sb.data)?{valor:r2(sb.valor),data:sb.data,ja:(Array.isArray(sb.ja)?sb.ja:[]).map(String),...(Array.isArray(sb.fora)&&sb.fora.length?{fora:sb.fora.map(String)}:{})}:null;
   if(!okYM(c.reserva.inicio))c.reserva.inicio=D.reserva.inicio;
   if(typeof c.reservaCat!=="string")c.reservaCat=D.reservaCat;
   if(typeof c.objCat!=="string"||!c.objCat)c.objCat=D.objCat;
@@ -566,7 +570,8 @@ const catEntOf=id=>S.cfg.catsEntrada.find(c=>c.id===id);
    sai do cálculo até ser confirmada). */
 const LIMITE_ATRASO=5;
 const corteEntradas=()=>okYM(S.cfg.entradasDesde)?S.cfg.entradasDesde:"";
-const tipoDaPrevisao=x=>/adiant|vale/i.test(x.nome||"")?"eadiant":"esalario";
+/* "Vale" sozinho é adiantamento; vale alimentação, refeição ou transporte é benefício */
+const tipoDaPrevisao=x=>{const n=x.nome||"";return /\bvale.*(alim|refei|transp|combust|cultura)/i.test(n)?"eoutros":/adiant|vale/i.test(n)?"eadiant":"esalario"};
 function previstasDoMes(y,m,td=todayStr()){
   const last=dim(y,m),mk=`${y}-${pad(m+1)}`,corte=corteEntradas(),usados=new Set();
   return fixas().map(x=>{
@@ -649,7 +654,9 @@ function saldoAnterior(y,m){
   const sb=S.cfg.saldo,fim=y*12+m,ini=sb?mesIdx(sb.data.slice(0,7)):0;
   if(!sb||fim<ini)return{tem:false,proj:0,rec:0};
   const tot=ls=>ls.reduce((t,x)=>t+x.v,0),de=i=>movimentos(Math.floor(i/12),i%12);
-  let proj=sb.valor-tot(de(ini).filter(x=>x.ok&&(x.data<sb.data||x.data===sb.data&&sb.ja.includes(x.k)))),rec=proj;
+  /* fora: entradas com data de antes do saldo que só caíram depois dele (ver receber) */
+  const depois=sum(S.ent.filter(e=>sb.fora?.includes(e.id)&&e.data<sb.data));
+  let proj=sb.valor+depois-tot(de(ini).filter(x=>x.ok&&(x.data<sb.data||x.data===sb.data&&sb.ja.includes(x.k)))),rec=proj;
   for(let i=ini;i<fim;i++){const mv=de(i);proj+=tot(mv);rec+=tot(mv.filter(x=>x.ok))}
   return{tem:true,proj:r2(proj),rec:r2(rec)};
 }
@@ -1918,6 +1925,40 @@ async function confirmarNoSaldo(ps){
   }
   return ja;
 }
+/* "Recebi": confirma a entrada prevista na hora, com o valor previsto e a data de hoje. De um mês que já passou, fica a data
+   prevista, porque é pelo mês da data que a entrada se liga à previsão; se essa data é anterior ao saldo informado, a entrada
+   vai para saldo.fora: a pessoa disse que o dinheiro não estava lá (semConfirmar pergunta), então ele precisa somar. */
+const recebendo=new Set();
+async function receber(x,bt){
+  const k=x.id+"~"+x.mes,td=todayStr(),sb=S.cfg.saldo;if(recebendo.has(k))return;
+  const data=td.startsWith(x.mes)?td:x.data,soma=sb&&data<sb.data&&mesIdx(x.mes)>=mesIdx(sb.data.slice(0,7))-1;
+  if(soma&&!cfgPronta())return;
+  /* id fixo: os dois celulares tocando juntos gravam uma entrada só; se ele já foi usado ou já está no saldo, outro id */
+  let id=`m-${x.id}-${x.mes}`;if(S.ent.some(e=>e.id===id)||sb?.ja.includes(id+"~"+x.mes))id=uid();
+  const q=bt.getBoundingClientRect();
+  recebendo.add(k);bt.disabled=true;
+  try{
+    if(!await saveEnt({id,data,desc:x.nome,cat:tipoDaPrevisao(x),valor:x.prevista,rep:"nao",ate:"",prev:x.id,por:meuUid()})){bt.disabled=false;return}
+    if(soma&&S.cfg.saldo&&!S.cfg.saldo.fora?.includes(id)){S.cfg.saldo.fora=(S.cfg.saldo.fora||[]).concat(id);persistCfg()}
+  }finally{recebendo.delete(k)}
+  render();chuvaDeMoedas(q.left+q.width/2,q.top+q.height/2);
+  toast(`Recebido${semRede()?" neste aparelho":""}: ${x.nome}, ${brl(x.prevista)}.`+efeitoHoje([data]),()=>removeEnt(id));
+}
+/* Comemoração: moedas estouram do botão, sobem e caem girando. Não segura toques e some sozinha; quem pediu menos movimento não vê. */
+function chuvaDeMoedas(x,y){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches||!document.body.animate)return;
+  const c=document.createElement("div"),L=innerWidth,A=innerHeight,ale=(a,b)=>a+Math.random()*(b-a),fim=[];
+  c.className="moedas";c.setAttribute("aria-hidden","true");document.body.append(c);
+  for(let i=0;i<44;i++){
+    const m=document.createElement("i"),t=ale(14,30),vx=ale(-.5,.5)*Math.min(L,700)+(L/2-x)*ale(.3,1.3),sobe=Math.min(y-20,ale(.15,.6)*A),cai=A-y+60,gira=ale(2,5)*360*(i%2?1:-1),z=ale(-180,180);
+    m.style.cssText=`left:${x-t/2}px;top:${y-t/2}px;width:${t}px;height:${t}px;font-size:${t*.62}px`;c.append(m);
+    const q=(px,py,g)=>`translate(${vx*px}px,${py}px) rotate(${z*g}deg) rotateY(${gira*g}deg)`;
+    fim.push(m.animate([{transform:q(0,0,0)+" scale(.3)",easing:"cubic-bezier(.15,.7,.4,1)"},
+      {transform:q(.5,-sobe,.35)+" scale(1)",offset:.35,easing:"cubic-bezier(.33,0,.67,.33)"},{transform:q(1,cai,1)+" scale(1)"}],
+      {duration:ale(1300,2100),delay:ale(0,140),fill:"both"}).finished);
+  }
+  Promise.allSettled(fim).then(()=>c.remove());
+}
 /* Saldo inicial: quanto há no banco agora (ver saldoAnterior). Abre pelo cartão do Painel ou tocando no número grande. */
 function openSaldoForm(){
   const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay"),faltam=semConfirmar(7),calc=flowInfo(y,m).conta(d);
@@ -2084,7 +2125,7 @@ document.addEventListener("change",e=>{
   if(["e-data","e-rep","e-prev"].includes(t.id)){if(t.id==="e-prev"&&S.eform)S.eform.quer=t.value;syncEntPrev();return}
   if(t.id==="e-cat"&&S.eform&&$("#e-prev")&&!$("#e-prev").value){
     /* tipo salário ou adiantamento: sugere a previsão do mesmo tipo ainda aberta no mês */
-    const x=previsoesPara($("#e-data").value,S.eform).find(z=>tipoDaPrevisao(z)===t.value&&!z.ok);
+    const x=previsoesPara($("#e-data").value,S.eform).find(z=>t.value!=="eoutros"&&tipoDaPrevisao(z)===t.value&&!z.ok);
     if(x){S.eform.quer=x.id;syncEntPrev()}return}
   if(["f-rep","f-data","f-forma","f-mot","f-n","f-pag"].includes(t.id)){syncResumo();return}
   if(t.id==="f-cat"||t.id==="f-obj"){syncObjForm();if(t.value==="__novo")$("#f-objnome")?.focus();return}
@@ -2364,8 +2405,9 @@ document.addEventListener("click",async e=>{
   if(a==="limparbusca"){S.q="";const i=$("#q");if(i){i.value="";i.focus()}return refreshList()}
   if(a==="recebi"){
     const mk=t.dataset.mes||"",p=okYM(mk)?parseYMD(mk+"-01"):null,x=p&&aReceber(p.y,p.m).find(z=>z.id===t.dataset.id);if(!x)return;
-    const td=todayStr(),data=td.startsWith(mk)?td:x.data; /* caiu hoje (ou antes): a pessoa ajusta a data se preciso */
-    return openEntForm(null,{prev:x.id,valor:x.prevista,data,desc:x.nome,cat:tipoDaPrevisao(x)});
+    /* mês que ainda não começou: a data precisa ser conferida, então abre o formulário */
+    if(mk>todayStr().slice(0,7))return openEntForm(null,{prev:x.id,valor:x.prevista,data:x.data,desc:x.nome,cat:tipoDaPrevisao(x)});
+    return receber(x,t);
   }
   if(a==="editent"){const e=S.ent.find(x=>x.id===t.dataset.id);if(e)openEntForm({...e});return}
   if(a==="delent"){
