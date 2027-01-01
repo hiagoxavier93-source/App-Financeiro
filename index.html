@@ -26,7 +26,7 @@
   --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
   --shadow:0 1px 2px rgba(18,39,43,.06),0 4px 14px rgba(18,39,43,.05);
-  --vidro:var(--surface); --vidro-2:var(--surface); --borda:var(--line); --luz:transparent; --folha:var(--surface); /* o vidro só existe nas telas já redesenhadas */
+  --vidro:var(--surface); --vidro-2:var(--surface); --borda:var(--line); --luz:transparent; --folha:var(--surface); --brilho:.85; /* o vidro só existe nas telas já redesenhadas */
 }
 /* Tema: data-tema="claro"|"escuro" (escolha em Ajustes) vence o do aparelho e o data-theme do visualizador. */
 @media (prefers-color-scheme: dark){
@@ -81,7 +81,7 @@ button{cursor:pointer}
 #fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:21;
   width:48px;height:48px;border-radius:16px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
-@media (max-width:359px){#tabbar{padding-inline:8px}.tab-vao{flex-basis:48px}#tabbar .tab:nth-child(1){flex-basis:calc(50% - 112px)}.dia-topo .det{display:none}.dia-topo div button:first-of-type{width:32px}} /* telas estreitas: "Lançamentos" inteiro */
+@media (max-width:359px){#tabbar{padding-inline:8px}.tab-vao{flex-basis:48px}#tabbar .tab:nth-child(1){flex-basis:calc(50% - 112px)}.dia-topo .det{display:none}} /* telas estreitas: "Lançamentos" inteiro */
 #overlay{position:fixed;inset:0;z-index:40;background:rgba(8,18,20,.55);display:grid;align-items:end;justify-items:center;padding:0}
 #overlay[hidden]{display:none!important}
 .sheet{width:100%;max-width:520px;max-height:92dvh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -135,8 +135,6 @@ body.tela-painel{padding-left:max(24px,env(safe-area-inset-left,0px));padding-ri
 .pnl .det{font-size:13px;line-height:16px;font-weight:400;color:var(--ink-2)}
 .pnl-topo{display:flex;align-items:center;gap:16px;height:48px;margin-bottom:-8px}
 .pnl-topo .det{margin-left:auto;text-align:right}.pnl-topo .lupa{margin-left:auto}
-.pnl .gear{width:24px;height:48px;padding:0;border:0;border-radius:8px;background:none;position:relative}
-.pnl .gear::after{content:"";position:absolute;inset:0 -12px}
 .pnl svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .pnl .info{width:16px;height:16px;margin-left:8px;border-width:1.5px;font:600 13px/1 var(--font-body);vertical-align:1px}
 .pnl .info::after{inset:-14px}
@@ -161,8 +159,6 @@ button.linha:hover .t{color:var(--accent)}
 .pnl .aviso .btn{height:48px;padding:0 16px}
 .dia-topo{display:flex;align-items:center;justify-content:space-between;height:48px}
 .dia-topo div{display:flex;align-items:center}
-.dia-topo div button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
-.dia-topo div button:last-child{width:24px}
 .dia-topo .rot svg{transform:rotate(180deg)}
 .strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:8px 0 16px}
 .dchip{display:grid;justify-items:center;height:72px;padding:8px 0;border:0;border-radius:8px;background:none;min-width:0}
@@ -199,14 +195,14 @@ button.linha:hover .t{color:var(--accent)}
 body.tela-painel{color-scheme:light;background:none;
   --bg:#DCEBEC;--surface:#fff;--surface-2:#F5F8F7;--ink:#12272B;--ink-2:#2F474C;--line:rgba(18,39,43,.14);--accent:#1D6B73;--accent-ink:#fff;--accent-soft:#DCEBEC;
   --good:#1C5533;--warn:#66430A;--bad:#8E2A20;
-  --vidro:rgba(255,255,255,.62);--vidro-2:rgba(255,255,255,.5);--borda:rgba(255,255,255,.45);--luz:rgba(255,255,255,.95);--barra:#E3EFF0;--folha:rgba(245,248,247,.88)}
+  --vidro:rgba(255,255,255,.62);--vidro-2:rgba(255,255,255,.5);--borda:rgba(255,255,255,.45);--luz:rgba(255,255,255,.95);--brilho:.85;--barra:#E3EFF0;--folha:rgba(245,248,247,.88)}
 /* só na troca de dia para noite; ao mudar de aba a cor troca na hora */
 body.tela-painel.trocando{transition:--bg 1.5s,--surface 1.5s,--surface-2 1.5s,--ink 1.5s,--ink-2 1.5s,--line 1.5s,--accent 1.5s,--accent-ink 1.5s,--accent-soft 1.5s,--good 1.5s,--warn 1.5s,--bad 1.5s,--vidro 1.5s,--vidro-2 1.5s,--borda 1.5s,--luz 1.5s}
 /* noite: texto branco e uma única cor de destaque, o laranja das luzes do fundo */
 :root[data-tema="escuro"] body.tela-painel{color-scheme:dark;
   --bg:#0D1A1D;--surface:#14252A;--surface-2:#192D32;--ink:#fff;--ink-2:#D3DEDF;--line:rgba(255,255,255,.16);--accent:#FFB061;--accent-ink:#1E1206;--accent-soft:#3A2A18;
   --good:#fff;--warn:#FFB061;--bad:#FFB061;
-  --vidro:rgba(13,26,29,.62);--vidro-2:rgba(255,255,255,.1);--borda:rgba(255,255,255,.16);--luz:rgba(255,255,255,.5);--barra:#0D1A1D;--folha:rgba(13,26,29,.86)}
+  --vidro:rgba(13,26,29,.62);--vidro-2:rgba(255,255,255,.1);--borda:rgba(255,255,255,.16);--luz:rgba(255,255,255,.5);--brilho:.1;--barra:#0D1A1D;--folha:rgba(13,26,29,.86)}
 body:not(.tela-painel) #fundo{display:none}
 html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body.tela-painel){background:#0D1A1D}
 #fundo{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
@@ -215,7 +211,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 @keyframes zoom{from{transform:scale(1)}to{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#fundo svg{animation:none}body.tela-painel.trocando,#fundo svg{transition:none!important}}
 /* o vidro */
-.tela-painel .pnl>.linhas,.tela-painel .painel-dia,.tela-painel .pnl>.aviso,.tela-painel #tabbar,.tela-painel .chip,.tela-painel #fab,.tela-painel .rail-novo,.tela-painel .dchip[aria-pressed="true"]{
+.tela-painel .pnl>.linhas,.tela-painel .painel-dia,.tela-painel .pnl>.aviso,.tela-painel #tabbar,.tela-painel .chip{
   background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz);
   -webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 .tela-painel .pnl{gap:16px}.tela-painel .livre{margin-bottom:16px}.tela-painel .pnl-topo{margin-bottom:8px}
@@ -227,14 +223,11 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .tela-painel .chip{background:var(--vidro-2);line-height:22px;padding:0 7px;-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-tema="escuro"] .tela-painel .painel-dia .chip{background:rgba(13,26,29,.45)} /* vidro mais escuro: o laranja ficava em 4,2:1 sobre as luzes */
 .tela-painel .pnl>.chips .chip{background:var(--vidro);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
-.tela-painel .dchip[aria-pressed="true"]{color:var(--accent);background:var(--vidro-2);padding:7px 0}
+.tela-painel .dchip[aria-pressed="true"]{color:var(--accent);background:none}
 .tela-painel .dchip[aria-pressed="true"] span,.tela-painel .dchip[aria-pressed="true"] em{color:var(--accent)}
 .tela-painel #tabbar{border-width:1px 0 0;padding-top:7px}
-.tela-painel .tab[aria-current="page"]{background:var(--vidro-2)}
-.tela-painel #fab,.tela-painel .rail-novo{color:var(--accent)}
-.tela-painel #fab{background:var(--vidro-2);-webkit-backdrop-filter:none;backdrop-filter:none}
-@media (min-width:900px){.tela-painel #rail{padding:7px;border:1px solid var(--borda);border-radius:24px;background:var(--vidro);box-shadow:inset 0 1px 0 var(--luz);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
-  .tela-painel .rail-novo{background:var(--vidro-2);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.tela-painel .tab[aria-current="page"]{background:none}
+@media (min-width:900px){.tela-painel #rail{padding:7px;border:1px solid var(--borda);border-radius:24px;background:var(--vidro);box-shadow:inset 0 1px 0 var(--luz);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}}
 /* botão escondido: o próprio título "Painel" */
 .tela-painel .pnl-topo h1{cursor:default;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .conta-hoje .big.neg,.conta-hoje .big.neg .un{color:var(--bad)}
@@ -247,21 +240,14 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .tocar{all:unset;cursor:pointer}.tocar:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
 /* ===== Lançamentos ===== */
 /* só nesta tela: saídas em vermelho e entradas em verde, de dia e de noite (o resto do app segue a paleta) */
-.lanc{--sai:#A8231B;--entra:#14603A;--brilho:.85}:root[data-tema="escuro"] .lanc{--sai:#FF9C8F;--entra:#7FDDA0;--brilho:.16}
+.lanc{--sai:#A8231B;--entra:#14603A}:root[data-tema="escuro"] .lanc{--sai:#FF9C8F;--entra:#7FDDA0}
 .lanc .linha .v.sai,.lanc .linha .v.sai .un,.lanc .big.sai,.lanc .big.sai .un{color:var(--sai)}
 .lanc .linha .v.num.pos,.lanc .linha .v.num.pos .un,.lanc .big.ent,.lanc .big.ent .un{color:var(--entra)}
-/* seletor de vidro: a gota (.gota) desliza até a opção escolhida; a animação fica em deslizarGota() */
-.opcoes.tipos{--cor:var(--accent);position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:100%;max-width:400px;height:48px;padding:3px;border-radius:24px;background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz),inset 0 -1px 3px rgba(18,39,43,.08);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
-.tipos[data-v="sai"]{--cor:var(--sai)}.tipos[data-v="ent"]{--cor:var(--entra)}
-.opcoes.tipos button{position:relative;padding:0;border:0;background:none;font-weight:600}
-.opcoes.tipos button[aria-pressed="true"]{background:none;color:var(--cor)}
-.opcoes.tipos button[data-v="sai"]{color:var(--sai)}.opcoes.tipos button[data-v="ent"]{color:var(--entra)}
-.gota{position:absolute;top:3px;left:3px;width:calc((100% - 6px)/3);height:40px;border-radius:20px;transform:translateX(calc(var(--i)*100%));pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,var(--brilho)),rgba(255,255,255,calc(var(--brilho)*.35)) 55%,rgba(255,255,255,calc(var(--brilho)*.7))),color-mix(in srgb,var(--cor) 18%,transparent);
-  border:1px solid color-mix(in srgb,var(--cor) 35%,var(--borda));box-shadow:inset 0 1px 1px var(--luz),inset 0 -6px 10px -6px color-mix(in srgb,var(--cor) 45%,transparent),0 3px 10px rgba(18,39,43,.16)}
+/* cada lado do seletor tem a sua cor, que tinge também o vidro */
+.lanc .tipos button[data-v="sai"]{--cor:var(--sai);color:var(--sai)}.lanc .tipos button[data-v="ent"]{--cor:var(--entra);color:var(--entra)}
 .lanc #list{display:grid;gap:16px}
-.mesnav{display:flex;align-items:center;justify-content:space-between;height:24px}.mesnav div{display:flex}
-.mesnav button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}.mesnav button:last-child{width:24px}.mesnav .rot2 svg{transform:rotate(180deg)}
+.mesnav{display:flex;align-items:center;justify-content:space-between;height:40px}.mesnav div{display:flex}
+.mesnav .rot2 svg{transform:rotate(180deg)}
 .tela-painel .bloco,.tela-painel #list>.linhas,.tela-painel .busca{border-radius:24px;padding:7px 15px;background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 .tela-painel #list>.linhas>.linha:first-child{box-shadow:none}
 .bloco h2{padding:8px 0}.bloco .dia{padding:8px 0;margin-top:8px!important;font-weight:600!important}
@@ -272,7 +258,6 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .busca input,.busca select{height:48px;width:100%;border:1px solid var(--line);border-radius:16px;background:var(--vidro-2);padding:0 16px;font-size:16px;color:var(--ink)}
 .opcoes{display:flex;flex-wrap:wrap;gap:8px}
 .opcoes button{height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--vidro-2);font-size:16px;line-height:24px;color:var(--ink)}
-.opcoes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .campo[hidden]{display:none}.campo .t{color:var(--ink)}
 .linha.campo{grid-template-columns:auto minmax(0,1fr)}
 .campo input,.campo select,.campo .dt,.campo .det,.campo .linkdia{grid-column:2;grid-row:1;justify-self:end;text-align:right}
@@ -332,8 +317,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .nova h2{font-size:28px;line-height:32px;font-weight:700;margin:0}.nova p{margin:0}
 .nova .det{font-size:13px;line-height:16px;color:var(--ink-2)}.nova .erro{color:var(--bad)}.nova .erro:empty{display:none}
 .nova .info{width:16px;height:16px;margin-left:8px;border-width:1.5px;font:600 13px/1 var(--font-body);vertical-align:4px}
-.nova-topo{display:flex;align-items:center;justify-content:space-between;height:40px}
-.fechar{width:24px;height:40px;padding:0;border:0;background:none;color:var(--ink-2);position:relative}.fechar::after{content:"";position:absolute;inset:-4px -12px}
+.nova-topo{display:flex;align-items:center;justify-content:space-between;height:48px}
 .valor{display:flex;align-items:baseline;gap:8px;height:72px;font-family:var(--font-head)}
 .valor .un{font-size:28px;line-height:72px}.valor.longo .rs,.menos{display:none}.negativo .menos{display:inline}.negativo .valor .un,.negativo .valor input{color:var(--bad)} /* 5 dígitos: o número usa a largura toda */
 .valor input{flex:1;min-width:0;width:100%;height:72px;padding:0;border:0;outline:0;background:none;font:700 72px/72px var(--font-head);letter-spacing:-.04em;color:var(--ink);caret-color:var(--accent)}
@@ -341,6 +325,44 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .nova>.btn{height:56px;border-radius:16px;font-size:16px}
 @media (min-width:900px){.sheet.nova,.tela-painel .sheet:not(.nova){border-radius:24px}.sheet.nova{border-bottom:1px solid var(--borda)}}
 .tela-painel .dchip[aria-pressed="true"].sem-din{border-radius:0 0 8px 8px;box-shadow:inset 0 2px 0 var(--bad)}
+/* ===== Vidro líquido dos botões =====
+   Um material só para todos: brilho no topo, leve tom da cor do botão (--cor) e borda com luz. Linhas de lista não são botões de vidro.
+   Nos grupos (seletores, menu, faixa de dias) o vidro é o ::before do botão escolhido: a posição vem do próprio CSS,
+   e deslizar() só anima a passagem da opção anterior para a nova. */
+.tela-painel :is(.btn,#fab,.linkbtn2,.linkdia,.gear,.fechar,.mesnav button,.dia-topo button),#toast .undo,
+:is(.opcoes,#tabbar,#rail,.strip) :is([aria-pressed="true"],[aria-current="page"])::before{
+  --tom:0%;background:linear-gradient(180deg,rgba(255,255,255,var(--brilho)),rgba(255,255,255,calc(var(--brilho)*.35)) 55%,rgba(255,255,255,calc(var(--brilho)*.7))),color-mix(in srgb,var(--cor) var(--tom),transparent);
+  border:1px solid color-mix(in srgb,var(--cor) calc(var(--tom)*3),var(--borda));border-radius:999px;
+  box-shadow:inset 0 1px 1px var(--luz),inset 0 -6px 10px -6px color-mix(in srgb,var(--cor) calc(8% + var(--tom)*1.5),transparent),0 2px 8px rgba(18,39,43,.14)}
+body{--cor:var(--accent)}
+.tela-painel :is(.btn,#fab){--tom:16%;color:var(--accent)}
+:is(.opcoes,#tabbar,#rail,.strip) :is([aria-pressed="true"],[aria-current="page"])::before{--tom:12%;content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.opcoes,#tabbar,#rail,.strip{isolation:isolate}:is(.opcoes,#tabbar,#rail,.strip) button{position:relative}
+.opcoes button[aria-pressed="true"]{color:var(--cor);font-weight:600}
+.tela-painel .tab{overflow:visible}.tela-painel .tab::before{border-radius:12px!important}.tela-painel .dchip::before{border-radius:16px!important}
+/* seletor de duas ou três opções: um trilho de vidro só */
+.opcoes.seg{display:flex;flex-wrap:nowrap;gap:0;max-width:400px;height:48px;padding:3px;border-radius:24px;background:var(--vidro);border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz),inset 0 -1px 3px rgba(18,39,43,.08)}
+.pnl .opcoes.seg{-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.opcoes.seg button{flex:1 1 auto;padding:0 16px;border:0;background:none;font-weight:600;white-space:nowrap}.opcoes.tipos button{flex:1 1 0;padding:0}
+/* botões de ícone: círculo de 40 */
+.tela-painel :is(.gear,.fechar,.mesnav button:not(.linkdia),.dia-topo button){flex:none;width:40px;height:40px;padding:0;place-items:center;color:var(--ink);position:relative}
+.fechar,.mesnav button:not(.linkdia),.dia-topo button{display:grid}
+.tela-painel :is(.gear,.fechar,.mesnav button,.dia-topo button)::after{content:"";position:absolute;inset:-4px}
+.mesnav div,.dia-topo div{align-items:center;gap:8px}
+/* botões de texto */
+.tela-painel .linkbtn2{height:48px;padding:0 16px;color:var(--accent)}.tela-painel .linkbtn2.perigo{--cor:var(--bad);color:var(--bad)}
+.tela-painel .linkdia{padding:0 11px;line-height:22px;white-space:nowrap}
+.tela-painel .mesnav .linkdia{height:32px!important;padding:0 9px}.mesnav,.mesnav div{gap:4px}
+/* rótulo do mês, "Hoje" e setas cabem numa linha: setas menores e ano curto no celular */
+@media (max-width:429px){.tela-painel .mesnav button:not(.linkdia){width:32px;height:32px}.mesnav .lg.ano{display:none}.mesnav .cu.ano{display:inline}}
+@media (max-width:374px){.tela-painel .mesnav button:not(.linkdia){width:28px;height:28px}.mesnav,.mesnav div{gap:2px}.mesnav .rot{letter-spacing:-.02em}}
+/* soltos sobre o fundo desenhado, sem cartão por trás */
+.tela-painel :is(.pnl>.linkbtn2,.pnl form>.btn,.pnl>.btn,.pnl-topo .gear,.mesnav button){-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+#toast .undo{--cor:currentColor;--brilho:.1;--luz:transparent;--borda:transparent;--tom:14%;padding:6px 14px;text-decoration:none}
+/* o vidro cede ao toque */
+button,.btn{transition:scale .18s ease-out}button:not(.linha,.tocar):active,.btn:active{scale:.96}
+@media (prefers-reduced-motion:reduce){button,.btn{transition:none}button:active,.btn:active{scale:none!important}}
+@media (max-width:359px){.opcoes.seg button{padding:0 8px}.opcoes.tipos button{padding:0}.pnl-topo{gap:8px}.dia-topo div{gap:2px}.dia-topo h2{letter-spacing:-.035em}.tela-painel .mesnav .linkdia{padding:0 7px}.tela-painel .gear{width:36px!important;height:36px!important}.tela-painel :is(.mesnav button:not(.linkdia),.dia-topo button){width:28px;height:28px}.tela-painel .fechar{width:32px!important;height:32px!important}}
 </style>
 
 <div id="fundo" aria-hidden="true">
@@ -1308,7 +1330,7 @@ function shortBRL(v){const a=Math.abs(v);const s=a>=1000?(a/1000).toLocaleString
 const brlUn=v=>brl(v).replace(/^(-?)(R\$\s*)(.*)(,\d\d)$/,'$1<span class="un">$2</span>$3<span class="un">$4</span>');
 /* d4, d5 ou d6: quantos algarismos (com o sinal) o número grande tem, para caber na largura. */
 /* "dezembro", ou "dezembro de 2025" fora do ano atual */
-const mesTxt=(y,m)=>MESES[m].toLowerCase()+(y===parseYMD(todayStr()).y?"":`<span class="lg"> de ${y}</span><span class="cu">/${y%100}</span>`);
+const mesTxt=(y,m)=>MESES[m].toLowerCase()+(y===parseYMD(todayStr()).y?"":`<span class="lg ano"> de ${y}</span><span class="cu ano">/${y%100}</span>`);
 const tamBig=v=>"d"+Math.max(4,Math.min(6,String(Math.floor(Math.abs(v))).length+(v<0?1:0)));
 /* Linha das listas do Painel: rótulo, detalhe e valor, sempre com 56 px. t e det já chegam prontos (com esc). */
 const linha=(t,det,v,cls="",attr="",sinal="")=>`<${attr?`button type="button" ${attr}`:"div"} class="linha${det?"":" uma"}"><span class="t">${t}</span>${det?`<span class="det">${det}</span>`:""}<span class="v num ${cls}">${sinal}${brlUn(v)}</span></${attr?"button":"div"}>`;
@@ -1436,13 +1458,6 @@ const X_ICON='<path d="M6 6l12 12M18 6L6 18"/>',SETA_ICON='<path d="M15 6l-6 6 6
 /* rótulo do número principal com as setas que trocam o mês (ou o ano) */
 const mesNav=(rot,q="mês")=>`<div class="mesnav"><p class="rot">${rot}</p><div>${(t=>S.ym.y===t.y&&(q==="ano"||S.ym.m===t.m))(parseYMD(todayStr()))?"":`<button type="button" class="linkdia" data-act="today">Hoje</button>`}<button type="button" data-act="prev" aria-label="${q==="ano"?"Ano":"Mês"} anterior">${ICON(SETA_ICON)}</button><button type="button" class="rot2" data-act="next" aria-label="Próximo ${q}">${ICON(SETA_ICON)}</button></div></div>`;
 const buscando=()=>!!(S.buscaAberta||S.q||S.catF);
-const TIPOS=["","sai","ent"];
-/* a tela é redesenhada a cada toque: a gota nova parte de onde a antiga estava, estica no caminho e assenta */
-function deslizarGota(de){
-  const g=$(".gota"),i=TIPOS.indexOf(S.tipoF);if(!g||i===de||!g.animate||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-  const x=(p,sx,sy)=>({transform:`translateX(${p*100}%) scale(${sx},${sy})`}),s=Math.sign(i-de);
-  g.animate([x(de,1,1),{...x((de+i)/2,1.25,.88),offset:.4},{...x(i+s*.02,.97,1.04),offset:.75},x(i,1,1)],{duration:420,easing:"ease-out"});
-}
 function viewLanc(){
   const {y,m}=S.ym,td=todayStr(),ls=monthLanc(y,m),fut=ls.filter(l=>l.data>td),prox=fut.map(l=>l.data).sort()[0],ab=buscando();
   const so=S.tipoF==="ent",es=so?filteredEnt().filter(e=>e.data<=td):[],falta=so?r2(sum(aReceber(y,m).map(p=>({valor:p.prevista})))+sum(filteredEnt().filter(e=>e.data>td))):0,v=sum(so?es:fut.length?fut:ls);
@@ -1454,7 +1469,7 @@ function viewLanc(){
    :`<section class="livre" aria-label="Resumo do mês">${mesNav((so?"Entradas em ":fut.length?"Falta pagar em ":"Gasto em ")+mesTxt(y,m))}
       <p class="big num ${tamBig(v)} ${S.tipoF}">${brlUn(v)}</p>
       <p class="sub">${so?`${es.length} ${es.length===1?"recebida":"recebidas"}${falta>0?` · falta receber ${brl(falta)}`:""}`:fut.length?`${fut.length} ${fut.length===1?"conta":"contas"} · próxima ${quandoVence(prox).toLowerCase()}`:`${ls.length} ${ls.length===1?"lançamento":"lançamentos"}`}</p></section>`}
-  <div class="opcoes tipos" role="group" aria-label="Mostrar" data-v="${S.tipoF}"><i class="gota" style="--i:${TIPOS.indexOf(S.tipoF)}"></i>${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
+  <div class="opcoes seg tipos" role="group" aria-label="Mostrar">${[["","Tudo"],["sai","Saídas"],["ent","Entradas"]].map(([k,n])=>`<button type="button" data-act="tipof" data-v="${k}" aria-pressed="${S.tipoF===k}">${n}</button>`).join("")}</div>
   <div id="list">${listHTML()}</div></div>`;
 }
 function refreshList(){
@@ -1465,7 +1480,7 @@ function refreshList(){
 /* ============ FLUXO ============ */
 /* topo das duas visões: título, Mês/Ano, rótulo com setas e o número principal */
 function topoFluxo(ano,rot,v){
-  return `<div class="pnl-topo"><h1>Fluxo</h1><div class="opcoes" role="group" aria-label="Visão do fluxo">${SUBS.map(([k,n])=>`<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${(k==="padroes")===ano}">${n}</button>`).join("")}</div>${gear()}</div>
+  return `<div class="pnl-topo"><h1>Fluxo</h1><div class="opcoes seg" role="group" aria-label="Visão do fluxo">${SUBS.map(([k,n])=>`<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${(k==="padroes")===ano}">${n}</button>`).join("")}</div>${gear()}</div>
   <section class="livre" aria-label="Resumo do ${ano?"ano":"mês"}">${mesNav(rot,ano?"ano":"mês")}<p class="big num ${tamBig(v)} ${v<0?"neg":""}">${brlUn(v)}</p></section>`;
 }
 /* linha com barra fina: nome e valor em cima, barra embaixo. t já chega com esc. */
@@ -1691,7 +1706,7 @@ function viewInicio(){
     ${n<3?botaoLink("pumais","Tem outra entrada no mês"):""}${botaoLink("pudepois","Informar depois")}`,PU.so?"":"1 de 2");
   const ps=semConfirmar(7);
   return telaPu("Quanto há no banco hoje?",`<form id="puform" class="${r.neg?"negativo":""}" novalidate>
-    <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([q,t])=>`<button type="button" data-act="sinal" data-v="${q}" aria-pressed="${(q==="-1")===!!r.neg}">${t}</button>`).join("")}</div>
+    <div class="opcoes seg" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([q,t])=>`<button type="button" data-act="sinal" data-v="${q}" aria-pressed="${(q==="-1")===!!r.neg}">${t}</button>`).join("")}</div>
     ${valorSaldo(v("s-valor",""))}
     ${ps.length?`<section class="bloco"><div class="linhas">${perguntasSaldo(ps,r)}</div></section>`:""}
     <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."}</p>
@@ -1826,7 +1841,7 @@ function efeitoHoje(datas){
 }
 function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));if(abrir)$("#f-forma").focus()}
 /* Peças dos formulários novos: topo (título ou a chave Saída/Entrada, e o X), valor grande e linha com rótulo e campo. */
-const topoForm=(id,oculto,titulo,tipos)=>`<div class="nova-topo">${tipos?`<h2 class="sr" id="${id}">${oculto}</h2><div class="opcoes" role="group" aria-label="Tipo de lançamento">${tipos.map(([n,act])=>`<button type="button" ${act?`data-act="${act}"`:""} aria-pressed="${!act}">${n}</button>`).join("")}</div>`:`<h2 id="${id}">${titulo}</h2>`}<button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>`;
+const topoForm=(id,oculto,titulo,tipos)=>`<div class="nova-topo">${tipos?`<h2 class="sr" id="${id}">${oculto}</h2><div class="opcoes seg" role="group" aria-label="Tipo de lançamento">${tipos.map(([n,act])=>`<button type="button" ${act?`data-act="${act}"`:""} aria-pressed="${!act}">${n}</button>`).join("")}</div>`:`<h2 id="${id}">${titulo}</h2>`}<button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>`;
 const valorGrande=(id,v,rot="Valor em reais")=>{const t=v===""?"":moneyIn(v);return `<div class="valor${t.length>7?" longo":""}"><label class="un" for="${id}" aria-hidden="true"><span class="rs">R$</span></label><input id="${id}" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${rot}" value="${t}" required></div>`};
 const campo=(id,rot,html,t)=>`<div class="linha uma campo">${t?`<span class="t"><label for="${id}">${rot}</label>${tip(t)}</span>`:`<label class="t" for="${id}">${rot}</label>`}${html}</div>`;
 function openForm(l,pre){
@@ -1862,7 +1877,7 @@ function openForm(l,pre){
         ${campo("f-mot","Motivo",`<select id="f-mot">${opt(MOTIVOS,l.motivo)}</select>`)}</div>
     </div>
     <p class="det" id="f-rephint" aria-live="polite" hidden></p>
-    ${fixo?`<div class="opcoes" role="group" aria-label="Mudar ou excluir">${[["um","Só este mês"],["prox","Este e os próximos"]].map(([v,t])=>`<button type="button" data-act="escopo" data-v="${v}" aria-pressed="${v==="um"}">${t}</button>`).join("")}</div>`:""}
+    ${fixo?`<div class="opcoes seg" role="group" aria-label="Mudar ou excluir">${[["um","Só este mês"],["prox","Este e os próximos"]].map(([v,t])=>`<button type="button" data-act="escopo" data-v="${v}" aria-pressed="${v==="um"}">${t}</button>`).join("")}</div>`:""}
     <p class="det erro" id="ferr" role="alert"></p>
     <button type="submit" class="btn">Salvar</button>
     ${novo?`<button type="submit" class="linkbtn2" data-again="1">Salvar e lançar outro</button>`:`<button type="button" class="linkbtn2" data-act="del">Excluir</button>`}</form>`;
@@ -1908,7 +1923,7 @@ function openSaldoForm(){
   const td=todayStr(),{y,m,d}=parseYMD(td),o=$("#overlay"),faltam=semConfirmar(7),calc=flowInfo(y,m).conta(d);
   o.innerHTML=`<form class="sheet nova" id="sform" role="dialog" aria-modal="true" aria-labelledby="sd" novalidate>
     <div class="nova-topo"><h2 id="sd">Saldo no banco${tip("Quanto há em conta agora, já sem os gastos de hoje que estão lançados. Não some a reserva nem o que está guardado para objetivos: o app conta esses valores à parte.")}</h2><button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>
-    <div class="opcoes" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([v,n])=>`<button type="button" data-act="sinal" data-v="${v}">${n}</button>`).join("")}</div>
+    <div class="opcoes seg" role="group" aria-label="Situação da conta">${[["1","Positivo"],["-1","Negativo"]].map(([v,n])=>`<button type="button" data-act="sinal" data-v="${v}">${n}</button>`).join("")}</div>
     ${valorSaldo("")}
     ${faltam.length?`<div class="linhas">${perguntasSaldo(faltam)}</div>`:""}
     <p class="det">${Object.keys(pessoasCasa()).length>1?"Some as contas de vocês dois.":"Some todas as contas."} O app calcula ${brl(calc)}.</p>
@@ -2252,6 +2267,31 @@ document.addEventListener("submit",async ev=>{
 });
 
 /* ============ eventos ============ */
+/* Vidro deslizante: guarda onde está o vidro de cada grupo antes do toque e, depois que a tela mudou, anima da opção antiga até a nova
+   (o grupo pode ter sido redesenhado; por isso ele é achado pelo id ou pelo rótulo). Estica no caminho e assenta. */
+const ESCOLHIDO='[aria-pressed="true"],[aria-current="page"]';
+function ondeVidro(){
+  const m={};
+  document.querySelectorAll("#tabbar,#rail,.opcoes,.strip").forEach(g=>{
+    const b=g.querySelector(ESCOLHIDO);if(!b||!b.offsetWidth)return;
+    m[g.id||g.getAttribute("aria-label")]={b,i:[...g.querySelectorAll("button")].indexOf(b),x:b.offsetLeft,y:b.offsetTop,w:b.offsetWidth,h:b.offsetHeight};
+  });
+  return m;
+}
+function deslizar(antes){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const agora=ondeVidro();
+  for(const k in agora){
+    const n=agora[k],a=antes[k];if(!a||a.i===n.i||!n.b.animate)continue;
+    /* inset do ::before em relação ao botão novo; p = quanto do caminho já andou; ex e ey = quanto passa do tamanho */
+    const q=(p,ex=0,ey=0)=>{const v=c=>a[c]+(n[c]-a[c])*p,x=v("x")-n.x,y=v("y")-n.y;
+      return{inset:`${y-ey}px ${n.w-x-v("w")-ex}px ${n.h-y-v("h")-ey}px ${x-ex}px`}};
+    try{n.b.animate([q(0),{...q(.5,n.w*.12,-n.h*.06),offset:.4},{...q(1.02,-1,1),offset:.75},q(1)],{duration:420,easing:"ease-out",pseudoElement:"::before"})}catch{} /* navegador antigo: sem animação */
+  }
+}
+let vidroAntes={};
+document.addEventListener("click",()=>{vidroAntes=ondeVidro()},true);
+window.addEventListener("click",()=>deslizar(vidroAntes));
 document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-act]");if(!t)return;
   const a=t.dataset.act;
@@ -2316,7 +2356,7 @@ document.addEventListener("click",async e=>{
   if(a==="newent")return openEntForm();
   if(a==="paraent"){const v=$("#f-valor")?.value||"",d=$("#f-data")?.value||todayStr();closeForm();return openEntForm(null,{valor:valorForm(v)??"",data:d})}
   if(a==="parasaida"){const v=$("#e-valor")?.value||"",d=$("#e-data")?.value||todayStr();closeForm();return openForm(null,{valor:valorForm(v)??"",data:d})}
-  if(a==="tipof"){const de=TIPOS.indexOf(S.tipoF);S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";doRender();return deslizarGota(de)}
+  if(a==="tipof"){S.tipoF=t.dataset.v||"";if(S.tipoF==="ent")S.catF="";return doRender()}
   if(a==="sinal"){sinalSaldo(t.dataset.v);$("#s-valor").focus();return}
   if(a==="maispagar"){S.maisPagar=true;return doRender()}
   if(a==="busca"){const ab=buscando();S.buscaAberta=!ab;if(ab){S.q=S.catF="";S.catVeio=false}doRender();if(!ab)$("#q").focus();return}
@@ -2358,7 +2398,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="catf"){if(t.value)usar("filtro");S.catF=t.value;S.catVeio=false;
     /* categoria é de gasto: com "Entradas" marcado a lista ficaria sempre vazia; volta para "Tudo" */
-    if(S.catF&&S.tipoF==="ent"){S.tipoF="";const g=$(".gota");g.style.setProperty("--i",0);g.parentNode.dataset.v="";deslizarGota(2);document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")))}
+    if(S.catF&&S.tipoF==="ent"){S.tipoF="";const d=ondeVidro();document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")));deslizar(d)}
     refreshList();return}
   if(t.dataset.cat){
     const k=catOf(t.dataset.cat);if(!k)return;
