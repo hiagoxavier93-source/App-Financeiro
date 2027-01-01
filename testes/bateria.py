@@ -2611,7 +2611,7 @@ def painel_gastos_do_dia_antes_da_reserva(p):
 @teste
 def setas_trocam_o_mes_sem_sair_do_lugar(p):
     """Lançamentos e Fluxo: rótulo do número principal e setas numa linha só; "Hoje" aparece fora do mês atual e as setas ficam paradas."""
-    for w in (320, 375, 390, 1200):
+    for w in (320, 360, 375, 390, 1200):
         c = Ctx(p, width=w)
         for tela in ("lancamentos", "caixa", "padroes"):
             c.tab(tela); x = "$('.mesnav [data-act=next]').getBoundingClientRect().x+','+$('.mesnav').getBoundingClientRect().height"
@@ -2737,6 +2737,29 @@ def busca_abre_na_lupa_e_fechar_limpa_os_filtros(p):
     c.close()
 
 
+# quantas animações o vidro da opção escolhida tem logo depois do toque e, terminadas, onde ele para
+VIDRO = """async s=>{const b=document.querySelector(s+' [aria-pressed="true"],'+s+' [aria-current="page"]'),an=b.getAnimations({subtree:true}).filter(a=>a.effect.pseudoElement==="::before");
+  an.forEach(a=>a.finish());const g=getComputedStyle(b,"::before");return[an.length,g.content==='""'?g.inset:"sem vidro"]}"""
+
+
+@teste
+def vidro_desliza_em_todos_os_grupos_de_opcoes(p):
+    c = Ctx(p); toque = lambda s, g: (c.ev("s=>document.querySelector(s).click()", s), c.ev(VIDRO, g))[1]
+    assert toque("#tabbar [data-tab=fluxo]", "#tabbar") == [1, "0px"]
+    assert toque("[data-act=sub][data-sub=padroes]", ".fluxo .opcoes") == [1, "0px"]
+    assert toque("#tabbar [data-tab=painel]", "#tabbar") == [1, "0px"]
+    assert toque(".strip button:nth-child(3)", ".strip") == [1, "0px"]
+    assert toque(".strip button:nth-child(3)", ".strip") == [0, "0px"], "tocar na mesma opção não anima"
+    c.pg.click("#fab")
+    assert toque("[data-act=paraent]", ".nova-topo .opcoes") == [1, "0px"]
+    assert toque("#overlay [data-act=ecat]:nth-child(2)", "[aria-label='Tipo de entrada']") in ([0, "0px"], [1, "0px"])
+    assert toque("[data-act=parasaida]", ".nova-topo .opcoes") == [1, "0px"]
+    c.pg.click("#overlay [data-act=closeform]")
+    c.pg.emulate_media(reduced_motion="reduce"); assert toque("#tabbar [data-tab=reserva]", "#tabbar") == [0, "0px"]
+    assert not c.erros, c.erros
+    c.close()
+
+
 @teste
 def filtro_de_entradas_e_saidas_a_vista_com_cores(p):
     ent = {"x1": {"data": "2026-12-04", "desc": "Presente", "cat": "eoutras", "valor": 500, "rep": "nao", "ate": ""}}
@@ -2747,8 +2770,7 @@ def filtro_de_entradas_e_saidas_a_vista_com_cores(p):
         r, g, _ = rgb("#list [data-act=edit] .v"); assert r > g + 60, (tema, "saída em vermelho", r, g)
         r, g, _ = rgb("#list [data-act=editent] .v"); assert g > r + 60, (tema, "entrada em verde", r, g)
         c.pg.click("[data-act=tipof][data-v=ent]")
-        c.pg.wait_for_function("!$('.gota').getAnimations().length")
-        assert c.ev("(()=>{const g=$('.gota').getBoundingClientRect(),b=$('[data-act=tipof][data-v=ent]').getBoundingClientRect();return Math.abs(g.x-b.x)<2&&Math.abs(g.width-b.width)<2})()"), "a gota para sobre a opção escolhida"
+        assert c.ev(VIDRO, ".tipos") == [1, "0px"], "o vidro desliza e para sobre a opção escolhida"
         assert c.ev("getComputedStyle($('[data-act=tipof][data-v=ent]')).backgroundColor") == "rgba(0, 0, 0, 0)", "o botão não cobre o vidro"
         assert "Entradas em dezembro" in c.txt() and "5.500,00" in c.txt(".livre") and "2 recebidas · falta receber R$ 3.800,00" in c.txt(".livre"), c.txt(".livre")
         assert c.ev("document.querySelectorAll('#list [data-act=edit]').length") == 0 and c.ev("document.querySelectorAll('#list [data-act=editent]').length") == 2
@@ -2935,7 +2957,7 @@ def virada_do_dia_atualiza_a_tela(p):
     c.ev("S.ym={y:2026,m:9}"); c.tab("lancamentos")
     c.pg.clock.set_fixed_time("2027-01-03T09:00:00")
     c.ev(VOLTAR); c.pg.wait_for_timeout(100)
-    assert "Gasto em outubro de 2026" in c.txt(), c.txt()[:80]
+    assert "Gasto em outubro/26" in c.txt(), c.txt()[:80]
     assert not c.erros, c.erros
     c.close()
     # app aberto na tela à meia-noite, sem sair dele; o que está sendo digitado no formulário fica
