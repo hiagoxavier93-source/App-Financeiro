@@ -3238,6 +3238,118 @@ def nova_categoria_abre_pronta_e_so_grava_com_nome(p):
         c.close()
 
 
+# ---------------------------------------------------------------- foto de fundo
+def foto_teste(nome="xadrez", tam=(1200, 1800)):
+    """Imagem feita na própria página: xadrez com os extremos (branco, preto, laranja e verde) ou uma cor só."""
+    return """async([nome,w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),k=['#fff','#000','#FFB061','#1D6B73'];
+      if(nome==='xadrez')for(let y=0;y*200<h;y++)for(let x=0;x*200<w;x++){g.fillStyle=k[(x+y*3)%4];g.fillRect(x*200,y*200,200,200)}
+      else{g.fillStyle=nome;g.fillRect(0,0,w,h)}
+      const b=await new Promise(r=>c.toBlob(r,'image/png'));return[...new Uint8Array(await b.arrayBuffer())]}""", [nome, *tam]
+
+
+def por_foto(c, nome="xadrez", tam=(1200, 1800)):
+    c.tab("ajustes"); c.pg.click("[data-act=fundo]")
+    js, arg = foto_teste(nome, tam)
+    c.pg.set_input_files("#fundoarq", {"name": "foto.png", "mimeType": "image/png", "buffer": bytes(c.ev(js, arg))})
+    c.pg.wait_for_selector(".fquadro"); c.pg.click("#fundoform [type=submit]")
+    c.pg.wait_for_function("document.body.classList.contains('com-foto')&&!$('#toast').hidden")
+
+
+# contraste medido na tela: cor de cada texto contra os pontos da captura atrás dele, com os textos apagados
+TEXTOS_JS = """()=>{const o=[],w=document.createTreeWalker(document.body,4),g=document.createElement('canvas').getContext('2d');let n;
+  const barra=$('#tabbar').getBoundingClientRect(),folha=!$('#overlay').hidden;
+  while(n=w.nextNode()){const p=n.parentElement;if(!n.data.trim()||p.closest('script,style,svg,.sr,option,.info,.tag,#toast'))continue;
+    const r=document.createRange();r.selectNodeContents(n);const q=r.getBoundingClientRect();
+    if(q.width<3||q.height<3||q.top<0||q.bottom>innerHeight||q.left<0||q.right>innerWidth)continue;
+    if(barra.height&&!p.closest('#tabbar,#overlay')&&q.bottom>barra.top)continue;
+    if(folha&&!p.closest('#overlay'))continue;
+    const s=getComputedStyle(p),t=parseFloat(s.fontSize);g.clearRect(0,0,1,1);g.fillStyle=s.color;g.fillRect(0,0,1,1);const d=g.getImageData(0,0,1,1).data;
+    o.push({t:n.data.trim().slice(0,30),x:q.x,y:q.y,w:q.width,h:q.height,c:[d[0],d[1],d[2]],min:t>=24||t>=18.66&&+s.fontWeight>=700?3:4.5,
+      solto:!p.closest(CAIXAS+',#tabbar,.linkbtn2,.btn,.banner,.fquadro')})}return o}"""
+MEDIR_JS = """async([ts,b64])=>{const im=new Image();im.src='data:image/png;base64,'+b64;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+  return ts.map(t=>{const d=g.getImageData(t.x,t.y,t.w,t.h).data,R=[];for(let i=0;i<d.length;i+=4)R.push(contraste([d[i],d[i+1],d[i+2]],t.c));R.sort((a,b)=>a-b);return[t.t,+R[Math.floor(R.length*.02)].toFixed(2),t.min,t.solto]})}"""
+
+
+def ler_contraste(c):
+    import base64
+    ts = c.ev(TEXTOS_JS)
+    c.ev("()=>{const s=document.createElement('style');s.id='apaga';s.textContent='*{color:transparent!important;text-shadow:none!important;caret-color:transparent!important}';document.head.append(s)}")
+    c.pg.wait_for_timeout(60); b = base64.b64encode(c.pg.screenshot()).decode(); c.ev("$('#apaga').remove()")
+    return c.ev(MEDIR_JS, [ts, b])
+
+
+@teste
+def foto_de_fundo_textos_legiveis_em_todas_as_telas(p):
+    """Com fotos extremas, todo texto fica dentro de um vidro e com contraste 4,5:1 (3:1 nos grandes), de dia e de noite."""
+    ruins, n = [], 0
+    for nome in ("xadrez", "#ffffff", "#000000"):
+        c = Ctx(p, seed(ent={"x1": {"data": "2026-12-02", "valor": 50, "desc": "Extra", "cat": "eoutros", "rep": "nao"}}))
+        c.pg.emulate_media(reduced_motion="reduce"); por_foto(c, nome)
+        for tema in ("claro", "escuro"):
+            c.ev("t=>{S.cfg.tema=t;applyTema(t);$('#toast').hidden=true}", tema)
+            for tela in ("painel", "lancamentos", "fluxo", "padroes", "reserva", "ajustes"):
+                c.ev("t=>{S.sub=t==='padroes'?'padroes':'resumo';setTab(t==='padroes'?'fluxo':t)}", tela); c.pg.wait_for_timeout(40)
+                for y in ((0, 500) if nome == "xadrez" else (0,)):
+                    c.ev("y=>scrollTo(0,y)", y); c.pg.wait_for_timeout(60)
+                    m = ler_contraste(c); n += len(m)
+                    ruins += [(nome, tema, tela, y, *x) for x in m if x[1] < x[2] or x[3]]
+            if nome != "xadrez": continue
+            for act in ("fundo", "cats", "metas", "editfixa"):
+                c.tab("ajustes"); c.pg.click(f"[data-act={act}] >> nth=0"); c.pg.wait_for_timeout(60)
+                m = ler_contraste(c); n += len(m); ruins += [(nome, tema, act, 0, *x) for x in m if x[1] < x[2]]
+                c.ev("closeForm()")
+            c.ev("openForm&&$('#fab').click()"); c.pg.wait_for_timeout(60)
+            m = ler_contraste(c); n += len(m); ruins += [(nome, tema, "novo", 0, *x) for x in m if x[1] < x[2]]; c.ev("closeForm()")
+        assert not c.erros, c.erros
+        c.close()
+    assert n > 800, n
+    assert not ruins, f"{len(ruins)} textos ruins: {ruins[:12]}"
+
+
+@teste
+def foto_de_fundo_escolher_enquadrar_guardar_e_tirar(p):
+    c = Ctx(p, local=True)
+    c.tab("ajustes"); assert "Nenhuma" in c.txt("[data-act=fundo]")
+    c.pg.click("[data-act=fundo]")  # arquivo que não é imagem: avisa e continua na folha
+    c.pg.set_input_files("#fundoarq", {"name": "x.jpg", "mimeType": "image/jpeg", "buffer": b"nada"})
+    c.pg.wait_for_function("$('#toast').textContent.includes('abrir essa imagem')"); assert c.ev("!FOTO&&!$('.fquadro')"); c.ev("closeForm()")
+    c.ev("$('#toast').hidden=true"); js, arg = foto_teste("xadrez", (3000, 1500))
+    c.pg.click("[data-act=fundo]"); c.pg.set_input_files("#fundoarq", {"name": "f.png", "mimeType": "image/png", "buffer": bytes(c.ev(js, arg))})
+    c.pg.wait_for_selector(".fquadro"); q = c.pg.locator(".fquadro").bounding_box()
+    c.pg.mouse.move(q["x"] + 100, q["y"] + 100); c.pg.mouse.down(); c.pg.mouse.move(q["x"] + 50, q["y"] + 100); c.pg.mouse.up()
+    x = c.ev("FNOVA.x"); assert 50 < x < 70 and c.ev("FNOVA.y") == 50, x  # a foto só sobra na largura
+    c.pg.focus(".fquadro"); c.pg.keyboard.press("ArrowRight"); assert abs(c.ev("FNOVA.x") - x - 5) < .01
+    c.pg.click("#fundoform [type=submit]"); c.pg.wait_for_function("$('#toast').textContent==='Imagem de fundo salva.'")
+    assert c.ev("FOTO.iw") == 2000 and c.ev("!!$('[data-act=fundo] .mini')")
+    # nada da foto vai para os dados da casa nem para o backup
+    assert "fundo" not in c.ev("JSON.stringify(S.cfg)") and "blob:" not in c.ev("localStorage.getItem('caixa-reserva-v1')||JSON.stringify({...localStorage})")
+    c.pg.reload(); c.pg.wait_for_function("S.ready&&FOTO&&document.body.classList.contains('com-foto')"); assert abs(c.ev("FOTO.x") - x - 5) < .01
+    # mudar só o enquadramento mantém a foto; fechar sem salvar não muda nada
+    c.tab("ajustes"); c.pg.click("[data-act=fundo]"); c.pg.focus(".fquadro"); c.pg.keyboard.press("ArrowLeft"); c.pg.click("#fundoform .fechar")
+    assert abs(c.ev("FOTO.x") - x - 5) < .01
+    c.pg.click("[data-act=fundo]"); c.pg.focus(".fquadro"); c.pg.keyboard.press("ArrowLeft"); c.pg.click("#fundoform [type=submit]"); c.pg.wait_for_timeout(150)
+    assert abs(c.ev("FOTO.x") - x) < .01 and c.ev("fetch(FOTO.url).then(r=>r.ok)"), "a foto em uso foi solta"
+    c.pg.click("[data-act=fundo]"); c.pg.click("[data-act=fundotirar]"); c.pg.wait_for_function("$('#toast').textContent==='Fundo original de volta.'")
+    assert c.ev("!FOTO&&!document.body.classList.contains('com-foto')") and "Nenhuma" in c.txt("[data-act=fundo]")
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(200); assert c.ev("!FOTO")
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def foto_de_fundo_cabe_em_320_e_no_computador_e_sem_espaco_avisa(p):
+    for w in (320, 390, 1200):
+        c = Ctx(p, width=w)
+        c.ev("()=>{IDBObjectStore.prototype.put=()=>{throw new DOMException('x','QuotaExceededError')}}")
+        por_foto(c, "xadrez", (900, 600)); assert "some ao fechar" in c.txt("#toast")
+        for t in ("painel", "lancamentos", "fluxo", "reserva", "ajustes"):
+            c.tab(t); assert c.ev("document.documentElement.scrollWidth<=innerWidth"), (w, t)
+        c.pg.click("[data-act=fundo]"); assert c.ev("$('#fundoform').scrollWidth<=$('#fundoform').clientWidth"), w
+        assert not c.erros, c.erros
+        c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
