@@ -308,7 +308,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .pu .linha:has(.btn){height:auto;min-height:56px;padding:4px 0}.pu .linha:has(.btn) .t{white-space:normal}.pu .linha:has(.btn) .det{grid-column:1}
 .pu .bloco .linhas>.linha:first-child{box-shadow:none}.pu .bloco>.det{padding:0 0 8px}.pu .bloco .linkbtn2{color:var(--accent);width:auto;padding:0}
 .senha input{width:100%}.pnl .olho{width:24px;height:48px;padding:0;border:0;background:none;color:var(--ink-2)}.pu .campo .dt{width:100%}
-#nv-crit .ok{color:var(--good);font-weight:600}.campo input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+#nv-crit .ok{color:var(--good);font-weight:600}
 [data-tema="escuro"] body:has(.pu) .fnoite g{opacity:.2} /* texto solto sobre as luzes: elas ficam mais fracas */
 .nova .rot{color:var(--ink-2)}.nova .dois{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 /* ===== Etiquetas de categoria =====
@@ -376,6 +376,16 @@ body{--cor:var(--accent)}
 /* soltos sobre o fundo desenhado, sem cartão por trás */
 .tela-painel :is(.pnl>.linkbtn2,.pnl form>.btn,.pnl>.btn,.pnl-topo .gear,.mesnav button){-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 #toast .undo{--cor:currentColor;--brilho:.1;--luz:transparent;--borda:transparent;--tom:14%;padding:6px 14px;text-decoration:none}
+/* liga e desliga: trilho de vidro com a cor do app quando ligado e um botão de vidro que desliza */
+.campo input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:56px;height:32px;margin:0;border:1px solid var(--borda);border-radius:16px;cursor:pointer;
+  background:color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:inset 0 1px 4px rgba(18,39,43,.28),inset 0 -1px 0 var(--luz);transition:background .25s,border-color .25s}
+.campo input[type=checkbox]:checked{background:color-mix(in srgb,var(--accent) 72%,transparent);border-color:color-mix(in srgb,var(--accent) 60%,var(--borda))}
+.campo input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:30px;height:26px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.76) 55%,rgba(255,255,255,.9));border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1px 1px #fff,inset 0 -6px 8px -5px color-mix(in srgb,var(--accent) 35%,transparent),0 2px 6px rgba(8,18,20,.35);transition:translate .32s cubic-bezier(.3,1.35,.5,1),scale .18s}
+.campo input[type=checkbox]:checked::before{translate:20px 0}.campo input[type=checkbox]:active::before{scale:1.08 .94}
+.campo input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.campo input[type=checkbox],.campo input[type=checkbox]::before{transition:none}}
 /* o vidro cede ao toque */
 button,.btn{transition:scale .18s ease-out}button:not(.linha,.tocar):active,.btn:active{scale:.96}
 @media (prefers-reduced-motion:reduce){button,.btn{transition:none}button:active,.btn:active{scale:none!important}}
@@ -598,7 +608,8 @@ const catOf=id=>S.cfg.cats.find(c=>c.id===id);
 const COR_CAT=["moradia","mercado","transporte","saude","contas","educacao","impostos","restaurantes","lazer","compras","assinaturas","cuidados","viagens","presentes","reserva","dividas","objetivos"];
 function corCat(id){
   const i=COR_CAT.indexOf(id);if(i>=0)return"c"+i;
-  const n=Math.max(0,S.cfg.cats.filter(k=>!COR_CAT.includes(k.id)).findIndex(k=>k.id===id));return"c"+(n<4?17+n:16-(n-4)%17);
+  const novas=S.cfg.cats.filter(k=>!COR_CAT.includes(k.id)),p=novas.findIndex(k=>k.id===id),n=p<0?novas.length:p; /* ainda não gravada: a cor que vai ganhar */
+  return"c"+(n<4?17+n:16-(n-4)%17);
 }
 /* resto: o que vem depois da etiqueta (objetivo, "Todo mês"), já com esc */
 const tagCat=(id,resto="")=>{const k=catOf(id);if(!k||!S.cfg.tagCor)return esc(k?.nome||"Sem categoria")+resto;return`<span class="tag ${corCat(id)}">${esc(k.nome)}</span>`+(resto&&`<span class="resto">${resto}</span>`)};
@@ -1175,7 +1186,7 @@ function viewConta(){
     ${u.emailVerified?NV.convites.length?"":`<p class="det">Nenhum convite para ${mail}. Se alguém convidou você, confira se usou este mesmo e-mail.</p>`
       :`<section class="bloco"><div class="linhas"><div class="linha"><span class="t">Recebeu um convite?</span><span class="det">Confirme seu e-mail</span>${botao("nv-verifiquei","Já confirmei")}</div></div>
         <p class="det">Enviamos um link para ${mail}. Olhe também no spam. Depois de confirmar, o convite aparece aqui.</p>${botaoLink("nv-reenviar","Reenviar e-mail")}</section>`}
-    ${nLoc?`<section class="bloco"><div class="linhas"><label class="linha uma campo"><span class="t">Levar o que há neste aparelho</span><input type="checkbox" id="nv-levar" checked></label></div><p class="det">${nLoc} ${nLoc===1?"lançamento":"lançamentos"} e os ajustes vão para a casa nova.</p></section>`:""}
+    ${nLoc?`<section class="bloco"><div class="linhas"><label class="linha uma campo"><span class="t">Levar o que há neste aparelho</span><input type="checkbox" role="switch" id="nv-levar" checked></label></div><p class="det">${nLoc} ${nLoc===1?"lançamento":"lançamentos"} e os ajustes vão para a casa nova.</p></section>`:""}
     ${botao("nv-criar","Começar uma casa nova")}${botaoLink("nv-logout","Sair da conta")}`);
 }
 /* Casa, em Ajustes: pessoas, convites à espera e convites recebidos. Cada linha abre uma folha. */
@@ -1730,10 +1741,13 @@ function folhaLimite(){
   const ver=()=>{const v=lerPct("#lim"),ok=Number.isFinite(v),q=$("#limr");q.textContent=ok?`No máximo ${brl(v/100*renda())} dos ${brl(renda())} do mês.`:"Informe de 0 a 100.";q.classList.toggle("erro",!ok);return v};
   ver();f.addEventListener("input",ver);
 }
-/* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela. */
+/* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela.
+   "Nova categoria" abre uma linha vazia no topo (S.catNova), que só vira categoria quando recebe um nome. Depois de gravada ela
+   fica onde está até a folha ser redesenhada: redesenhar no change engoliria o toque que tirou o foco do campo. */
 function folhaCats(){
   const T=["Essencial","Desejo","Futuro"],topo=$("#overlay .rola")?.scrollTop||0;
-  folha("catform","Categorias",`<div class="linhas"><label class="linha uma campo"><span class="t">Etiquetas com cor própria</span><input type="checkbox" id="tagcor" ${S.cfg.tagCor?"checked":""}></label></div><div class="rola">${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(k=>`<div class="linha uma campo cat">${pontoCat(k.id)}<input aria-label="Nome da categoria" maxlength="40" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===t?"selected":""}>${g}</option>`).join("")}</select></div>`).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
+  const lin=k=>`<div class="linha uma campo cat">${pontoCat(k.id)}<input aria-label="Nome da categoria" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome||"nova categoria")}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===k.tipo?"selected":""}>${g}</option>`).join("")}</select></div>`;
+  folha("catform","Categorias",`<div class="linhas"><label class="linha uma campo"><span class="t">Etiquetas com cor própria</span><input type="checkbox" role="switch" id="tagcor" ${S.cfg.tagCor?"checked":""}></label></div><div class="rola">${S.catNova?`<p class="det grupo">Nova</p><div class="linhas">${lin(S.catNova)}</div>`:""}${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(lin).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
   $("#overlay .rola").scrollTop=topo;
 }
 function folhaGuardar(){folha("guardaform","Guardar cópia",`<p class="det">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} e todos os ajustes.</p>${S.mode!=="db"?botao("bksave","Salvar arquivo")+botaoLink("bkcopy","Copiar como texto"):botao("bkcopy","Copiar como texto")}`)}
@@ -2400,7 +2414,7 @@ document.addEventListener("click",async e=>{
   if(a==="plano")return openPlanoForm(t.dataset.foco);
   if(a==="maiscat"){S.maisCat=true;return doRender()}
   if(a==="mesano"){S.ym={y:S.ym.y,m:Number(t.dataset.m)};S.sub="caixa";syncHash();window.scrollTo(0,0);return doRender()}
-  const F5={metas:folhaMetas,limite:folhaLimite,cats:folhaCats,convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
+  const F5={metas:folhaMetas,limite:folhaLimite,cats:()=>{S.catNova=null;folhaCats()},convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
   if(a==="pessoa")return folhaPessoa(t.dataset.uid);
   if(a==="convpendente")return folhaPendente(t.dataset.email);
   if(a==="convrecebido")return folhaRecebido(t.dataset.id);
@@ -2475,14 +2489,17 @@ document.addEventListener("click",async e=>{
   }
   if(a==="addcat"){
     if(!cfgPronta())return;
-    const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();folhaCats();
-    setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),40);
+    if(!S.catNova){S.catNova={id:"c"+uid().slice(1),nome:"",tipo:"Desejo"};folhaCats()}
+    /* foco já no toque: depois de um tempo, o celular não abre o teclado */
+    $("#overlay .rola").scrollTop=0;document.querySelector(`[data-cat="${S.catNova.id}"][data-field="nome"]`).focus();
   }
 });
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){if(!S.q&&e.target.value)usar("busca");S.q=e.target.value;refreshList()}
   if(e.target.id==="nv-senha")critSenha();
 });
+/* "Concluído" no teclado grava o nome da categoria e fecha o teclado (sair do campo dispara o change) */
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset?.field==="nome"){e.preventDefault();e.target.blur()}});
 /* tocar no olho não tira o foco da senha (o teclado do celular não fecha) */
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
@@ -2492,12 +2509,22 @@ document.addEventListener("change",e=>{
     if(S.catF&&S.tipoF==="ent"){S.tipoF="";const d=ondeVidro();document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")));deslizar(d)}
     refreshList();return}
   if(t.dataset.cat){
+    const nv=S.catNova;
+    if(nv&&nv.id===t.dataset.cat){
+      if(t.dataset.field==="tipo"){nv.tipo=t.value;return}
+      const nome=t.value.trim();if(!nome||!cfgPronta())return;
+      S.cfg.cats.push({...nv,nome});S.catNova=null;persistCfg();render();toast(`Categoria ${nome} criada.`);return;
+    }
     const k=catOf(t.dataset.cat);if(!k)return;
     if(!cfgPronta()){doRender();return}
-    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();return folhaCats()}
+    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();folhaCats();return document.querySelector(`[data-cat="${k.id}"][data-field="tipo"]`)?.scrollIntoView({block:"nearest"})}
     persistCfg();render();return;
   }
-  if(t.id==="tagcor"){if(!cfgPronta()){t.checked=S.cfg.tagCor;return}S.cfg.tagCor=t.checked;persistCfg();render();folhaCats();$("#tagcor").focus();return}
+  if(t.id==="tagcor"){if(!cfgPronta()){t.checked=S.cfg.tagCor;return}S.cfg.tagCor=t.checked;persistCfg();render();folhaCats();
+    /* a folha foi redesenhada com o botão já no lugar novo: aqui ele só desliza até lá */
+    const b=$("#tagcor"),pos=[{translate:"0 0"},{translate:"20px 0"}];
+    if(b.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches)try{b.animate(S.cfg.tagCor?pos:pos.reverse(),{duration:320,easing:"cubic-bezier(.3,1.35,.5,1)",pseudoElement:"::before"})}catch{}
+    b.focus({focusVisible:t.matches(":focus-visible")});return}
   if(t.id==="tema"){if(!cfgPronta()){t.value=S.cfg.tema;return}temaTeste="";S.cfg.tema=t.value;applyTema(S.cfg.tema,true);persistCfg()}
 });
 routeHash();
