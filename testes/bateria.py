@@ -3149,6 +3149,26 @@ def etiquetas_de_categoria_com_cor_propria(p):
     c.close()
 
 
+@teste
+def etiquetas_com_ou_sem_cor_em_ajustes(p):
+    N = "document.querySelectorAll('#view .tag,#overlay .cor').length"
+    c = Ctx(p, local=True)
+    c.ev("saveLanc({id:'a',data:todayStr(),desc:'Aluguel',cat:'moradia',valor:900,forma:'Pix',motivo:'Necessidade'}).then(render)")
+    c.tab("painel"); assert c.ev(N) == 1, "configuração sem a escolha começa com cores"
+    c.tab("ajustes"); c.pg.click("[data-act=cats]"); assert c.pg.is_checked("#tagcor") and c.ev(N) >= 17
+    c.pg.click("#tagcor"); c.pg.wait_for_timeout(50)
+    assert not c.pg.is_checked("#tagcor") and c.ev(N) == 0 and c.ev("document.activeElement.id") == "tagcor"
+    x = c.ev("(()=>{const a=document.querySelector('.linha.cat'),i=a.querySelector('input');return i.getBoundingClientRect().x-a.getBoundingClientRect().x})()"); assert x == 0, x
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
+    for t in ("painel", "lancamentos", "caixa"):
+        c.tab(t); assert c.ev(N) == 0 and "Moradia" in c.txt(), t
+    c.tab("painel"); c.pg.click("[data-act=edit][data-id=a]"); assert c.ev(N) == 0; c.ev("closeForm()")
+    c.tab("ajustes"); c.pg.click("[data-act=cats]"); c.pg.click("#tagcor"); c.pg.wait_for_timeout(50); c.ev("closeForm()")
+    c.tab("painel"); assert c.ev(N) == 1
+    assert not c.erros, c.erros
+    c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0

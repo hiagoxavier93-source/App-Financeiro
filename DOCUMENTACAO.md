@@ -111,6 +111,7 @@ Na nuvem, `persistCfg` grava só as chaves que mudaram desde a última leitura (
   catsEntrada:[{id,nome}],           // categorias de entrada extra (13º, bônus, PPR, presente, herança…)
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
   saldo:null,                        // saldo inicial da conta: {valor,data,ja[],fora[]?}, ver 5.10
+  tagCor:true,                       // etiquetas de categoria com cor própria; false = só o nome, sem cor nem ponto. Vale para a casa, como o tema
   tema:"auto"                        // "auto" (dia e noite pela hora) | "claro" | "escuro"
 }
 ```
@@ -234,7 +235,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Fluxo > Ano a seta
 
 - **Balões "i"** (`tip(texto)`): todo texto explicativo longo fica num balão clicável; um único `#pop` flutuante, preso à tela, fecha com clique fora, `Esc`, rolagem ou redimensionamento.
 - **Desfazer:** excluir lançamento, entrada extra ou entrada do mês executa na hora e mostra "Desfazer" por 7 s (`toast(msg, fn)`).
-- **Cor das categorias:** cada categoria tem uma etiqueta com cor própria (`tagCat`) no Painel, em Lançamentos e em Fluxo > "Para onde foi"; nos atalhos do formulário e em Ajustes > Categorias a cor é um ponto (`pontoCat`). `corCat(id)` escolhe a cor pelo id, sem gravar nada: as 17 categorias padrão têm cor fixa (renomear não muda), as criadas pela pessoa pegam, pela ordem, 4 cores livres e depois repetem. As cores são as variáveis `--tag`/`--tag-ink` das classes `.c0` a `.c20`, iguais de dia e de noite, com contraste mínimo de 4,5:1.
+- **Cor das categorias:** cada categoria tem uma etiqueta com cor própria (`tagCat`) no Painel, em Lançamentos e em Fluxo > "Para onde foi"; nos atalhos do formulário e em Ajustes > Categorias a cor é um ponto (`pontoCat`). `corCat(id)` escolhe a cor pelo id, sem gravar nada: as 17 categorias padrão têm cor fixa (renomear não muda), as criadas pela pessoa pegam, pela ordem, 4 cores livres e depois repetem. As cores são as variáveis `--tag`/`--tag-ink` das classes `.c0` a `.c20`, iguais de dia e de noite, com contraste mínimo de 4,5:1. "Etiquetas com cor própria", em Ajustes > Categorias (`cfg.tagCor`), desliga as cores e volta ao nome em texto simples.
 - **Lançamento rápido:** o valor é o maior elemento do formulário, seguido das 5 categorias mais usadas em um toque ("Outra" abre a lista). Descrição opcional, com sugestões (`datalist` com as 40 mais usadas) e preenchimento automático (categoria, forma, motivo e valor) ao escolher uma conhecida. Forma, motivo e "Pago com" ficam em "Mais detalhes". Lembra a última forma e o último motivo; "Salvar e lançar outro". A chave Saída/Entrada no topo troca o formulário. Depois de salvar, o aviso mostra o novo "pode gastar por dia" de hoje (`efeitoHoje`), quando o lançamento cai no mês atual.
 - **Minimalismo:** textos longos foram movidos para balões; informação repetida entre telas foi removida.
 - **Acessibilidade:** botões reais, `aria-label`, `aria-pressed`, `aria-current`, `role="alert"` nos erros, estados nunca só por cor (ponto + texto nos chips).

@@ -301,7 +301,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .campo .dt input{grid-column:auto}.campo .dt input[type=number]{width:48px}.campo .dt:has([type=number]){gap:8px}
 .valor.pc input{flex:0 0 auto;width:128px}@supports (field-sizing:content){.valor.pc input{width:auto;field-sizing:content}}
 .rola{max-height:min(480px,56vh);overflow:auto;margin:0 -24px;padding:0 24px}.grupo{padding:16px 0 8px}.nova .grupo:first-child{padding-top:0}
-.linha.cat{grid-template-columns:12px minmax(0,1fr) auto}.linha.cat .cor{grid-column:1;grid-row:1}.linha.cat select{grid-column:3}.linha.cat input{grid-column:2;justify-self:stretch;text-align:left;text-align-last:left}.linha.cat select{color:var(--ink-2);font-size:13px}
+.linha.cat{grid-template-columns:12px minmax(0,1fr) auto}.linha.cat:not(:has(.cor)){grid-template-columns:0 minmax(0,1fr) auto;column-gap:0}.linha.cat .cor{grid-column:1;grid-row:1}.linha.cat select{grid-column:3}.linha.cat input{grid-column:2;justify-self:stretch;text-align:left;text-align-last:left}.linha.cat select{color:var(--ink-2);font-size:13px}
 .pu{max-width:448px;margin-inline:auto;width:100%}.pu form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .pnl.pu .pnl-topo h1{font-size:16px;line-height:24px}.pu .pnl-topo .det{margin-left:auto}.pu .pergunta{margin:48px 0 0}
 .pu .btn{height:56px;border-radius:16px;font-size:16px}.pu .linkbtn2{color:var(--ink)}.pu .erro{color:var(--bad)}.pu .erro:empty{display:none}
@@ -479,6 +479,7 @@ const DEFAULT_CFG={
   catsEntrada:[{id:"esalario",nome:"Salário"},{id:"eadiant",nome:"Adiantamento salarial"},{id:"eferias",nome:"Férias"},{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
     {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"efreela",nome:"Renda extra / freela"},{id:"eoutros",nome:"Outras entradas"}],
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
+  tagCor:true, /* etiquetas de categoria com cor própria (Ajustes > Categorias); false = só o nome */
   saldo:null, /* saldo inicial da conta: {valor,data,ja[]}, ver saldoAnterior */
   tema:"auto" /* "auto" (dia e noite pela hora) | "claro" | "escuro" */
 };
@@ -529,6 +530,7 @@ function mergeCfg(saved){
   /* tipos de entrada que chegaram com as entradas lançadas (salário, adiantamento…): acrescenta os que faltam */
   D.catsEntrada.forEach((k,i)=>{if(c.catsEntrada.some(x=>x.id===k.id))return;
     const o=c.catsEntrada.findIndex(x=>x.id==="eoutros");c.catsEntrada.splice(i<3?i:(o>=0?o:c.catsEntrada.length),0,clone(k))});
+  c.tagCor=c.tagCor!==false;
   if(!okYMD(c.ultimaCopia))delete c.ultimaCopia; /* dia da última cópia guardada (Ajustes > Guardar cópia) */
   if(!okYM(c.entradasDesde))delete c.entradasDesde; /* mês em que as entradas do mês passaram a ser confirmadas */
   const fr=(v,p)=>{v=Number(v);return v>=0&&v<=1?v:p};
@@ -576,8 +578,8 @@ function corCat(id){
   const n=Math.max(0,S.cfg.cats.filter(k=>!COR_CAT.includes(k.id)).findIndex(k=>k.id===id));return"c"+(n<4?17+n:16-(n-4)%17);
 }
 /* resto: o que vem depois da etiqueta (objetivo, "Todo mês"), já com esc */
-const tagCat=(id,resto="")=>{const k=catOf(id);return(k?`<span class="tag ${corCat(id)}">${esc(k.nome)}</span>`:"Sem categoria")+(resto&&`<span class="resto">${resto}</span>`)};
-const pontoCat=id=>`<i class="cor ${corCat(id)}" aria-hidden="true"></i>`;
+const tagCat=(id,resto="")=>{const k=catOf(id);if(!k||!S.cfg.tagCor)return esc(k?.nome||"Sem categoria")+resto;return`<span class="tag ${corCat(id)}">${esc(k.nome)}</span>`+(resto&&`<span class="resto">${resto}</span>`)};
+const pontoCat=id=>S.cfg.tagCor?`<i class="cor ${corCat(id)}" aria-hidden="true"></i>`:"";
 const tipoOf=l=>catOf(l.cat)?.tipo||"Desejo";
 const objOf=id=>S.cfg.objetivos.find(o=>o.id===id);
 /* Pago com um objetivo: o dinheiro já saiu do caixa quando foi guardado, então não sai de novo. */
@@ -1708,7 +1710,7 @@ function folhaLimite(){
 /* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela. */
 function folhaCats(){
   const T=["Essencial","Desejo","Futuro"],topo=$("#overlay .rola")?.scrollTop||0;
-  folha("catform","Categorias",`<div class="rola">${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(k=>`<div class="linha uma campo cat">${pontoCat(k.id)}<input aria-label="Nome da categoria" maxlength="40" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===t?"selected":""}>${g}</option>`).join("")}</select></div>`).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
+  folha("catform","Categorias",`<div class="linhas"><label class="linha uma campo"><span class="t">Etiquetas com cor própria</span><input type="checkbox" id="tagcor" ${S.cfg.tagCor?"checked":""}></label></div><div class="rola">${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(k=>`<div class="linha uma campo cat">${pontoCat(k.id)}<input aria-label="Nome da categoria" maxlength="40" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===t?"selected":""}>${g}</option>`).join("")}</select></div>`).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
   $("#overlay .rola").scrollTop=topo;
 }
 function folhaGuardar(){folha("guardaform","Guardar cópia",`<p class="det">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} e todos os ajustes.</p>${S.mode!=="db"?botao("bksave","Salvar arquivo")+botaoLink("bkcopy","Copiar como texto"):botao("bkcopy","Copiar como texto")}`)}
@@ -2471,6 +2473,7 @@ document.addEventListener("change",e=>{
     if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();return folhaCats()}
     persistCfg();render();return;
   }
+  if(t.id==="tagcor"){if(!cfgPronta()){t.checked=S.cfg.tagCor;return}S.cfg.tagCor=t.checked;persistCfg();render();folhaCats();$("#tagcor").focus();return}
   if(t.id==="tema"){if(!cfgPronta()){t.value=S.cfg.tema;return}temaTeste="";S.cfg.tema=t.value;applyTema(S.cfg.tema,true);persistCfg()}
 });
 routeHash();
