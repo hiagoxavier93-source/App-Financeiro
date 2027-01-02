@@ -4,8 +4,8 @@
    Tudo o que o app precisa para abrir na nuvem (configuração e SDK) é guardado já na primeira visita.
    Os dados da nuvem não passam por aqui: o próprio Firestore guarda uma cópia local.
    Ao mudar a lista de arquivos, troque a versão em CACHE. Ao mudar a versão do SDK em index.html, troque FB_URL aqui. */
-const CACHE = "caixa-reserva-v4", EXTERNOS = "caixa-reserva-externos"; /* externos não são apagados quando CACHE muda */
-const CORE = ["./", "./index.html", "./firebase-config.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
+const CACHE = "caixa-reserva-v5", EXTERNOS = "caixa-reserva-externos"; /* externos não são apagados quando CACHE muda */
+const CORE = ["./", "./index.html", "./firebase-config.js", "./manifest.webmanifest", "./icons/moeda-192.png", "./icons/moeda-512.png", "./icons/moeda-apple.png"];
 const FB_URL = "https://www.gstatic.com/firebasejs/10.14.1/";
 const SDK = ["app", "auth", "firestore"].map(n => FB_URL + "firebase-" + n + ".js");
 const ESPERA = 3000; /* sinal fraco: depois disso abre pelo cache */
