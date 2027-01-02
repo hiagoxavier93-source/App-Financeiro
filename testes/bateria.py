@@ -3350,6 +3350,34 @@ def foto_de_fundo_cabe_em_320_e_no_computador_e_sem_espaco_avisa(p):
         c.close()
 
 
+@teste
+def entrada_que_se_repete_aparece_em_lancamentos(p):
+    """A entrada extra de todo mês somava no caixa, mas Lançamentos > Entradas dizia R$ 0,00 e ela sumia ao ser salva."""
+    c = Ctx(p, seed(cfg=cfg_entradas(), lanc=[], ent=dict(SAL_OK)), time="2027-01-02T09:00:00")
+    c.tab("lancamentos"); nova_entrada(c); c.pg.fill("#e-valor", "700,00"); tipo(c, "ebonus")
+    c.pg.select_option("#e-rep", "mes"); c.pg.click("#eform [type=submit]"); c.pg.wait_for_timeout(100)
+    assert "Todo mês" in c.txt("#sec-pagos") and "700,00" in c.txt("#sec-pagos"), c.txt()
+    c.pg.click("[data-act=tipof][data-v=ent]"); assert c.txt(".livre .big") == "R$ 700,00" and "1 recebida ·" in c.txt(".livre"), c.txt()
+    c.pg.click("[data-act=next]"); t = c.txt()  # mês que vem: ainda a receber, na data de lá
+    assert c.txt(".livre .big") == "R$ 0,00" and "falta receber R$ 9.500,00" in t and "700,00" in c.txt("#sec-areceber"), t
+    c.pg.click("#sec-areceber [data-act=editent]"); assert c.pg.input_value("#e-data") == "2027-01-02"  # abre a original
+    c.pg.keyboard.press("Escape"); c.pg.click("[data-act=today]"); c.pg.click("[data-act=prev]")
+    assert "700,00" not in c.txt(), c.txt()  # antes de começar, nada
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def valor_sugerido_pela_descricao_cabe_na_tela(p):
+    for w in (320, 390):
+        c = Ctx(p, seed(lanc=[gasto("Carro", "2026-12-01", 123456.78)]), width=w)
+        c.pg.click("#fab"); c.pg.fill("#f-desc", "carro"); c.pg.press("#f-desc", "Tab"); c.pg.wait_for_timeout(100)
+        assert c.pg.input_value("#f-valor") == "123.456,78"
+        assert c.ev("$('#f-valor').scrollWidth<=$('#f-valor').clientWidth"), w
+        assert not c.erros, c.erros
+        c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
