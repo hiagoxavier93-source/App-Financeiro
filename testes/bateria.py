@@ -1138,8 +1138,8 @@ def ajustes_categorias_em_folha(p):
     assert c.ev("catOf('moradia').nome") == "Casa"
     c.pg.select_option("select[data-cat=moradia]", "Desejo"); assert c.ev("catOf('moradia').tipo") == "Desejo" and c.pg.is_visible("#catform")
     # adicionar já deixa o nome pronto para trocar
-    c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(120)
-    assert c.ev("document.activeElement.value") == "Nova categoria" and "18 categorias" in c.txt()
+    c.pg.click("[data-act=addcat]"); c.pg.keyboard.type("Pets"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(120)
+    assert "18 categorias" in c.txt()
     assert not c.erros, c.erros
     c.close()
 
@@ -3114,7 +3114,7 @@ def telas_enxutas_sem_blocos_repetidos(p):
     c.tab("reserva"); c.pg.click("[data-act=plano] >> nth=0"); assert "Por onde começar" not in c.txt() and "Gasto pequeno" not in c.txt() and c.pg.is_visible("#r-col"); c.ev("closeForm()")
     c.tab("ajustes"); t = c.txt()
     assert "Aporte sugerido" not in t and "Categorias de entrada" not in t, t
-    c.pg.click("[data-act=cats]"); c.pg.click("[data-act=addcat]"); c.pg.wait_for_timeout(80)
+    c.pg.click("[data-act=cats]"); c.pg.click("[data-act=addcat]"); c.pg.keyboard.type("Pets"); c.pg.keyboard.press("Enter"); c.pg.wait_for_timeout(80)
     assert c.ev("__store.config.main.aportePct") == 0.1 and c.ev("__store.config.main.catsEntrada.length") >= 8
     assert not c.erros, c.erros
     c.close()
@@ -3150,6 +3150,92 @@ def contagem_de_uso_so_nomes_e_quantidades(p):
     c.ev("localStorage.setItem('caixa-reserva-uso','{\"id\":1}')"); c.pg.reload(); c.pg.wait_for_function("S.ready")
     c.tab("ajustes"); assert "contagem de uso" in c.txt() and not c.erros, c.erros
     c.close()
+
+
+@teste
+def etiquetas_de_categoria_com_cor_propria(p):
+    cats = [{"id": f"novo{i}", "nome": f"Nova {i}", "tipo": "Desejo"} for i in range(5)]
+    base = Ctx(p); cfg = base.ev("S.cfg"); base.close()
+    cfg["cats"] += cats; cfg["cats"][-5]["nome"] = "<b>Pets</b>"
+    lanc = [{"id": "a", "data": "2026-12-06", "desc": "Aluguel", "cat": "moradia", "valor": 900, "forma": "Pix", "motivo": "Necessidade", "por": "u1"},
+            {"id": "b", "data": "2026-12-06", "desc": "Ração", "cat": "novo0", "valor": 80, "forma": "Pix", "motivo": "Necessidade", "por": "u2"},
+            {"id": "x", "data": "2026-12-06", "desc": "Antigo", "cat": "sumiu", "valor": 10, "forma": "Pix", "motivo": "Necessidade", "por": "u1"}]
+    c = Ctx(p, seed(cfg=cfg, lanc=lanc))
+    # cada categoria padrão e as quatro primeiras criadas têm cor diferente, legível, e renomear não muda a cor
+    cores = c.ev("""S.cfg.cats.map(k=>{const e=document.createElement('span');e.className='tag '+corCat(k.id);document.body.append(e);const s=getComputedStyle(e),r=[s.backgroundColor,s.color];e.remove();return r})""")
+    assert len({x[0] for x in cores[:21]}) == 21, cores
+    def lum(s):
+        v = [int(x) / 255 for x in re.findall(r"\d+", s)[:3]]
+        v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    for f, t in cores:
+        a, b = sorted((lum(f), lum(t)))
+        assert (b + .05) / (a + .05) >= 4.5, f"etiqueta ilegível: {t} sobre {f}"
+    assert c.ev("(()=>{const a=corCat('moradia');catOf('moradia').nome='Casa';const b=corCat('moradia');catOf('moradia').nome='Moradia';return a===b})()")
+    # casa com duas pessoas: o Painel não mostra quem lançou, nem ao abrir o lançamento; Lançamentos e o total do ano mostram
+    c.ev("(()=>{NV.estado='ok';NV.user={uid:'u1'};NV.casa={membros:['u1','u2'],emails:[],pessoas:{u1:{nome:'Hiago'},u2:{nome:'Ana'}}};S.mode='nuvem';setTab('painel')})()")
+    t = c.txt(".painel-dia")
+    assert "Hiago" not in t and "Ana" not in t and "Moradia" in t and "<b>Pets</b>" in t and "Sem categoria" in t, t
+    assert c.ev("document.querySelectorAll('.painel-dia .tag').length") == 2
+    c.pg.click(".painel-dia [data-act=edit][data-id=a]"); assert "Lançado por" not in c.txt("#lform")
+    assert c.ev("!!document.querySelector('[data-act=qcat][data-cat=moradia] .cor.c0')"); c.ev("closeForm()")
+    c.tab("lancamentos"); t = c.txt("#sec-pagos"); assert "Hiago · Moradia" in t and "Ana · <b>Pets</b>" in t, t
+    c.pg.click("#sec-pagos [data-act=edit][data-id=a]"); assert "Lançado por Hiago" in c.txt("#lform"); c.ev("closeForm()")
+    c.tab("padroes"); t = c.txt("[data-b=padroes-pessoa]"); assert "Quem lançou" in t and "Hiago" in t and "Ana" in t, t
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def etiquetas_com_ou_sem_cor_em_ajustes(p):
+    N = "document.querySelectorAll('#view .tag,#overlay .cor').length"
+    c = Ctx(p, local=True)
+    c.ev("saveLanc({id:'a',data:todayStr(),desc:'Aluguel',cat:'moradia',valor:900,forma:'Pix',motivo:'Necessidade'}).then(render)")
+    c.tab("painel"); assert c.ev(N) == 1, "configuração sem a escolha começa com cores"
+    c.tab("ajustes"); c.pg.click("[data-act=cats]"); assert c.pg.is_checked("#tagcor") and c.ev(N) >= 17
+    # botão liga e desliga: desliza até o lado certo, mesmo com a folha redesenhada
+    X = "getComputedStyle(document.querySelector('#tagcor'),'::before').translate"
+    assert c.ev(X) == "20px" and c.pg.get_by_role("switch", name="Etiquetas com cor própria").is_checked()
+    m = c.ev("(()=>{document.querySelector('#tagcor').click();return " + X + "})()"); assert m == "20px", f"não desliza: {m}"
+    c.pg.wait_for_timeout(500); assert c.ev(X) in ("none", "0px"), c.ev(X)
+    c.pg.wait_for_timeout(50)
+    assert not c.pg.is_checked("#tagcor") and c.ev(N) == 0 and c.ev("document.activeElement.id") == "tagcor"
+    x = c.ev("(()=>{const a=document.querySelector('.linha.cat'),i=a.querySelector('input');return i.getBoundingClientRect().x-a.getBoundingClientRect().x})()"); assert x == 0, x
+    c.pg.reload(); c.pg.wait_for_function("S.ready"); c.pg.wait_for_timeout(100)
+    for t in ("painel", "lancamentos", "caixa"):
+        c.tab(t); assert c.ev(N) == 0 and "Moradia" in c.txt(), t
+    c.tab("painel"); c.pg.click("[data-act=edit][data-id=a]"); assert c.ev(N) == 0; c.ev("closeForm()")
+    c.tab("ajustes"); c.pg.click("[data-act=cats]"); c.pg.click("#tagcor"); c.pg.wait_for_timeout(50); c.ev("closeForm()")
+    c.tab("painel"); assert c.ev(N) == 1
+    assert not c.erros, c.erros
+    c.close()
+
+
+@teste
+def nova_categoria_abre_pronta_e_so_grava_com_nome(p):
+    """Antes, a linha nova ficava escondida no fim da lista e cada toque criava mais uma "Nova categoria"."""
+    for w in (390, 1200):
+        c = Ctx(p, width=w); c.tab("ajustes"); c.pg.click("[data-act=cats]")
+        N = "__store.config.main.cats?.length||17"; G = "S.cfg.cats.length"; n = c.ev(G)
+        c.ev("document.querySelector('.rola').scrollTop=9999")
+        for _ in range(3): c.pg.click("[data-act=addcat]")
+        v = c.ev("(()=>{const i=document.activeElement,a=i.getBoundingClientRect(),b=document.querySelector('.rola').getBoundingClientRect();return [i.dataset.field,i.value,a.top>=b.top&&a.bottom<=b.bottom,document.querySelectorAll('.linha.cat').length]})()")
+        assert v == ["nome", "", True, n + 1] and c.ev(G) == n, v
+        # digitar e tocar direto em "Nova categoria": grava a primeira e abre outra vazia, num toque só
+        cor = c.ev("document.querySelector('.linha.cat .cor').className")
+        c.pg.keyboard.type("  Pets "); c.pg.click("[data-act=addcat]")
+        assert c.ev("S.cfg.cats.at(-1).nome") == "Pets" and c.ev(G) == n + 1 and c.ev(N) == n + 1 and c.ev("document.activeElement.value") == ""
+        assert cor == "cor " + c.ev("corCat(S.cfg.cats.at(-1).id)")
+        # o grupo pode vir antes do nome
+        c.pg.select_option(".linha.cat >> nth=0 >> select", "Futuro"); assert c.ev(G) == n + 1
+        c.pg.fill(".linha.cat >> nth=0 >> input", "Carro"); c.pg.keyboard.press("Enter")
+        assert c.ev("[S.cfg.cats.at(-1).nome,S.cfg.cats.at(-1).tipo]") == ["Carro", "Futuro"] and c.ev("document.activeElement.tagName") != "INPUT"
+        # depois de gravada, mudar o grupo continua valendo; só espaços ou fechar sem nome não cria nada
+        c.pg.select_option(".linha.cat >> nth=0 >> select", "Essencial"); assert c.ev("S.cfg.cats.at(-1).tipo") == "Essencial"
+        c.pg.click("[data-act=addcat]"); c.pg.keyboard.type("   "); c.pg.click("#catform .fechar"); assert c.ev(G) == n + 2
+        c.pg.click("[data-act=cats]"); assert c.pg.locator(".linha.cat").count() == n + 2
+        assert not c.erros, c.erros
+        c.close()
 
 
 def main():

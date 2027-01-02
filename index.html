@@ -300,7 +300,7 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .campo .dt input{grid-column:auto}.campo .dt input[type=number]{width:48px}.campo .dt:has([type=number]){gap:8px}
 .valor.pc input{flex:0 0 auto;width:128px}@supports (field-sizing:content){.valor.pc input{width:auto;field-sizing:content}}
 .rola{max-height:min(480px,56vh);overflow:auto;margin:0 -24px;padding:0 24px}.grupo{padding:16px 0 8px}.nova .grupo:first-child{padding-top:0}
-.linha.cat{grid-template-columns:minmax(0,1fr) auto}.linha.cat input{grid-column:1;justify-self:stretch;text-align:left;text-align-last:left}.linha.cat select{color:var(--ink-2);font-size:13px}
+.linha.cat{grid-template-columns:12px minmax(0,1fr) auto}.linha.cat:not(:has(.cor)){grid-template-columns:0 minmax(0,1fr) auto;column-gap:0}.linha.cat .cor{grid-column:1;grid-row:1}.linha.cat select{grid-column:3}.linha.cat input{grid-column:2;justify-self:stretch;text-align:left;text-align-last:left}.linha.cat select{color:var(--ink-2);font-size:13px}
 .pu{max-width:448px;margin-inline:auto;width:100%}.pu form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .pnl.pu .pnl-topo h1{font-size:16px;line-height:24px}.pu .pnl-topo .det{margin-left:auto}.pu .pergunta{margin:48px 0 0}
 .pu .btn{height:56px;border-radius:16px;font-size:16px}.pu .linkbtn2{color:var(--ink)}.pu .erro{color:var(--bad)}.pu .erro:empty{display:none}
@@ -308,9 +308,22 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .pu .linha:has(.btn){height:auto;min-height:56px;padding:4px 0}.pu .linha:has(.btn) .t{white-space:normal}.pu .linha:has(.btn) .det{grid-column:1}
 .pu .bloco .linhas>.linha:first-child{box-shadow:none}.pu .bloco>.det{padding:0 0 8px}.pu .bloco .linkbtn2{color:var(--accent);width:auto;padding:0}
 .senha input{width:100%}.pnl .olho{width:24px;height:48px;padding:0;border:0;background:none;color:var(--ink-2)}.pu .campo .dt{width:100%}
-#nv-crit .ok{color:var(--good);font-weight:600}.campo input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+#nv-crit .ok{color:var(--good);font-weight:600}
 [data-tema="escuro"] body:has(.pu) .fnoite g{opacity:.2} /* texto solto sobre as luzes: elas ficam mais fracas */
 .nova .rot{color:var(--ink-2)}.nova .dois{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* ===== Etiquetas de categoria =====
+   Uma cor por categoria, igual de dia e de noite (pedido do usuário em 02/01/2027; única exceção à paleta fechada).
+   A ordem é a de COR_CAT; as quatro últimas são para categorias criadas pela pessoa. */
+.c0{--tag:#C62F2B;--tag-ink:#fff}.c1{--tag:#FFD23F;--tag-ink:#3A2C00}.c2{--tag:#2B66C8;--tag-ink:#fff}.c3{--tag:#27794A;--tag-ink:#fff}.c4{--tag:#8FE0EA;--tag-ink:#0B3A42}
+.c5{--tag:#7A3FC0;--tag-ink:#fff}.c6{--tag:#5E6B70;--tag-ink:#fff}.c7{--tag:#FF9A3D;--tag-ink:#3D1D00}.c8{--tag:#F58CBF;--tag-ink:#4A0F2E}.c9{--tag:#C9B3FF;--tag-ink:#2C1663}
+.c10{--tag:#3A46A8;--tag-ink:#fff}.c11{--tag:#A81E68;--tag-ink:#fff}.c12{--tag:#9CCBFF;--tag-ink:#0C2C55}.c13{--tag:#8A5A2B;--tag-ink:#fff}.c14{--tag:#A8E6A1;--tag-ink:#123D14}
+.c15{--tag:#6E1F2B;--tag-ink:#fff}.c16{--tag:#0F7378;--tag-ink:#fff}.c17{--tag:#D6E04A;--tag-ink:#333600}.c18{--tag:#FFC2AD;--tag-ink:#4F1A08}.c19{--tag:#D5DADB;--tag-ink:#2B3437}
+.c20{--tag:#5B5A1E;--tag-ink:#fff}
+.tag{min-width:0;overflow:hidden;text-overflow:ellipsis;padding:2px 8px;border-radius:8px;background:var(--tag);color:var(--tag-ink);font-weight:600}
+.linha :is(.det,.t):has(>.tag){display:flex;align-items:center;gap:4px;font-size:13px;line-height:16px}
+.linha .resto{min-width:0;overflow:hidden;text-overflow:ellipsis} /* sem espaço, quem encolhe é a etiqueta e o que vem depois dela */
+.cor{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:var(--tag);box-shadow:0 0 0 1px var(--line)}
+.opcoes .cor{margin-right:8px}
 /* ===== Folha nova dos formulários (saldo inicial, saída e entrada) ===== */
 #f-desc::-webkit-calendar-picker-indicator{display:none!important}
 .tela-painel #overlay{background:rgba(13,26,29,.32)}
@@ -363,6 +376,16 @@ body{--cor:var(--accent)}
 /* soltos sobre o fundo desenhado, sem cartão por trás */
 .tela-painel :is(.pnl>.linkbtn2,.pnl form>.btn,.pnl>.btn,.pnl-topo .gear,.mesnav button){-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 #toast .undo{--cor:currentColor;--brilho:.1;--luz:transparent;--borda:transparent;--tom:14%;padding:6px 14px;text-decoration:none}
+/* liga e desliga: trilho de vidro com a cor do app quando ligado e um botão de vidro que desliza */
+.campo input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:56px;height:32px;margin:0;border:1px solid var(--borda);border-radius:16px;cursor:pointer;
+  background:color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:inset 0 1px 4px rgba(18,39,43,.28),inset 0 -1px 0 var(--luz);transition:background .25s,border-color .25s}
+.campo input[type=checkbox]:checked{background:color-mix(in srgb,var(--accent) 72%,transparent);border-color:color-mix(in srgb,var(--accent) 60%,var(--borda))}
+.campo input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:30px;height:26px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.76) 55%,rgba(255,255,255,.9));border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1px 1px #fff,inset 0 -6px 8px -5px color-mix(in srgb,var(--accent) 35%,transparent),0 2px 6px rgba(8,18,20,.35);transition:translate .32s cubic-bezier(.3,1.35,.5,1),scale .18s}
+.campo input[type=checkbox]:checked::before{translate:20px 0}.campo input[type=checkbox]:active::before{scale:1.08 .94}
+.campo input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.campo input[type=checkbox],.campo input[type=checkbox]::before{transition:none}}
 /* o vidro cede ao toque */
 button,.btn{transition:scale .18s ease-out}button:not(.linha,.tocar):active,.btn:active{scale:.96}
 @media (prefers-reduced-motion:reduce){button,.btn{transition:none}button:active,.btn:active{scale:none!important}}
@@ -489,6 +512,7 @@ const DEFAULT_CFG={
   catsEntrada:[{id:"esalario",nome:"Salário"},{id:"eadiant",nome:"Adiantamento salarial"},{id:"eferias",nome:"Férias"},{id:"e13",nome:"13º salário"},{id:"ebonus",nome:"Bonificação"},{id:"eppr",nome:"PPR / PLR"},{id:"epresente",nome:"Presente"},
     {id:"eheranca",nome:"Herança"},{id:"erestituicao",nome:"Restituição de imposto"},{id:"evenda",nome:"Venda de bens"},{id:"efreela",nome:"Renda extra / freela"},{id:"eoutros",nome:"Outras entradas"}],
   reserva:{custo:null,guardado:0,aporte:300,inicio:"2027-01",colchao:1000,redirecionar:0.2,pequeno:30},
+  tagCor:true, /* etiquetas de categoria com cor própria (Ajustes > Categorias); false = só o nome */
   saldo:null, /* saldo inicial da conta: {valor,data,ja[]}, ver saldoAnterior */
   tema:"auto" /* "auto" (dia e noite pela hora) | "claro" | "escuro" */
 };
@@ -539,6 +563,7 @@ function mergeCfg(saved){
   /* tipos de entrada que chegaram com as entradas lançadas (salário, adiantamento…): acrescenta os que faltam */
   D.catsEntrada.forEach((k,i)=>{if(c.catsEntrada.some(x=>x.id===k.id))return;
     const o=c.catsEntrada.findIndex(x=>x.id==="eoutros");c.catsEntrada.splice(i<3?i:(o>=0?o:c.catsEntrada.length),0,clone(k))});
+  c.tagCor=c.tagCor!==false;
   if(!okYMD(c.ultimaCopia))delete c.ultimaCopia; /* dia da última cópia guardada (Ajustes > Guardar cópia) */
   if(!okYM(c.entradasDesde))delete c.entradasDesde; /* mês em que as entradas do mês passaram a ser confirmadas */
   const fr=(v,p)=>{v=Number(v);return v>=0&&v<=1?v:p};
@@ -578,6 +603,17 @@ const TABS=[
   ["ajustes","Ajustes",AJ_ICON]
 ];
 const catOf=id=>S.cfg.cats.find(c=>c.id===id);
+/* Cor da etiqueta: fixa para as categorias padrão (pelo id, então renomear não muda a cor). As criadas pela pessoa pegam, na
+   ordem em que foram criadas, as quatro cores livres (c17 a c20); da quinta em diante repetem as das padrão, de trás para a frente. */
+const COR_CAT=["moradia","mercado","transporte","saude","contas","educacao","impostos","restaurantes","lazer","compras","assinaturas","cuidados","viagens","presentes","reserva","dividas","objetivos"];
+function corCat(id){
+  const i=COR_CAT.indexOf(id);if(i>=0)return"c"+i;
+  const novas=S.cfg.cats.filter(k=>!COR_CAT.includes(k.id)),p=novas.findIndex(k=>k.id===id),n=p<0?novas.length:p; /* ainda não gravada: a cor que vai ganhar */
+  return"c"+(n<4?17+n:16-(n-4)%17);
+}
+/* resto: o que vem depois da etiqueta (objetivo, "Todo mês"), já com esc */
+const tagCat=(id,resto="")=>{const k=catOf(id);if(!k||!S.cfg.tagCor)return esc(k?.nome||"Sem categoria")+resto;return`<span class="tag ${corCat(id)}">${esc(k.nome)}</span>`+(resto&&`<span class="resto">${resto}</span>`)};
+const pontoCat=id=>S.cfg.tagCor?`<i class="cor ${corCat(id)}" aria-hidden="true"></i>`:"";
 const tipoOf=l=>catOf(l.cat)?.tipo||"Desejo";
 const objOf=id=>S.cfg.objetivos.find(o=>o.id===id);
 /* Pago com um objetivo: o dinheiro já saiu do caixa quando foi guardado, então não sai de novo. */
@@ -1150,7 +1186,7 @@ function viewConta(){
     ${u.emailVerified?NV.convites.length?"":`<p class="det">Nenhum convite para ${mail}. Se alguém convidou você, confira se usou este mesmo e-mail.</p>`
       :`<section class="bloco"><div class="linhas"><div class="linha"><span class="t">Recebeu um convite?</span><span class="det">Confirme seu e-mail</span>${botao("nv-verifiquei","Já confirmei")}</div></div>
         <p class="det">Enviamos um link para ${mail}. Olhe também no spam. Depois de confirmar, o convite aparece aqui.</p>${botaoLink("nv-reenviar","Reenviar e-mail")}</section>`}
-    ${nLoc?`<section class="bloco"><div class="linhas"><label class="linha uma campo"><span class="t">Levar o que há neste aparelho</span><input type="checkbox" id="nv-levar" checked></label></div><p class="det">${nLoc} ${nLoc===1?"lançamento":"lançamentos"} e os ajustes vão para a casa nova.</p></section>`:""}
+    ${nLoc?`<section class="bloco"><div class="linhas"><label class="linha uma campo"><span class="t">Levar o que há neste aparelho</span><input type="checkbox" role="switch" id="nv-levar" checked></label></div><p class="det">${nLoc} ${nLoc===1?"lançamento":"lançamentos"} e os ajustes vão para a casa nova.</p></section>`:""}
     ${botao("nv-criar","Começar uma casa nova")}${botaoLink("nv-logout","Sair da conta")}`);
 }
 /* Casa, em Ajustes: pessoas, convites à espera e convites recebidos. Cada linha abre uma folha. */
@@ -1441,7 +1477,7 @@ function viewHome(){
       ${enDia.map(x=>`<span class="chip good">Entra: ${esc(x.n)} +${brl(x.valor)}</span>`).join("")}
     </div>`}
     <div class="linhas">${diaLs.length?diaLs.map(l=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),
-        `${quem(l)?`<b>${esc(quem(l))}</b> · `:""}${esc(catOf(l.cat)?.nome||"Sem categoria")}${objTag(l)}`,l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`)).join("")
+        tagCat(l.cat,objTag(l)),l.valor,"",`data-act="edit" data-id="${esc(l.id)}"`)).join("")
       :`<div class="linha uma"><span class="t">Sem gastos ${dia>=td?"previstos":"lançados"}</span>${prox?`<button type="button" class="linkdia" data-act="dia" data-d="${prox}">Próximo: ${fmtDM(prox)}</button>`:""}</div>`}</div>
   </section>
   <section data-b="painel-reserva" class="linhas" aria-label="Reserva de emergência">
@@ -1470,7 +1506,7 @@ function listHTML(){
   const rec=S.tipoF==="sai"||S.catF?[]:aReceber(y,m).filter(p=>!q||p.nome.toLowerCase().includes(q)||(catEntOf(tipoDaPrevisao(p))?.nome||"").toLowerCase().includes(q));
   if(!ls.length&&!todas.length&&!rec.length)return `<section class="linhas"><div class="linha uma vazia"><span class="t">${busca?`Nada encontrado para “${esc(busca)}”`:S.catF?"Nada encontrado":`Sem ${S.tipoF==="ent"?"entradas":S.tipoF==="sai"?"saídas":"lançamentos"} neste mês`}</span>${busca?`<button type="button" class="linkdia" data-act="limparbusca">Limpar busca</button>`:""}</div></section>`;
   const fut=ls.filter(l=>l.data>td).sort((a,b)=>a.data.localeCompare(b.data)||b.valor-a.valor),ver=filtra||S.maisPagar||fut.length===4?fut:fut.slice(0,3);
-  const cat=l=>esc(catOf(l.cat)?.nome||"Sem categoria")+objTag(l)+repTag(l),item=(l,det)=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),det,l.valor,"sai",`data-act="edit" data-id="${esc(l.id)}"`);
+  const cat=l=>tagCat(l.cat,objTag(l)+repTag(l)),item=(l,det)=>linha(esc(l.desc||catOf(l.cat)?.nome||"Sem descrição"),det,l.valor,"sai",`data-act="edit" data-id="${esc(l.id)}"`);
   const dias={};ents.forEach(e=>(dias[e.data]=dias[e.data]||[]).push(entLinha(e)));
   ls.filter(l=>l.data<=td).sort((a,b)=>b.valor-a.valor).forEach(l=>(dias[l.data]=dias[l.data]||[]).push(item(l,(quem(l)?`<b>${esc(quem(l))}</b> · `:"")+cat(l))));
   const rot=d=>d===td?"Hoje":d===dateAdd(td,-1)?"Ontem":(p=>`${DIAS[(new Date(p.y,p.m,p.d).getDay()+6)%7]}, ${fmtDM(d)}`)(parseYMD(d)),ks=Object.keys(dias).sort().reverse();
@@ -1547,7 +1583,7 @@ function viewFluxo(){
     <div class="linhas"><div class="linha" id="leitura" aria-live="polite">${leitura(min.d,m,"Menor saldo do mês",min.saldo)}</div>
     ${f.ini>1?linha(`Saldo informado em ${fmtDM(c.saldo.data)}`,"",c.saldo.valor,c.saldo.valor<0?"neg":""):f.temSaldo&&f.anterior?linha("Saldo no início do mês","",f.anterior,f.anterior<0?"neg":""):""}
     ${f.per.map(P=>`<div class="linha larga"><span class="t">Dias ${P.de} a ${P.ate}</span><span class="v num ${P.sobra<0?"neg":""}">${brlUn(P.sobra)}</span><span class="det">Entram ${semRS(P.in)} · saem ${semRS(P.g)}</span></div>`).join("")}</div></section>
-  ${cats.length?`<section data-b="resumo-categorias" class="bloco"><h2>Para onde foi</h2><div class="linhas">${vis.map(k=>linhaBarra(esc(k.nome),k.v,cats[0].v,`data-act="vercat" data-cat="${esc(k.id)}"`)).join("")}
+  ${cats.length?`<section data-b="resumo-categorias" class="bloco"><h2>Para onde foi</h2><div class="linhas">${vis.map(k=>linhaBarra(tagCat(k.id),k.v,cats[0].v,`data-act="vercat" data-cat="${esc(k.id)}"`)).join("")}
     ${vis.length<cats.length?`<button type="button" class="linha uma mais" data-act="maiscat"><span class="t">Ver mais ${cats.length-vis.length}</span></button>`:""}</div></section>`:""}
   ${ren>0?`<section data-b="resumo-metas" class="bloco"><h2>Metas</h2><div class="linhas">${[["Essencial",c.metas.ess,1],["Desejo",c.metas.des,1],["Futuro",c.metas.fut,0]].map(meta).join("")}</div></section>`:""}</div>`;
 }
@@ -1705,10 +1741,13 @@ function folhaLimite(){
   const ver=()=>{const v=lerPct("#lim"),ok=Number.isFinite(v),q=$("#limr");q.textContent=ok?`No máximo ${brl(v/100*renda())} dos ${brl(renda())} do mês.`:"Informe de 0 a 100.";q.classList.toggle("erro",!ok);return v};
   ver();f.addEventListener("input",ver);
 }
-/* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela. */
+/* Nome e grupo são gravados ao sair do campo (handler de change com data-cat). Mudar o grupo leva a categoria para o lugar dela.
+   "Nova categoria" abre uma linha vazia no topo (S.catNova), que só vira categoria quando recebe um nome. Depois de gravada ela
+   fica onde está até a folha ser redesenhada: redesenhar no change engoliria o toque que tirou o foco do campo. */
 function folhaCats(){
   const T=["Essencial","Desejo","Futuro"],topo=$("#overlay .rola")?.scrollTop||0;
-  folha("catform","Categorias",`<div class="rola">${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(k=>`<div class="linha uma campo cat"><input aria-label="Nome da categoria" maxlength="40" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome)}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===t?"selected":""}>${g}</option>`).join("")}</select></div>`).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
+  const lin=k=>`<div class="linha uma campo cat">${pontoCat(k.id)}<input aria-label="Nome da categoria" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Nome da categoria" data-cat="${esc(k.id)}" data-field="nome" value="${esc(k.nome)}"><select aria-label="Grupo de ${esc(k.nome||"nova categoria")}" data-cat="${esc(k.id)}" data-field="tipo">${T.map(g=>`<option ${g===k.tipo?"selected":""}>${g}</option>`).join("")}</select></div>`;
+  folha("catform","Categorias",`<div class="linhas"><label class="linha uma campo"><span class="t">Etiquetas com cor própria</span><input type="checkbox" role="switch" id="tagcor" ${S.cfg.tagCor?"checked":""}></label></div><div class="rola">${S.catNova?`<p class="det grupo">Nova</p><div class="linhas">${lin(S.catNova)}</div>`:""}${T.map(t=>{const ks=S.cfg.cats.filter(k=>k.tipo===t);return ks.length?`<p class="det grupo">${t}</p><div class="linhas">${ks.map(lin).join("")}</div>`:""}).join("")}</div>${botao("addcat","Nova categoria")}`);
   $("#overlay .rola").scrollTop=topo;
 }
 function folhaGuardar(){folha("guardaform","Guardar cópia",`<p class="det">${S.lanc.length} ${S.lanc.length===1?"lançamento":"lançamentos"} e todos os ajustes.</p>${S.mode!=="db"?botao("bksave","Salvar arquivo")+botaoLink("bkcopy","Copiar como texto"):botao("bkcopy","Copiar como texto")}`)}
@@ -1887,13 +1926,13 @@ function openForm(l,pre){
   const o=$("#overlay"),oc=S.cfg.objCat,os=S.cfg.objetivos;
   const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?"selected":""}>${x}</option>`).join("");
   const grp=t=>`<optgroup label="${t}">${S.cfg.cats.filter(k=>k.tipo===t).map(k=>`<option value="${esc(k.id)}" ${l.cat===k.id?"selected":""}>${esc(k.nome)}</option>`).join("")}</optgroup>`;
-  const catFora=!!l.cat&&!topCats.includes(l.cat);
+  const catFora=!!l.cat&&!topCats.includes(l.cat),autor=S.tab==="lancamentos"?quem(l):""; /* quem lançou só aparece em Lançamentos */
   o.innerHTML=`<form class="sheet nova" id="lform" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
     ${topoForm("ft",novo?"Nova saída":"",novo?"":"Editar",novo?[["Saída",""],["Entrada","paraent"]]:null)}
-    ${!novo&&(quem(l)||fixo)?`<p class="det">${[quem(l)?"Lançado por "+esc(quem(l)):"",fixo?`Repete todo mês${l.ate?` até ${ymTxt(l.ate)}`:", sem data final"}`:""].filter(Boolean).join(" · ")}</p>`:""}
+    ${!novo&&(autor||fixo)?`<p class="det">${[autor?"Lançado por "+esc(autor):"",fixo?`Repete todo mês${l.ate?` até ${ymTxt(l.ate)}`:", sem data final"}`:""].filter(Boolean).join(" · ")}</p>`:""}
     ${!novo&&l.data>todayStr()?`<div class="linha uma campo"><span class="t">Vence ${quandoVence(l.data).toLowerCase()}</span><button type="button" class="linkdia" data-act="pagohoje">Paguei hoje</button></div>`:""}
     ${valorGrande("f-valor",l.valor)}
-    ${topCats.length?`<div class="opcoes" role="group" aria-label="Categoria">${topCats.map(id=>`<button type="button" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${esc(catOf(id).nome)}</button>`).join("")}<button type="button" data-act="outracat" aria-pressed="${catFora}">Outra</button></div>`:""}
+    ${topCats.length?`<div class="opcoes" role="group" aria-label="Categoria">${topCats.map(id=>`<button type="button" data-act="qcat" data-cat="${esc(id)}" aria-pressed="${l.cat===id}">${pontoCat(id)}${esc(catOf(id).nome)}</button>`).join("")}<button type="button" data-act="outracat" aria-pressed="${catFora}">Outra</button></div>`:""}
     <div class="linhas">
       <div class="linha uma campo" id="cat-linha" ${catFora||!topCats.length?"":"hidden"}><label class="t" for="f-cat">Categoria</label><select id="f-cat" required><option value="">Escolha…</option>${grp("Essencial")}${grp("Desejo")}${grp("Futuro")}</select></div>
       <div id="f-objwrap" ${l.cat===oc?"":"hidden"}>
@@ -2375,7 +2414,7 @@ document.addEventListener("click",async e=>{
   if(a==="plano")return openPlanoForm(t.dataset.foco);
   if(a==="maiscat"){S.maisCat=true;return doRender()}
   if(a==="mesano"){S.ym={y:S.ym.y,m:Number(t.dataset.m)};S.sub="caixa";syncHash();window.scrollTo(0,0);return doRender()}
-  const F5={metas:folhaMetas,limite:folhaLimite,cats:folhaCats,convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
+  const F5={metas:folhaMetas,limite:folhaLimite,cats:()=>{S.catNova=null;folhaCats()},convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
   if(a==="pessoa")return folhaPessoa(t.dataset.uid);
   if(a==="convpendente")return folhaPendente(t.dataset.email);
   if(a==="convrecebido")return folhaRecebido(t.dataset.id);
@@ -2450,14 +2489,17 @@ document.addEventListener("click",async e=>{
   }
   if(a==="addcat"){
     if(!cfgPronta())return;
-    const id="c"+uid().slice(1);S.cfg.cats.push({id,nome:"Nova categoria",tipo:"Desejo"});persistCfg();doRender();folhaCats();
-    setTimeout(()=>document.querySelector(`[data-cat="${id}"][data-field="nome"]`)?.select(),40);
+    if(!S.catNova){S.catNova={id:"c"+uid().slice(1),nome:"",tipo:"Desejo"};folhaCats()}
+    /* foco já no toque: depois de um tempo, o celular não abre o teclado */
+    $("#overlay .rola").scrollTop=0;document.querySelector(`[data-cat="${S.catNova.id}"][data-field="nome"]`).focus();
   }
 });
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){if(!S.q&&e.target.value)usar("busca");S.q=e.target.value;refreshList()}
   if(e.target.id==="nv-senha")critSenha();
 });
+/* "Concluído" no teclado grava o nome da categoria e fecha o teclado (sair do campo dispara o change) */
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset?.field==="nome"){e.preventDefault();e.target.blur()}});
 /* tocar no olho não tira o foco da senha (o teclado do celular não fecha) */
 document.addEventListener("mousedown",e=>{if(e.target.closest(".olho")&&document.activeElement?.id==="nv-senha")e.preventDefault()});
 document.addEventListener("change",e=>{
@@ -2467,11 +2509,22 @@ document.addEventListener("change",e=>{
     if(S.catF&&S.tipoF==="ent"){S.tipoF="";const d=ondeVidro();document.querySelectorAll("[data-act=tipof]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v==="")));deslizar(d)}
     refreshList();return}
   if(t.dataset.cat){
+    const nv=S.catNova;
+    if(nv&&nv.id===t.dataset.cat){
+      if(t.dataset.field==="tipo"){nv.tipo=t.value;return}
+      const nome=t.value.trim();if(!nome||!cfgPronta())return;
+      S.cfg.cats.push({...nv,nome});S.catNova=null;persistCfg();render();toast(`Categoria ${nome} criada.`);return;
+    }
     const k=catOf(t.dataset.cat);if(!k)return;
     if(!cfgPronta()){doRender();return}
-    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();return folhaCats()}
+    if(t.dataset.field==="nome"){const v=t.value.trim();if(!v){t.value=k.nome;return}k.nome=v}else{k.tipo=t.value;persistCfg();render();folhaCats();return document.querySelector(`[data-cat="${k.id}"][data-field="tipo"]`)?.scrollIntoView({block:"nearest"})}
     persistCfg();render();return;
   }
+  if(t.id==="tagcor"){if(!cfgPronta()){t.checked=S.cfg.tagCor;return}S.cfg.tagCor=t.checked;persistCfg();render();folhaCats();
+    /* a folha foi redesenhada com o botão já no lugar novo: aqui ele só desliza até lá */
+    const b=$("#tagcor"),pos=[{translate:"0 0"},{translate:"20px 0"}];
+    if(b.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches)try{b.animate(S.cfg.tagCor?pos:pos.reverse(),{duration:320,easing:"cubic-bezier(.3,1.35,.5,1)",pseudoElement:"::before"})}catch{}
+    b.focus({focusVisible:t.matches(":focus-visible")});return}
   if(t.id==="tema"){if(!cfgPronta()){t.value=S.cfg.tema;return}temaTeste="";S.cfg.tema=t.value;applyTema(S.cfg.tema,true);persistCfg()}
 });
 routeHash();
