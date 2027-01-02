@@ -390,9 +390,53 @@ body{--cor:var(--accent)}
 button,.btn{transition:scale .18s ease-out}button:not(.linha,.tocar):active,.btn:active{scale:.96}
 @media (prefers-reduced-motion:reduce){button,.btn{transition:none}button:active,.btn:active{scale:none!important}}
 @media (max-width:359px){.opcoes.seg button{padding:0 8px}.opcoes.tipos button{padding:0}.pnl-topo{gap:8px}.dia-topo div{gap:2px}.dia-topo h2{letter-spacing:-.035em}.tela-painel .mesnav .linkdia{padding:0 7px}.tela-painel .gear{width:36px!important;height:36px!important}.tela-painel :is(.mesnav button:not(.linkdia),.dia-topo button){width:28px;height:28px}.tela-painel .fechar{width:32px!important;height:32px!important}}
+/* ===== Foto de fundo (Ajustes > Imagem de fundo) =====
+   Só vale com body.com-foto; sem foto o app fica como é. Vidro cristal: em vez de cobrir a foto com uma cor, cada caixa só diminui
+   a luz que passa por ela (--b, calculado em ajustarVidro() pelo trecho da foto que está atrás). Texto branco de dia e de noite;
+   cor só em botões, etiquetas e valores. */
+#fundo .foto{position:absolute;inset:0;background-size:cover;background-position:var(--fx,50%) var(--fy,50%);animation:zoom 90s ease-in-out infinite alternate;display:none}
+#fundo .foto::after{content:"";position:absolute;inset:0;background:rgba(13,26,29,0);transition:background 1.5s}
+[data-tema="escuro"] #fundo .foto::after{background:rgba(13,26,29,.3)} /* o mesmo .3 de ajustarVidro() */
+.com-foto #fundo .foto{display:block}.com-foto #fundo svg{display:none}html:has(body.com-foto){background:#0D1A1D!important}
+@media (prefers-reduced-motion:reduce){#fundo .foto{animation:none}#fundo .foto::after{transition:none}}
+body.tela-painel.com-foto,:root[data-tema="escuro"] body.tela-painel.com-foto{color-scheme:dark;
+  --bg:#0D1A1D;--surface:#14252A;--surface-2:#192D32;--ink:#fff;--ink-2:#fff;--accent:#A5E3DF;--accent-ink:#0D1A1D;--accent-soft:#1B3B40;
+  --good:#fff;--warn:#FFD9B0;--bad:#FFD9D2;--good-soft:#1B3325;--warn-soft:#3A2D12;--bad-soft:#3B1F1C;
+  --vidro:rgba(13,26,29,.3);--vidro-2:rgba(13,26,29,.3);--borda:rgba(255,255,255,.38);--luz:rgba(255,255,255,.75);--line:rgba(255,255,255,.28);--brilho:.05;--barra:#0D1A1D;--folha:rgba(13,26,29,.3)}
+:root[data-tema="escuro"] body.tela-painel.com-foto{--accent:#FFB061}
+.tela-painel.com-foto .lanc,[data-tema="escuro"] .tela-painel.com-foto .lanc{--sai:#FFD9D2;--entra:#C9F7D8}
+.tela-painel.com-foto .fluxo{--traco:#fff}.tela-painel.com-foto .painel-dia .chip{background:var(--vidro-2)}
+.com-foto :is(.pnl,.sheet,#tabbar,#rail){text-shadow:0 1px 3px rgba(0,0,0,.4)}.com-foto :is(.tag,.moedas){text-shadow:none}
+.com-foto .linha.mais .t,.com-foto .conta-hoje .big.neg,.com-foto .conta-hoje .big.neg .un{color:#fff}
+.com-foto .conta-hoje .sit.ruim{width:fit-content;padding:4px 12px;margin:8px 0 8px -4px;border-radius:16px;color:#FFD9D2;background:rgba(96,18,10,.72);text-shadow:none}
+[data-tema="escuro"] .com-foto .conta-hoje .sit.ruim{color:#FFB061;background:rgba(40,22,6,.78)}
+.tela-painel.com-foto :is(.btn,#fab,.linkbtn2,.linkdia,.gear,.fechar,.mesnav button,.dia-topo button),.com-foto :is(.opcoes,#tabbar,#rail,.strip) :is([aria-pressed="true"],[aria-current="page"])::before{
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--cor) 8%,rgba(13,26,29,.62))}
+/* a redução de luz fica no fundo da caixa, não no filtro: se o navegador falhar no desfoque (o Chrome às vezes falha em caixa quase fora da tela), o texto continua legível */
+.com-foto :is(.pnl-topo,.pnl>.livre,.pnl>.linhas,.painel-dia,.pnl>.aviso,.bloco,#list>.linhas,.busca,.pnl>.opcoes.seg,.pnl>.chips .chip),.tela-painel.com-foto #rail,.fquadro i{background:rgba(1,2,2,calc(1 - .94*var(--b,.5)))!important}
+.com-foto :is(.pnl-topo,.pnl>.livre,.pnl>.linhas,.painel-dia,.pnl>.aviso,#rail,.bloco,#list>.linhas,.busca,.pnl>.chips .chip,.pnl>.opcoes.seg,.pnl>.linkbtn2,.pnl>.btn,.pnl form>.btn),.fquadro i{-webkit-backdrop-filter:blur(7px) saturate(1.5)!important;backdrop-filter:blur(7px) saturate(1.5)!important}
+/* folha e barra de abas têm conteúdo por trás: desfoque maior para os textos não se misturarem */
+.tela-painel.com-foto #tabbar{background:rgba(13,26,29,.66)}.tela-painel.com-foto .sheet{background:rgba(5,10,11,calc(1 - .75*var(--b,.5)))!important}
+.com-foto :is(#tabbar,.sheet){-webkit-backdrop-filter:blur(28px) saturate(1.5)!important;backdrop-filter:blur(28px) saturate(1.5)!important}
+/* o que é texto solto sobre o desenho ganha vidro próprio */
+.com-foto :is(.pnl-topo,.pnl>.livre){border:1px solid var(--borda);box-shadow:inset 0 1px 0 var(--luz);margin:0}
+.com-foto .pnl-topo{border-radius:28px;height:56px;padding:0 7px 0 15px}.com-foto .pnl-topo:has(>button:first-child){padding-left:7px}
+.com-foto .pnl>.livre{border-radius:24px;padding:15px}.com-foto .livre p{text-wrap:balance}
+.com-foto :is(.pnl-topo .gear,.mesnav button){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (min-width:900px){.com-foto .pnl-topo{padding-right:15px}}
+.com-foto .busca input::placeholder{color:rgba(255,255,255,.8);opacity:1}
+/* folha "Imagem de fundo": a tela em miniatura, para enquadrar arrastando */
+.fcorpo{display:grid;gap:16px}.centro{text-align:center}
+.fquadro{position:relative;margin:0 auto;border-radius:24px;overflow:hidden;border:1px solid var(--borda);background-size:cover;touch-action:none;cursor:grab;box-shadow:0 2px 12px rgba(18,39,43,.2)}
+.fquadro:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[data-tema="escuro"] .fquadro::after{content:"";position:absolute;inset:0;background:rgba(13,26,29,.3)}
+.fquadro i{position:absolute;z-index:1;left:7%;right:7%;border-radius:12px;border:1px solid rgba(255,255,255,.38);color:#fff;font:700 24px/1 var(--font-head);display:flex;align-items:center;padding:0 10px}
+.fquadro i:nth-child(1){top:5%;height:8%}.fquadro i:nth-child(2){top:16%;height:24%}.fquadro i:nth-child(3){top:64%;height:30%}
+.mini{display:inline-block;width:32px;height:32px;border-radius:8px;background-size:cover;background-position:center;border:1px solid var(--borda);vertical-align:middle}
 </style>
 
 <div id="fundo" aria-hidden="true">
+  <div class="foto"></div>
   <svg class="fdia" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#E3EFF0"/><stop offset=".5" stop-color="#F5F8F7"/><stop offset="1" stop-color="#DDEFE3"/></linearGradient></defs>
     <rect width="390" height="844" fill="url(#ceu)"/><circle cx="318" cy="330" r="54" fill="#F6EAD0"/>
     <path d="M0 430Q90 350 200 410T390 380V844H0z" fill="#B9D8DB"/><path d="M0 540Q130 450 250 530T390 500V844H0z" fill="#9CCBB0"/><path d="M0 680Q110 600 240 660T390 620V844H0z" fill="#7FB3B8"/></svg>
@@ -1307,7 +1351,7 @@ document.addEventListener("click",async e=>{
    em config/uso-<aparelho> (casa ou Claude), para somar os celulares. Para remover: apague esta seção, a linha "Copiar contagem de uso" em
    Ajustes, as chamadas usoTela/usar e os data-b das telas. */
 const USO_KEY="caixa-reserva-uso",USO_DIAS=14;
-const USO_ACOES=["novo","saldo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","plano","cats","editfixa","newfixa","metas","limite"];
+const USO_ACOES=["novo","saldo","paraent","recebi","pagohoje","edit","editent","prev","next","today","dia","diaprev","dianext","tipof","fmais","impabrir","bkcopy","bksave","bkpaste","newobj","editobj","objguardar","plano","cats","editfixa","newfixa","metas","limite","fundo"];
 let USO=null,usoT=null,usoAgora="",usoVistos=new Set(),usoAntes=[],usoSaiu=0;
 function usoLer(){
   if(USO)return USO;
@@ -1709,6 +1753,107 @@ document.addEventListener("submit",ev=>{
   Object.assign(S.cfg.reserva,q);persistCfg();closeForm();toast("Plano salvo.");render();
 });
 
+/* ============ foto de fundo ============
+   Uma por aparelho: fica no IndexedDB deste navegador e não vai para a nuvem, para o backup nem para a configuração da casa.
+   FOTO = {url, buf, iw, ih, x, y, gw, gh, g}: x e y são o enquadramento (background-position, em %); g é a foto reduzida a uma
+   grade de médias, usada para saber quanta luz há atrás de cada caixa. */
+let FOTO=null,FNOVA=null;
+const bdFoto=(modo,f)=>new Promise((ok,erro)=>{
+  const q=indexedDB.open("caixa-reserva-fundo",1);q.onupgradeneeded=()=>q.result.createObjectStore("foto");q.onerror=q.onblocked=()=>erro(q.error);
+  q.onsuccess=()=>{const d=q.result;try{const t=d.transaction("foto",modo),p=f(t.objectStore("foto"));t.oncomplete=()=>{d.close();ok(p.result)};t.onerror=t.onabort=()=>{d.close();erro(t.error)}}catch(e){d.close();erro(e)}};
+});
+const abrirImg=url=>new Promise((ok,erro)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=erro;im.src=url});
+async function montarFoto(buf,x=50,y=50){
+  const url=URL.createObjectURL(new Blob([buf],{type:"image/jpeg"}));
+  try{
+    const im=await abrirImg(url),iw=im.naturalWidth,ih=im.naturalHeight,k=64/Math.max(iw,ih);let w=iw,h=ih,o=im;
+    const passo=(W,H)=>{const q=document.createElement("canvas");q.width=W;q.height=H;q.getContext("2d",{willReadFrequently:true}).drawImage(o,0,0,W,H);o=q;w=W;h=H};
+    while(w*.5>iw*k)passo(Math.max(1,Math.round(w/2)),Math.max(1,Math.round(h/2)));
+    passo(Math.max(1,Math.round(iw*k)),Math.max(1,Math.round(ih*k)));
+    return{url,buf,iw,ih,x,y,gw:w,gh:h,g:o.getContext("2d").getImageData(0,0,w,h).data};
+  }catch(e){URL.revokeObjectURL(url);throw e}
+}
+/* reduz para 2000 px e regrava em JPEG: fica leve e sem a localização que vem na foto */
+async function lerFoto(arq){
+  const url=URL.createObjectURL(arq);
+  try{
+    const im=await abrirImg(url),k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.82));if(!b)throw Error("foto");
+    return await montarFoto(await b.arrayBuffer());
+  }finally{URL.revokeObjectURL(url)}
+}
+const soltarFoto=f=>{if(f&&f.url!==FOTO?.url&&f.url!==FNOVA?.url)URL.revokeObjectURL(f.url)};
+function pintarFoto(){
+  const e=$("#fundo .foto");e.style.backgroundImage=FOTO?`url("${FOTO.url}")`:"";
+  if(FOTO){e.style.setProperty("--fx",FOTO.x+"%");e.style.setProperty("--fy",FOTO.y+"%")}
+  ligarFoto();
+}
+/* entrada e primeiro uso têm perguntas soltas sobre o fundo: ali continua o desenho */
+function ligarFoto(){document.body.classList.toggle("com-foto",!!FOTO&&!!$("#view .pnl")&&!$("#view .pu"));corDaBarra();ajustarVidro()}
+const canal=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4},lumi=p=>.2126*canal(p[0])+.7152*canal(p[1])+.0722*canal(p[2]);
+const contraste=(a,b)=>{a=lumi(a);b=lumi(b);return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+const CAIXAS=".pnl-topo,.pnl>.livre,.pnl>.linhas,.painel-dia,.pnl>.aviso,#rail,.bloco,#list>.linhas,.busca,.pnl>.chips .chip,.pnl>.opcoes.seg,.sheet",ESCURO=[13,26,29];
+/* luz que a caixa em r deixa passar (0 a 1): o máximo que mantém o texto legível sobre o trecho mais claro da foto f atrás dela.
+   A foto cobre a área A. A folga em volta cobre o desfoque e o zoom lento do fundo. */
+function luzDaCaixa(f,A,r,cor,veu,folga){
+  const e=Math.max(A.width/f.iw,A.height/f.ih),W=f.iw*e,H=f.ih*e,ox=A.left+(A.width-W)*f.x/100,oy=A.top+(A.height-H)*f.y/100;
+  const lim=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v*n))),X=x=>lim((x-ox)/W,f.gw),Y=y=>lim((y-oy)/H,f.gh);
+  let m=0,ml=-1;
+  for(let j=Y(r.top-folga);j<=Y(r.bottom+folga);j++)for(let i=X(r.left-folga);i<=X(r.right+folga);i++){const q=(j*f.gw+i)*4,l=.2126*f.g[q]+.7152*f.g[q+1]+.0722*f.g[q+2];if(l>ml){ml=l;m=q}}
+  const p=[0,1,2].map(i=>f.g[m+i]*(1-veu)+ESCURO[i]*veu);
+  let b=1;while(b>.25&&contraste(p.map(v=>v*b*.94),cor)<6)b-=.02;
+  return b.toFixed(2);
+}
+function ajustarVidro(){
+  if(!FOTO||!document.body.classList.contains("com-foto"))return;
+  const noite=document.documentElement.dataset.tema==="escuro"?.3:0,A=$("#fundo").getBoundingClientRect(),lidos=[];
+  for(const c of document.querySelectorAll(CAIXAS)){
+    const r=c.getBoundingClientRect();if(r.bottom<-40||r.top>A.height+40)continue;
+    const cor=c.querySelector(".v.sai,.v.pos,.big.sai,.big.ent,.neg,.tipos,.erro")?[255,217,210]:[255,255,255];
+    lidos.push([c,luzDaCaixa(FOTO,A,r,cor,c.matches(".sheet")?1-(1-noite)*.68:noite,24)]); /* .68: o véu atrás da folha já escurece */
+  }
+  for(const[c,b]of lidos)if(c.style.getPropertyValue("--b")!==b)c.style.setProperty("--b",b);
+}
+{let q=0;const pedir=()=>{if(FOTO&&!q)q=requestAnimationFrame(()=>{q=0;ajustarVidro()})};
+ addEventListener("scroll",pedir,{passive:true});addEventListener("resize",pedir);
+ new MutationObserver(()=>{if(FOTO)ajustarVidro()}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(()=>ajustarVidro()).observe(document.documentElement,{attributes:true,attributeFilter:["data-tema"]});}
+(async()=>{try{const d=await bdFoto("readonly",t=>t.get("atual"));if(d&&!FOTO){FOTO=await montarFoto(d.buf,d.x,d.y);pintarFoto();if(S.tab==="ajustes")render()}}catch{}})();
+function folhaFundo(){
+  const f=FNOVA,larg=Math.min(innerWidth,1600),k=Math.min(280/larg,320/innerHeight);
+  folha("fundoform","Imagem de fundo",`<div class="fcorpo">${f?`<div class="fquadro" tabindex="0" role="img" aria-label="Enquadrar a foto: arraste ou use as setas" style="width:${Math.round(larg*k)}px;height:${Math.round(innerHeight*k)}px;background-image:url('${f.url}');background-position:${f.x}% ${f.y}%"><i></i><i>R$ 959</i><i></i></div><p class="det centro">Arraste para enquadrar. Só aparece neste aparelho.</p><button type="submit" class="btn">Usar esta foto</button>`
+    :`<p class="det">A foto fica atrás das telas, só neste aparelho. O vidro se ajusta para os textos continuarem legíveis.</p>`}
+    <label class="${f?"linkbtn2":"btn"} arq">${f?"Trocar foto":"Escolher foto"}<input type="file" id="fundoarq" class="sr" accept="image/*"></label>${FOTO?'<button type="button" class="linkbtn2 perigo" data-act="fundotirar">Voltar ao fundo original</button>':""}</div>`,f?".fquadro":null,()=>usarFoto(FNOVA));
+  const q=$(".fquadro");if(!q)return;
+  const veu=document.documentElement.dataset.tema==="escuro"?.3:0;
+  const por=(x,y)=>{f.x=Math.max(0,Math.min(100,x));f.y=Math.max(0,Math.min(100,y));q.style.backgroundPosition=`${f.x}% ${f.y}%`;
+    const A=q.getBoundingClientRect();for(const i of q.children)i.style.setProperty("--b",luzDaCaixa(f,A,i.getBoundingClientRect(),[255,255,255],veu,4))};
+  /* quanto sobra da foto em cada direção, em px da miniatura: o dedo move a foto exatamente o que andou */
+  const A=q.getBoundingClientRect(),e=Math.max(A.width/f.iw,A.height/f.ih),sx=f.iw*e-A.width,sy=f.ih*e-A.height,pct=(d,s)=>s>1?d/s*100:0;
+  let p=null;
+  q.onpointerdown=ev=>{p={X:ev.clientX,Y:ev.clientY,x:f.x,y:f.y};q.setPointerCapture(ev.pointerId)};
+  q.onpointermove=ev=>{if(p)por(p.x-pct(ev.clientX-p.X,sx),p.y-pct(ev.clientY-p.Y,sy))};
+  q.onpointerup=q.onpointercancel=()=>{p=null};
+  q.onkeydown=ev=>{const d={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[ev.key];if(d){ev.preventDefault();por(f.x+d[0],f.y+d[1])}};
+  por(f.x,f.y);
+}
+async function escolherFoto(arq){
+  if(!arq)return;let f;
+  try{f=await lerFoto(arq)}catch{toast("Não foi possível abrir essa imagem. Tente outra foto.");return}
+  if(!$("#fundoform")){URL.revokeObjectURL(f.url);return} /* fechou a folha enquanto a foto abria */
+  const a=FNOVA;FNOVA=f;soltarFoto(a);folhaFundo();
+}
+async function usarFoto(f){
+  const a=FOTO;FOTO=f;FNOVA=null;soltarFoto(a);
+  closeForm();pintarFoto();render();
+  try{
+    await bdFoto("readwrite",t=>f?t.put({buf:f.buf,x:f.x,y:f.y},"atual"):t.delete("atual"));
+    toast(f?"Imagem de fundo salva.":"Fundo original de volta.");
+  }catch{toast(f?"A foto não coube neste aparelho: ela some ao fechar o app.":"Não foi possível apagar a foto deste aparelho.")}
+}
+
 /* ============ AJUSTES ============ */
 function viewAjustes(){
   const c=S.cfg,fx=fixas(),pc=v=>Math.round(v*100)+"%",rep=S.ent.filter(e=>!e.prev&&e.rep!=="nao");
@@ -1721,7 +1866,8 @@ function viewAjustes(){
   <section class="bloco"><h2>Preferências</h2><div class="linhas">${ajLinha("metas","Metas",`<span class="lg">Essencial ${pc(c.metas.ess)}, desejo ${pc(c.metas.des)}, futuro ${pc(c.metas.fut)}</span><span class="cu">${pc(c.metas.ess)}, ${pc(c.metas.des)} e ${pc(c.metas.fut)}</span>`)}
     ${fx.length>1?ajLinha("limite","Gastar até "+esc(fx[1].nome),`No máximo ${pc(c.limite)} da renda`,renda()>0?brlUn(r2(c.limite*renda())):pc(c.limite)):""}
     ${ajLinha("cats","Categorias",c.cats.length+" categorias")}
-    ${campo("tema","Aparência",`<select id="tema">${TEMAS.map(([k,n])=>`<option value="${k}" ${c.tema===k?"selected":""}>${n}</option>`).join("")}</select>`)}</div></section>
+    ${campo("tema","Aparência",`<select id="tema">${TEMAS.map(([k,n])=>`<option value="${k}" ${c.tema===k?"selected":""}>${n}</option>`).join("")}</select>`)}
+    ${ajLinha("fundo","Imagem de fundo","",FOTO?`<span class="mini" role="img" aria-label="Foto escolhida" style="background-image:url('${FOTO.url}')"></span>`:"Nenhuma")}</div></section>
   <section class="bloco"><h2>Seus dados</h2><div class="linhas">${ajLinha("guardar","Guardar cópia",copiaTxt())}${ajLinha("restaurar","Restaurar cópia")}${ajLinha("impabrir","Trazer de planilha")}${ajLinha("usocopiar","Copiar contagem de uso",(usoAtivo()?"Conta até ":"Terminou em ")+fmtDM(usoFimEm(usoLer())))}</div></section></div>`;
 }
 const copiaTxt=()=>{const d=S.cfg.ultimaCopia,td=todayStr();
@@ -1844,7 +1990,7 @@ function doRender(){
   $("#rail").innerHTML=`<div class="brand">${NOME_APP}</div>`+(S.ready?`<button type="button" class="btn rail-novo" data-act="novo">${ICON('<path d="M12 5v14M5 12h14"/>')}Novo lançamento</button>`:"")+navHTML();
   const y=window.scrollY;
   $("#view").innerHTML=`<div style="display:grid;gap:16px">${currentView()}</div>`;
-  document.body.classList.toggle("tela-painel",!!$("#view .pnl"));corDaBarra();
+  document.body.classList.toggle("tela-painel",!!$("#view .pnl"));ligarFoto();
   window.scrollTo(0,y);
   overlayDe=abriu()||overlayDe;focado()?.focus({preventScroll:true});
   const sn=semNav();$("#tabbar").hidden=$("#rail").hidden=sn;$("#shell").classList.toggle("sem-nav",sn);
@@ -2414,7 +2560,8 @@ document.addEventListener("click",async e=>{
   if(a==="plano")return openPlanoForm(t.dataset.foco);
   if(a==="maiscat"){S.maisCat=true;return doRender()}
   if(a==="mesano"){S.ym={y:S.ym.y,m:Number(t.dataset.m)};S.sub="caixa";syncHash();window.scrollTo(0,0);return doRender()}
-  const F5={metas:folhaMetas,limite:folhaLimite,cats:()=>{S.catNova=null;folhaCats()},convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
+  if(a==="fundotirar")return usarFoto(null);
+  const F5={fundo:()=>{const v=FNOVA;FNOVA=FOTO&&{...FOTO};soltarFoto(v);folhaFundo()},metas:folhaMetas,limite:folhaLimite,cats:()=>{S.catNova=null;folhaCats()},convidar:folhaConvidar,guardar:folhaGuardar,restaurar:folhaRestaurar}[a];if(F5)return F5();
   if(a==="pessoa")return folhaPessoa(t.dataset.uid);
   if(a==="convpendente")return folhaPendente(t.dataset.email);
   if(a==="convrecebido")return folhaRecebido(t.dataset.id);
@@ -2525,6 +2672,7 @@ document.addEventListener("change",e=>{
     const b=$("#tagcor"),pos=[{translate:"0 0"},{translate:"20px 0"}];
     if(b.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches)try{b.animate(S.cfg.tagCor?pos:pos.reverse(),{duration:320,easing:"cubic-bezier(.3,1.35,.5,1)",pseudoElement:"::before"})}catch{}
     b.focus({focusVisible:t.matches(":focus-visible")});return}
+  if(t.id==="fundoarq")return escolherFoto(t.files[0]);
   if(t.id==="tema"){if(!cfgPronta()){t.value=S.cfg.tema;return}temaTeste="";S.cfg.tema=t.value;applyTema(S.cfg.tema,true);persistCfg()}
 });
 routeHash();
