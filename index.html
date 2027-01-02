@@ -701,7 +701,7 @@ function extrasDoMes(y,m){
     if(!ok)return;
     const data=ymd(y,m,Math.min(p.d,last));
     if(e.ate&&data>e.ate)return;
-    out.push({id:e.id,data,desc:e.desc,cat:e.cat,valor:e.valor});
+    out.push({id:e.id,data,desc:e.desc,cat:e.cat,valor:e.valor,rep:e.rep,por:e.por});
   });
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
@@ -1536,13 +1536,14 @@ function filteredLanc(){
   if(S.tipoF==="ent")return[];
   return monthLanc(y,m).filter(l=>(!S.catF||l.cat===S.catF)&&(!q||(l.desc||"").toLowerCase().includes(q)||(catOf(l.cat)?.nome||"").toLowerCase().includes(q)));
 }
-/* Entradas lançadas no mês (só as de uma vez: salário confirmado, presente…). As que repetem ficam em Ajustes. */
+/* Entradas do mês: as de uma vez (salário confirmado, presente…) e as que se repetem, na data deste mês. Tocar numa que se
+   repete abre a entrada original, a mesma de Ajustes. */
 function filteredEnt(){
   const {y,m}=S.ym,q=S.q.trim().toLowerCase(),mk=`${y}-${pad(m+1)}`;
   if(S.tipoF==="sai"||S.catF)return[];
-  return S.ent.filter(e=>e.rep==="nao"&&e.data.startsWith(mk)&&(!q||(e.desc||"").toLowerCase().includes(q)||(catEntOf(e.cat)?.nome||"").toLowerCase().includes(q)));
+  return S.ent.filter(e=>e.rep==="nao"&&e.data.startsWith(mk)).concat(extrasDoMes(y,m).filter(e=>e.rep!=="nao")).filter(e=>(!q||(e.desc||"").toLowerCase().includes(q)||(catEntOf(e.cat)?.nome||"").toLowerCase().includes(q)));
 }
-const entLinha=(e,det)=>linha(esc(e.desc||catEntOf(e.cat)?.nome||"Entrada"),(quem(e)?`<b>${esc(quem(e))}</b> · `:"")+(det||esc(catEntOf(e.cat)?.nome||"Entrada")),e.valor,"pos",`data-act="editent" data-id="${esc(e.id)}"`,"+");
+const entLinha=(e,det)=>linha(esc(e.desc||catEntOf(e.cat)?.nome||"Entrada"),(quem(e)?`<b>${esc(quem(e))}</b> · `:"")+(det||esc(catEntOf(e.cat)?.nome||"Entrada"))+(e.rep==="mes"?" · Todo mês":e.rep==="ano"?" · Todo ano":""),e.valor,"pos",`data-act="editent" data-id="${esc(e.id)}"`,"+");
 function listHTML(){
   const td=todayStr(),{y,m}=S.ym,busca=S.q.trim(),q=busca.toLowerCase(),filtra=busca||S.catF||S.tipoF;
   const ls=filteredLanc(),todas=filteredEnt(),ents=todas.filter(e=>e.data<=td),entFut=todas.filter(e=>e.data>td).sort((a,b)=>a.data.localeCompare(b.data));
@@ -2198,7 +2199,8 @@ document.addEventListener("submit",async ev=>{
   if(!definirSaldo(v,ja)){bt.disabled=false;return}
   closeForm();toast("Saldo salvo.");render();
 });
-document.addEventListener("input",e=>{const v=e.target.closest?.(".valor");if(v){const n=e.target.value.length;v.classList.toggle("longo",n>8);v.classList.toggle("grande",n>9)}});
+const ajustarValor=i=>{const v=i.closest?.(".valor");if(v){const n=i.value.length;v.classList.toggle("longo",n>8);v.classList.toggle("grande",n>9)}};
+document.addEventListener("input",e=>ajustarValor(e.target));
 function openFixaForm(x){
   const novo=!x,n=S.cfg.fixas.length;
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}
@@ -2344,7 +2346,7 @@ document.addEventListener("change",e=>{
     if(!prev)return;
     $("#f-cat").value=prev.cat;$("#f-forma").value=prev.forma||$("#f-forma").value;$("#f-mot").value=prev.motivo||$("#f-mot").value;
     if(prev.cat===S.cfg.objCat&&prev.obj&&$("#f-obj")&&objOf(prev.obj))$("#f-obj").value=prev.obj;syncObjForm();
-    if(!$("#f-valor").value)$("#f-valor").value=moneyIn(prev.valor);
+    if(!$("#f-valor").value){$("#f-valor").value=moneyIn(prev.valor);ajustarValor($("#f-valor"))}
     syncResumo();
   }
 });
