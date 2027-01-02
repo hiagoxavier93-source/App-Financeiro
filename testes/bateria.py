@@ -3115,6 +3115,40 @@ def contagem_de_uso_so_nomes_e_quantidades(p):
     c.close()
 
 
+@teste
+def etiquetas_de_categoria_com_cor_propria(p):
+    cats = [{"id": f"novo{i}", "nome": f"Nova {i}", "tipo": "Desejo"} for i in range(5)]
+    base = Ctx(p); cfg = base.ev("S.cfg"); base.close()
+    cfg["cats"] += cats; cfg["cats"][-5]["nome"] = "<b>Pets</b>"
+    lanc = [{"id": "a", "data": "2026-12-06", "desc": "Aluguel", "cat": "moradia", "valor": 900, "forma": "Pix", "motivo": "Necessidade", "por": "u1"},
+            {"id": "b", "data": "2026-12-06", "desc": "Ração", "cat": "novo0", "valor": 80, "forma": "Pix", "motivo": "Necessidade", "por": "u2"},
+            {"id": "x", "data": "2026-12-06", "desc": "Antigo", "cat": "sumiu", "valor": 10, "forma": "Pix", "motivo": "Necessidade", "por": "u1"}]
+    c = Ctx(p, seed(cfg=cfg, lanc=lanc))
+    # cada categoria padrão e as quatro primeiras criadas têm cor diferente, legível, e renomear não muda a cor
+    cores = c.ev("""S.cfg.cats.map(k=>{const e=document.createElement('span');e.className='tag '+corCat(k.id);document.body.append(e);const s=getComputedStyle(e),r=[s.backgroundColor,s.color];e.remove();return r})""")
+    assert len({x[0] for x in cores[:21]}) == 21, cores
+    def lum(s):
+        v = [int(x) / 255 for x in re.findall(r"\d+", s)[:3]]
+        v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    for f, t in cores:
+        a, b = sorted((lum(f), lum(t)))
+        assert (b + .05) / (a + .05) >= 4.5, f"etiqueta ilegível: {t} sobre {f}"
+    assert c.ev("(()=>{const a=corCat('moradia');catOf('moradia').nome='Casa';const b=corCat('moradia');catOf('moradia').nome='Moradia';return a===b})()")
+    # casa com duas pessoas: o Painel não mostra quem lançou, nem ao abrir o lançamento; Lançamentos e o total do ano mostram
+    c.ev("(()=>{NV.estado='ok';NV.user={uid:'u1'};NV.casa={membros:['u1','u2'],emails:[],pessoas:{u1:{nome:'Hiago'},u2:{nome:'Ana'}}};S.mode='nuvem';setTab('painel')})()")
+    t = c.txt(".painel-dia")
+    assert "Hiago" not in t and "Ana" not in t and "Moradia" in t and "<b>Pets</b>" in t and "Sem categoria" in t, t
+    assert c.ev("document.querySelectorAll('.painel-dia .tag').length") == 2
+    c.pg.click(".painel-dia [data-act=edit][data-id=a]"); assert "Lançado por" not in c.txt("#lform")
+    assert c.ev("!!document.querySelector('[data-act=qcat][data-cat=moradia] .cor.c0')"); c.ev("closeForm()")
+    c.tab("lancamentos"); t = c.txt("#sec-pagos"); assert "Hiago · Moradia" in t and "Ana · <b>Pets</b>" in t, t
+    c.pg.click("#sec-pagos [data-act=edit][data-id=a]"); assert "Lançado por Hiago" in c.txt("#lform"); c.ev("closeForm()")
+    c.tab("padroes"); t = c.txt("[data-b=padroes-pessoa]"); assert "Quem lançou" in t and "Hiago" in t and "Ana" in t, t
+    assert not c.erros, c.erros
+    c.close()
+
+
 def main():
     so = sys.argv[1:]
     falhas = 0
