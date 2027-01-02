@@ -20,7 +20,7 @@ App de controle financeiro pessoal em **um único arquivo HTML** (`index.html`, 
 | `testes/smoke.py` | Teste de fumaça com Playwright (Python). |
 | `testes/bateria.py` | Bateria de testes de regressão (Playwright, Python). |
 | `README.md` | Como usar no celular, backup e publicação no GitHub Pages. |
-| `manifest.webmanifest`, `icons/` | Instalação como app (PWA). `icons/icon.svg` é a fonte dos PNG. |
+| `manifest.webmanifest`, `icons/` | Instalação como app (PWA). `icons/moeda.svg` é a fonte dos PNG. Ao trocar o desenho, troque também o nome dos arquivos: o Chrome só atualiza o ícone de quem já instalou se o endereço mudar. |
 | `sw.js` | Service worker: abre sem internet. Página da rede primeiro; cache sem conexão ou se a rede não responder em 3 s. Guarda já na primeira visita a página, `firebase-config.js` e o SDK do Firebase (cache `caixa-reserva-externos`, que não é apagado nas atualizações). Só é registrado fora do Claude, em http(s). Troque `CACHE` ao mudar a lista de arquivos e `FB_URL` (também em `index.html`) ao mudar a versão do SDK. |
 
 ## 2. Como executar
