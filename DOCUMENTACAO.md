@@ -233,6 +233,7 @@ Navegação de período: `S.ym` (`{y,m}`) controla o mês; em Fluxo > Ano a seta
 
 ## 7. Comportamentos de UX já implementados
 
+- **Campos de dinheiro** (`data-reais`, atributos em `REAIS`): os números entram pelos centavos e empurram os anteriores para a esquerda (1, 2, 3, 4 mostra 0,01, 0,12, 1,23 e 12,34); apagar faz o caminho inverso. A vírgula digitada é ignorada. Valor colado ou ditado é lido inteiro ("50" é 50,00; "1,250.00" é 1.250,00). Porcentagens, dias e parcelas não mudam.
 - **Balões "i"** (`tip(texto)`): todo texto explicativo longo fica num balão clicável; um único `#pop` flutuante, preso à tela, fecha com clique fora, `Esc`, rolagem ou redimensionamento.
 - **Desfazer:** excluir lançamento, entrada extra ou entrada do mês executa na hora e mostra "Desfazer" por 7 s (`toast(msg, fn)`).
 - **Cor das categorias:** cada categoria tem uma etiqueta com cor própria (`tagCat`) no Painel, em Lançamentos e em Fluxo > "Para onde foi"; nos atalhos do formulário e em Ajustes > Categorias a cor é um ponto (`pontoCat`). `corCat(id)` escolhe a cor pelo id, sem gravar nada: as 17 categorias padrão têm cor fixa (renomear não muda), as criadas pela pessoa pegam, pela ordem, 4 cores livres e depois repetem. As cores são as variáveis `--tag`/`--tag-ink` das classes `.c0` a `.c20`, iguais de dia e de noite, com contraste mínimo de 4,5:1. "Etiquetas com cor própria", em Ajustes > Categorias (`cfg.tagCor`), desliga as cores e volta ao nome em texto simples.

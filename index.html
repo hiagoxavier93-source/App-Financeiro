@@ -278,7 +278,6 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .bloco,#list>.linhas,.busca{min-width:0}
 /* Fluxo e Reserva. .lg e .cu: texto comprido e curto, para telas de até 359 px */
 .cu{display:none}@media (max-width:359px){.lg{display:none}.cu{display:inline}.fluxo .opcoes button{padding:0 8px}}
-@media (max-width:359px){.valor .rs{display:none}.valor input{font-size:56px}.valor.longo input{font-size:48px}}
 .pnl-topo>.opcoes,.pnl-topo>h1+.gear{margin-left:auto}.fluxo .opcoes{flex-wrap:nowrap}
 .livre .big.neg,.livre .big.neg .un{color:var(--bad)}
 .linha.barra{grid-template-rows:24px 8px}.linha.barra .v,.linha.larga .v,.linha.obj .v{grid-row:1}
@@ -338,7 +337,8 @@ html:has(body.tela-painel){background:#7FB3B8}:root[data-tema="escuro"]:has(body
 .valor{display:flex;align-items:baseline;gap:8px;height:72px;font-family:var(--font-head)}
 .valor .un{font-size:28px;line-height:72px}.valor.longo .rs,.menos{display:none}.negativo .menos{display:inline}.negativo .valor .un,.negativo .valor input{color:var(--bad)} /* 5 dígitos: o número usa a largura toda */
 .valor input{flex:1;min-width:0;width:100%;height:72px;padding:0;border:0;outline:0;background:none;font:700 72px/72px var(--font-head);letter-spacing:-.04em;color:var(--ink);caret-color:var(--accent)}
-.valor input::placeholder{color:var(--ink-2);opacity:.6}
+.valor.grande input{font-size:44px}.valor input::placeholder{color:var(--ink-2);opacity:.6}
+@media (max-width:359px){.valor .rs{display:none}.valor input{font-size:50px}.valor.longo input{font-size:48px}.valor.grande input{font-size:32px}}
 .nova>.btn{height:56px;border-radius:16px;font-size:16px}
 @media (min-width:900px){.sheet.nova,.tela-painel .sheet:not(.nova){border-radius:24px}.sheet.nova{border-bottom:1px solid var(--borda)}}
 .tela-painel .dchip[aria-pressed="true"].sem-din{border-radius:0 0 8px 8px;box-shadow:inset 0 2px 0 var(--bad)}
@@ -423,14 +423,37 @@ const r2=n=>Math.round(n*100)/100; /* arredonda a centavos (evita 0,1+0,2 ≠ 0,
 const $=s=>document.querySelector(s);
 function parseMoney(s){
   s=String(s).trim().replace(/[R$\s]/g,"");if(!s)return NaN;
-  if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");
+  if(s.includes(",")&&s.lastIndexOf(".")>s.lastIndexOf(","))s=s.replace(/,/g,""); /* formato americano: 1,250.00 */
+  else if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");
   else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
   return Number(s);
 }
 /* Valor digitado num formulário: só vale se for finito e continuar maior que zero depois de arredondar a centavos
    (0,004 viraria 0 e 1e999 viraria infinito; os dois eram salvos e sumiam da tela). */
 const valorForm=s=>{const n=r2(parseMoney(s));return Number.isFinite(n)&&n>0?n:null};
-const moneyIn=n=>(n??"")===""?"":String(Number(n).toFixed(2)).replace(".",",");
+const moneyIn=n=>(n??"")===""?"":Number(n).toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+,)/g,".");
+/* Campos de dinheiro (data-reais): os números entram pelos centavos e empurram os anteriores para a esquerda
+   (1, 2, 3, 4 mostra 0,01, 0,12, 1,23 e 12,34). Valor que chega inteiro (colado ou ditado) é lido como está escrito: "50" é 50,00. */
+const REAIS='data-reais class="num" inputmode="numeric" autocomplete="off"',MAX_CENT=99999999999;
+let reaisAntes="";
+function reaisInput(el,e){
+  const tipo=e.inputType||"",inteiro=!tipo||tipo==="insertReplacementText"||(tipo==="insertText"&&(e.data||"").length>1);
+  const txt=inteiro&&e.data?e.data:el.value;
+  if(el.id==="s-valor"&&/[-−]/.test(txt))sinalSaldo("-1");
+  let c;
+  if(inteiro){const n=parseMoney(txt.replace(/[-−]/g,""));c=Number.isFinite(n)?Math.round(n*100):null;if(c==null&&!txt.trim()){el.value="";return}}
+  else{const d=el.value.replace(/\D/g,"");if(!d||(tipo.startsWith("delete")&&!Number(d))){el.value="";return}c=Number(d)}
+  el.value=c==null||c>MAX_CENT?reaisAntes:moneyIn(c/100);
+  reaisFim(el);
+}
+const reaisFim=el=>{if(document.activeElement===el)el.setSelectionRange(el.value.length,el.value.length)};
+const ehReais=e=>e.target.matches?.("[data-reais]");
+/* Na captura: o valor já está formatado quando os outros ouvintes de "input" leem o campo. */
+document.addEventListener("beforeinput",e=>{if(ehReais(e))reaisAntes=e.target.value},true);
+document.addEventListener("input",e=>{if(ehReais(e))reaisInput(e.target,e)},true);
+document.addEventListener("paste",e=>{if(!ehReais(e))return;e.preventDefault();reaisAntes=e.target.value;e.target.value=(e.clipboardData?.getData("text")||"").trim()||reaisAntes;e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+/* Tocar no meio do número leva o cursor para o fim, onde o próximo número entra. */
+document.addEventListener("click",e=>{if(ehReais(e)&&e.target.selectionStart===e.target.selectionEnd)reaisFim(e.target)});
 /* Saneia lançamentos e entradas lidos do banco ou do aparelho: um item mal gravado (sem data, valor como texto)
    não pode virar NaN nem deixar uma tela em branco. Item sem data ou valor válido fica de fora. */
 /* Data AAAA-MM-DD que existe no calendário ("2026-02-30" e "2026-13-40" ficam de fora); mês AAAA-MM com mês 01 a 12. */
@@ -1649,14 +1672,14 @@ function viewReserva(){
     ${linha('Despesas<span class="lg"> essenciais</span>',informado?"Valor informado":"Média dos meses lançados"+(R.anoCusto!==parseYMD(td).y?" em "+R.anoCusto:""),R.custo,"",'data-act="plano" data-foco="r-custo"')}</div></section></div>`;
 }
 /* campo de dinheiro em linha: vazio quando é zero */
-const campoReais=(id,v,ph="0,00")=>`<input id="${id}" class="num" inputmode="decimal" autocomplete="off" placeholder="${ph}" value="${v>0?moneyIn(v):""}">`;
+const campoReais=(id,v,ph="0,00")=>`<input id="${id}" ${REAIS} placeholder="${ph}" value="${v>0?moneyIn(v):""}">`;
 function openPlanoForm(foco){
   const rs=S.cfg.reserva,R=reservaInfo(parseYMD(todayStr()).y);
   S.form=S.eform=S.xform=S.oform=null;
   $("#overlay").innerHTML=`<form class="sheet nova" id="pform" role="dialog" aria-modal="true" aria-labelledby="pt" novalidate>${topoForm("pt","","Guardar por mês")}
     ${valorGrande("r-aporte",rs.aporte>0?rs.aporte:"","Guardar por mês, em reais")}
     <div class="linhas">${campo("r-inicio","A partir de",`<input id="r-inicio" type="month" value="${esc(rs.inicio)}">`)}
-    ${campo("r-custo","Despesas essenciais",`<input id="r-custo" class="num" inputmode="decimal" autocomplete="off" placeholder="${moneyIn(R.calc)}" value="${rs.custo!=null&&rs.custo!==""?moneyIn(rs.custo):""}">`)}
+    ${campo("r-custo","Despesas essenciais",`<input id="r-custo" ${REAIS} placeholder="${moneyIn(R.calc)}" value="${rs.custo!=null&&rs.custo!==""?moneyIn(rs.custo):""}">`)}
     ${campo("r-col","Primeiro colchão",campoReais("r-col",rs.colchao))}
     ${campo("r-guard","Guardado antes do app",campoReais("r-guard",rs.guardado))}</div>
     <p class="det erro" id="perr" role="alert"></p><button type="submit" class="btn">Salvar</button></form>`;
@@ -1874,7 +1897,9 @@ function efeitoHoje(datas){
 function abrirMais(abrir){const w=$("#f-mais"),b=$("[data-act=fmais]");if(!w||!b)return;w.hidden=!abrir;b.setAttribute("aria-expanded",String(abrir));if(abrir)$("#f-forma").focus()}
 /* Peças dos formulários novos: topo (título ou a chave Saída/Entrada, e o X), valor grande e linha com rótulo e campo. */
 const topoForm=(id,oculto,titulo,tipos)=>`<div class="nova-topo">${tipos?`<h2 class="sr" id="${id}">${oculto}</h2><div class="opcoes seg" role="group" aria-label="Tipo de lançamento">${tipos.map(([n,act])=>`<button type="button" ${act?`data-act="${act}"`:""} aria-pressed="${!act}">${n}</button>`).join("")}</div>`:`<h2 id="${id}">${titulo}</h2>`}<button type="button" class="fechar" data-act="closeform" aria-label="Cancelar">${ICON(X_ICON)}</button></div>`;
-const valorGrande=(id,v,rot="Valor em reais")=>{const t=v===""?"":moneyIn(v);return `<div class="valor${t.length>7?" longo":""}"><label class="un" for="${id}" aria-hidden="true"><span class="rs">R$</span></label><input id="${id}" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${rot}" value="${t}" required></div>`};
+/* 5 dígitos ocupam a linha toda, sem o "R$"; de 6 em diante a letra diminui para o número não ficar cortado. */
+const tamValor=t=>t.length>9?" longo grande":t.length>8?" longo":"";
+const valorGrande=(id,v,rot="Valor em reais")=>{const t=v===""?"":moneyIn(v);return `<div class="valor${tamValor(t)}"><label class="un" for="${id}" aria-hidden="true"><span class="rs">R$</span></label><input id="${id}" ${REAIS} placeholder="0,00" aria-label="${rot}" value="${t}" required></div>`};
 const campo=(id,rot,html,t)=>`<div class="linha uma campo">${t?`<span class="t"><label for="${id}">${rot}</label>${tip(t)}</span>`:`<label class="t" for="${id}">${rot}</label>`}${html}</div>`;
 function openForm(l,pre){
   const novo=!l,fixo=!novo&&l.rep==="mes"; /* fixo: um mês de um gasto que se repete todo mês */
@@ -1925,7 +1950,7 @@ function folha(id,titulo,corpo,foco,aoSalvar){
   return f;
 }
 function closeForm(){$("#overlay").hidden=true;$("#overlay").innerHTML="";S.form=null;S.eform=null;S.xform=null;S.bform=null;S.iform=null;S.oform=null}
-const valorSaldo=v=>`<div class="valor${v.length>7?" longo":""}"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Saldo no banco hoje, em reais" value="${v}" required></div>`;
+const valorSaldo=v=>`<div class="valor${tamValor(v)}"><label class="un" for="s-valor" aria-hidden="true"><span class="menos">-</span><span class="rs">R$</span></label><input id="s-valor" ${REAIS} placeholder="0,00" aria-label="Saldo no banco hoje, em reais" value="${v}" required></div>`;
 const lerSaldo=f=>parseMoney($("#s-valor").value)*(f.classList.contains("negativo")?-1:1);
 /* Uma pergunta por entrada que pode já estar no saldo; r traz as respostas já dadas (primeiro uso). */
 const perguntasSaldo=(ps,r={})=>ps.map((p,i)=>{
@@ -2000,7 +2025,6 @@ function openSaldoForm(){
 }
 /* O teclado numérico do iPhone não tem sinal de menos: o sinal vem da opção marcada, e um "-" digitado ou colado também vale. */
 function sinalSaldo(v){document.querySelectorAll("[data-act=sinal]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));$("#s-valor").closest("form").classList.toggle("negativo",v==="-1");if(PU)PU.r.neg=v==="-1"}
-document.addEventListener("input",e=>{if(e.target.id==="s-valor"&&/[-−]/.test(e.target.value)){e.target.value=e.target.value.replace(/[-−]/g,"");sinalSaldo("-1")}});
 document.addEventListener("submit",async ev=>{
   if(ev.target.id!=="sform")return;ev.preventDefault();
   const v=lerSaldo(ev.target);
@@ -2014,7 +2038,7 @@ document.addEventListener("submit",async ev=>{
   if(!definirSaldo(v,ja)){bt.disabled=false;return}
   closeForm();toast("Saldo salvo.");render();
 });
-document.addEventListener("input",e=>{const v=e.target.closest?.(".valor");if(v)v.classList.toggle("longo",e.target.value.length>8)});
+document.addEventListener("input",e=>{const v=e.target.closest?.(".valor");if(v){const n=e.target.value.length;v.classList.toggle("longo",n>8);v.classList.toggle("grande",n>9)}});
 function openFixaForm(x){
   const novo=!x,n=S.cfg.fixas.length;
   if(novo&&n>=4){toast("Máximo de 4 entradas por mês.");return}

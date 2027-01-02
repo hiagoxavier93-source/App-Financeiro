@@ -83,10 +83,47 @@ def teste(f):
 def parse_money(p):
     c = Ctx(p)
     casos = {"49,90": 49.9, "1.250,50": 1250.5, "R$ 1.250,50": 1250.5, "1.250": 1250, "12.5": 12.5,
-             "1250": 1250, "0,1": 0.1, "": None, "abc": None, " 3.500,00 ": 3500, "1.250.000,00": 1250000}
+             "1250": 1250, "0,1": 0.1, "": None, "abc": None, " 3.500,00 ": 3500, "1.250.000,00": 1250000,
+             "1,250.00": 1250, "1,250,000.50": 1250000.5}
     for s, v in casos.items():
         r = c.ev("s=>{const n=parseMoney(s);return Number.isNaN(n)?null:n}", s)
         assert r == v, f"parseMoney({s!r}) = {r}, esperado {v}"
+    c.close()
+
+
+@teste
+def valores_entram_pelos_centavos(p):
+    """Cada número digitado empurra os anteriores para a esquerda; colar e ditar leem o valor inteiro."""
+    c = Ctx(p); k = c.pg.keyboard; v = lambda s: c.pg.input_value(s)
+    def colar(s, t):
+        c.pg.evaluate("""([s,t])=>{const d=new DataTransfer();d.setData("text",t);
+          document.querySelector(s).dispatchEvent(new ClipboardEvent("paste",{clipboardData:d,bubbles:true,cancelable:true}))}""", [s, t])
+    c.pg.click("#fab"); c.pg.click("#f-valor")
+    for tecla, esperado in zip("1234567", ["0,01", "0,12", "1,23", "12,34", "123,45", "1.234,56", "12.345,67"]):
+        k.press(tecla); assert v("#f-valor") == esperado, (tecla, v("#f-valor"))
+    for esperado in ["1.234,56", "123,45", "12,34", "1,23", "0,12", "0,01", ""]:
+        k.press("Backspace"); assert v("#f-valor") == esperado, (esperado, v("#f-valor"))
+    for t in "49,90": k.press(t)   # quem ainda digita a vírgula chega ao mesmo valor
+    k.press("a"); k.press("-"); assert v("#f-valor") == "49,90", v("#f-valor")
+    c.pg.evaluate("document.querySelector('#f-valor').setSelectionRange(1,1)"); c.pg.click("#f-valor", position={"x": 5, "y": 30})
+    k.press("5"); assert v("#f-valor") == "499,05", v("#f-valor")
+    k.press("Control+A"); k.press("7"); assert v("#f-valor") == "0,07", v("#f-valor")
+    for t, esperado in [("50", "50,00"), ("1.250", "1.250,00"), ("R$ 1.250,5", "1.250,50"), ("1,250.00", "1.250,00"), ("abc", "1.250,00"), ("1e999", "1.250,00")]:
+        colar("#f-valor", t); assert v("#f-valor") == esperado, (t, v("#f-valor"))
+    k.press("Control+A"); k.type("99999999999"); k.press("1"); assert v("#f-valor") == "999.999.999,99", v("#f-valor")
+    for w in (320, 390):   # nenhum valor pode ficar com a ponta cortada
+        c.pg.set_viewport_size({"width": w, "height": 844})
+        for d in ("123456", "1234567", "12345678", "99999999999"):
+            k.press("Control+A"); k.type(d); assert c.ev("(e=>e.scrollWidth<=e.clientWidth)($('#f-valor'))"), (w, v("#f-valor"))
+    k.press("Control+A"); k.type("4990"); categoria(c, "mercado"); salvar(c)
+    assert c.ev("S.lanc.some(l=>l.valor===49.9&&l.cat==='mercado')")
+    c.ev("openEntForm()"); c.pg.click("#e-valor"); k.type("150000"); assert v("#e-valor") == "1.500,00"; c.ev("closeForm()")
+    c.ev("openSaldoForm()"); c.pg.click("#s-valor"); k.press("0"); assert v("#s-valor") == "0,00"
+    colar("#s-valor", "-20,5"); assert v("#s-valor") == "20,50" and c.ev("!!$('#sform.negativo')"); c.ev("closeForm()")
+    c.tab("reserva"); c.pg.click("[data-act=plano] >> nth=0")
+    for s in ("#r-aporte", "#r-custo", "#r-col", "#r-guard"):
+        c.pg.click(s); k.press("Control+A"); k.type("200050"); assert v(s) == "2.000,50", (s, v(s))
+    assert not c.erros, c.erros
     c.close()
 
 
@@ -140,7 +177,7 @@ def fechar_enquanto_salva_nao_perde_parcelas(p):
         c.ev("__segue()"); c.pg.wait_for_timeout(60)
     assert c.ev("S.lanc.filter(l=>l.desc.startsWith('TV')).map(l=>l.desc).join()") == "TV (1/3),TV (2/3),TV (3/3)", c.ev("S.lanc")
     assert "3 lançamentos criados" in c.txt("#toast")
-    assert c.pg.input_value("#f-valor") == "77"
+    assert c.pg.input_value("#f-valor") == "77,00"
     assert not c.erros, c.erros
     c.close()
 
@@ -551,7 +588,7 @@ def valor_que_vira_zero_ou_infinito_e_recusado(p):
     # campos de dinheiro da Reserva: infinito não é gravado
     antes = c.ev("JSON.stringify(S.cfg.reserva)"); c.tab("reserva")
     for campo in ("#r-guard", "#r-custo", "#r-aporte"):
-        c.pg.click("[data-act=plano] >> nth=0"); c.pg.fill(campo, "1e999"); c.pg.click("#pform [type=submit]")
+        c.pg.click("[data-act=plano] >> nth=0"); c.pg.evaluate("s=>{document.querySelector(s).value='1e999'}", campo); c.pg.click("#pform [type=submit]")
         assert "Confira o valor" in c.txt("#perr") and c.ev("JSON.stringify(S.cfg.reserva)") == antes
         c.ev("closeForm()")
     assert not c.erros, c.erros
@@ -835,7 +872,7 @@ def salvar_e_lancar_outro_e_autopreenchimento(p):
     c = Ctx(p)
     c.pg.click("#fab")
     c.pg.fill("#f-desc", "Aluguel"); c.pg.dispatch_event("#f-desc", "change")
-    assert c.ev("$('#f-cat').value") == "moradia" and c.ev("$('#f-valor').value") == "2000,00"
+    assert c.ev("$('#f-cat').value") == "moradia" and c.ev("$('#f-valor').value") == "2.000,00"
     c.pg.fill("#f-data", "2026-12-20")
     c.pg.click("#lform button[data-again]"); c.pg.wait_for_timeout(150)
     assert not c.ev("$('#overlay').hidden"), "formulário deveria continuar aberto"
@@ -959,7 +996,7 @@ def modo_local_duas_abas_nao_perdem_lancamento(p):
     # formulário aberto não se perde quando a outra aba grava
     b.evaluate("openForm()"); b.fill("#f-valor", "77")
     lancar(c.pg, "Aba A de novo"); b.wait_for_function("S.lanc.length===3")
-    assert b.input_value("#f-valor") == "77"
+    assert b.input_value("#f-valor") == "77,00"
     assert sorted(c.ev("lsRead().lanc.map(l=>l.desc)")) == ["Aba A", "Aba A de novo", "Aba B"]
     assert not c.erros, c.erros
     c.close()
@@ -974,7 +1011,7 @@ def app_novo_sem_renda_pre_preenchida(p):
     c.pg.click("#view [data-act=editfixa]")
     assert c.ev("$('#x-valor').value") == ""
     c.pg.wait_for_function("document.activeElement.id==='x-valor'")
-    c.pg.keyboard.type("3000"); c.pg.click("#xform [type=submit]")
+    c.pg.keyboard.type("300000"); c.pg.click("#xform [type=submit]")
     c.pg.wait_for_function("!document.body.innerText.includes('Quanto entra por mês')")
     assert "Em conta hoje" in c.txt() and "Falta confirmar Salário" in c.txt() and "R$ 115,38" in c.txt(), c.txt()
     assert not c.erros, c.erros
@@ -1012,7 +1049,7 @@ def primeiro_uso_renda_e_saldo(p):
         assert c.ev("document.documentElement.scrollWidth") <= w
         c.pg.click("#puform [type=submit]"); assert "Informe quanto entra" in c.txt("#puerr")
         c.pg.fill("#pu-valor", "3.000"); c.pg.fill("#pu-dia", "40"); c.pg.click("#puform [type=submit]"); assert "entre 1 e 31" in c.txt("#puerr")
-        c.pg.fill("#pu-dia", "5"); c.ev("doRender()"); assert c.pg.input_value("#pu-valor") == "3.000", "redesenhar apagou o que foi digitado"
+        c.pg.fill("#pu-dia", "5"); c.ev("doRender()"); assert c.pg.input_value("#pu-valor") == "3.000,00", "redesenhar apagou o que foi digitado"
         # segunda entrada do mês
         c.pg.click("[data-act=pumais]"); assert "Salário" in c.txt("#puform .linhas") and c.pg.input_value("#pu-nome") == "Entrada 2"
         c.pg.fill("#pu-valor", "1000"); c.pg.fill("#pu-nome", "Vale"); c.pg.click("#puform [type=submit]")
@@ -1040,7 +1077,7 @@ def primeiro_uso_depois_negativo_e_quem_ja_lanca(p):
     c.pg.fill("#pu-valor", "3000"); c.pg.fill("#pu-dia", "20"); c.pg.click("#puform [type=submit]")
     assert not c.pg.is_visible("#s-ja0")
     c.pg.click("[data-act=sinal][data-v='-1']"); c.pg.fill("#s-valor", "150"); c.ev("doRender()")
-    assert c.pg.input_value("#s-valor") == "150" and c.ev("$('[data-act=sinal][data-v=\"-1\"]').getAttribute('aria-pressed')") == "true"
+    assert c.pg.input_value("#s-valor") == "150,00" and c.ev("$('[data-act=sinal][data-v=\"-1\"]').getAttribute('aria-pressed')") == "true"
     c.pg.click("#puform [type=submit]"); c.pg.wait_for_timeout(100); assert c.ev("S.cfg.saldo.valor") == -150
     c.close()
     # quem já tem lançamentos vê só a pergunta da renda; se a outra pessoa da casa informar antes, a pergunta sai
@@ -1460,7 +1497,7 @@ def configuracao_que_nao_chegou_nao_e_apagada(p):
     c.pg.wait_for_timeout(200)
     assert c.ev("JSON.stringify(__store.config.main)") == original, "abrir o app já trocou a configuração pelo padrão"
     c.tab("ajustes"); c.pg.click("[data-act=editfixa]"); c.pg.fill("#x-valor", "5000"); c.pg.click("#xform [type=submit]"); c.pg.wait_for_timeout(200)
-    assert "ainda não chegaram" in c.txt("#toast") and c.ev("$('#x-valor').value") == "5000", c.txt("#toast")
+    assert "ainda não chegaram" in c.txt("#toast") and c.ev("$('#x-valor').value") == "5.000,00", c.txt("#toast")
     c.pg.keyboard.press("Escape"); c.pg.select_option("#tema", "escuro"); c.pg.wait_for_timeout(200)
     assert c.ev("JSON.stringify(__store.config.main)") == original
     assert not c.erros, c.erros
@@ -2117,7 +2154,7 @@ def modo_local_sem_espaco_avisa_e_nao_finge_que_salvou(p):
     c.pg.click("#lform button[type=submit]:not([data-again])"); c.pg.wait_for_timeout(200)
     t = c.txt("#toast")
     assert "Não foi possível" in t and "salvo" not in t, t
-    assert not c.ev("$('#overlay').hidden") and c.ev("$('#f-valor').value") == "5", "o formulário deveria continuar aberto para tentar de novo"
+    assert not c.ev("$('#overlay').hidden") and c.ev("$('#f-valor').value") == "0,05", "o formulário deveria continuar aberto para tentar de novo"
     assert c.ev("S.lanc.length") == 0
     c.close()
 
@@ -2540,11 +2577,11 @@ def informar_e_corrigir_o_saldo_no_painel(p):
     assert c.ev("S.ent.map(e=>[e.prev,e.data,e.valor].join()).join()").endswith("2026-12-05,3000") and "Recebi" not in c.txt()
     assert "R$ 1.234,56" in c.txt(".conta-hoje .big") and "Saldo no banco hoje" not in c.txt(), c.txt()
     # conta no negativo sem sinal no teclado: a opção Negativo; um "-" colado também marca
-    c.pg.click(".conta-hoje .tocar"); c.pg.click("[data-act=sinal][data-v='-1']"); c.pg.keyboard.type("350"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50)
+    c.pg.click(".conta-hoje .tocar"); c.pg.click("[data-act=sinal][data-v='-1']"); c.pg.keyboard.type("35000"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50)
     assert c.ev("S.cfg.saldo.valor") == -350 and "-R$ 350,00" in c.txt(".conta-hoje .big"), c.txt()
     c.pg.click(".conta-hoje .tocar"); assert c.pg.get_attribute("[data-act=sinal][data-v='-1']", "aria-pressed") == "true"
     c.pg.click("[data-act=sinal][data-v='1']"); c.pg.fill("#s-valor", "-20,5")
-    assert c.pg.input_value("#s-valor") == "20,5" and c.pg.get_attribute("[data-act=sinal][data-v='-1']", "aria-pressed") == "true"
+    assert c.pg.input_value("#s-valor") == "20,50" and c.pg.get_attribute("[data-act=sinal][data-v='-1']", "aria-pressed") == "true"
     c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50); assert c.ev("S.cfg.saldo.valor") == -20.5
     c.pg.click(".conta-hoje .tocar"); c.pg.click("[data-act=sinal][data-v='1']"); c.pg.fill("#s-valor", "0"); c.pg.click("#sform [type=submit]"); c.pg.wait_for_timeout(50)
     assert "R$ 0,00" in c.txt(".conta-hoje .big"), c.txt()
@@ -2809,7 +2846,7 @@ def adiantamento_que_caiu_antes_muda_periodo_e_painel(p):
     assert "Adiantamento" in c.txt("#sec-areceber")
     c.ev(ABRIR_PREV, "adi"); c.pg.wait_for_timeout(100)
     assert c.ev("$('#e-prev').value") == "adi" and c.ev("$('#e-data').value") == "2026-12-17"
-    assert c.ev("$('#e-valor').value") == "3800,00" and c.ev("$('#e-cat').value") == "eadiant"
+    assert c.ev("$('#e-valor').value") == "3.800,00" and c.ev("$('#e-cat').value") == "eadiant"
     c.pg.fill("#e-valor", "3700"); c.pg.dispatch_event("#e-valor", "input")
     assert "R$ 100,00 abaixo do previsto" in c.txt("#e-dif"), c.txt("#e-dif")
     c.pg.fill("#e-valor", "3800"); c.pg.click("#eform button[type=submit]"); c.pg.wait_for_timeout(200)
